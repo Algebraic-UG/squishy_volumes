@@ -23,12 +23,15 @@
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent
+GUIDE_VIDEO_DIR = TESTS_DIR.parents[1] / "user-guide" / "src" / "parameters"
+GUIDE_PARAMETERS = ("youngs_modulus", "poissons_ratio")
 
 
 def parse_arguments():
@@ -57,6 +60,12 @@ def parse_arguments():
         choices=["preview", "showcase"],
         default="preview",
         help="render preset of the video tests (default: preview)",
+    )
+    parser.add_argument(
+        "--update-user-guide",
+        action="store_true",
+        help="only render the parameter videos "
+        "and copy their side-by-side comparisons into the user guide",
     )
     parser.add_argument(
         "patterns",
@@ -103,8 +112,28 @@ def run_in_blender(
         return subprocess.run(command, env=environment, check=False).returncode
 
 
+def copy_into_guide(video_dir: Path):
+    GUIDE_VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+    for parameter in GUIDE_PARAMETERS:
+        [video] = (video_dir / "parameters").glob(f"{parameter}_*.mp4")
+        shutil.copyfile(video, GUIDE_VIDEO_DIR / f"{parameter}.mp4")
+
+
+def update_user_guide(blender: str, zip_path: Path, video_preset: str) -> int:
+    with tempfile.TemporaryDirectory(prefix="squishy_volumes_videos_") as video_dir:
+        video = video_environment(Path(video_dir), video_preset)
+        exit_code = run_in_blender(blender, zip_path, ["test_parameter_videos"], video)
+        if exit_code == 0:
+            copy_into_guide(Path(video_dir))
+        return exit_code
+
+
 if __name__ == "__main__":
     arguments = parse_arguments()
+    if arguments.update_user_guide:
+        sys.exit(
+            update_user_guide(arguments.blender, arguments.zip, arguments.video_preset)
+        )
     video = video_environment(arguments.video_dir, arguments.video_preset)
     sys.exit(
         run_in_blender(arguments.blender, arguments.zip, arguments.patterns, video)

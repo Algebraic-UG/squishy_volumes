@@ -171,6 +171,8 @@ Pass `--blender <path>` (or set `BLENDER`) if `blender` isn't on your `PATH`.
 Trailing arguments only run tests whose name contains one of them, for example `BoingBlock`.
 `--video-dir <dir>` also renders the video tests into that directory, with the preview render preset
 or, given `--video-preset showcase`, the showcase one. Without it, only a tiny preview render runs.
+`--update-user-guide` only renders the parameter videos, with the chosen preset,
+and copies their side-by-side comparisons into `user-guide/src/parameters/`.
 
 VS Code's Testing view runs the same tests with the `bpy` module from `python/.venv` instead of a Blender binary.
 They install the newest `squishy_volumes_extension-*.zip` from `python/src/squishy_volumes_extension/`,
