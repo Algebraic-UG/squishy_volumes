@@ -19,6 +19,7 @@
 import colorsys
 import sys
 import time
+from typing import ClassVar
 from unittest import mock
 
 import bpy
@@ -45,8 +46,15 @@ def modifiers_with_input(obj: bpy.types.Object, socket_name: str):
     ]
 
 
+def generator_input(obj: bpy.types.Object, socket_name: str):
+    [generator] = modifiers_with_input(obj, socket_name)
+    identifier = generator.node_group.interface.items_tree[socket_name].identifier
+    return getattr(generator.properties.inputs, identifier).value
+
+
 class ExampleTestCase(AddonTestCase):
     example = ""
+    parameters: ClassVar[dict[str, float]] = {}
 
     def setUp(self):
         super().setUp()
@@ -56,7 +64,7 @@ class ExampleTestCase(AddonTestCase):
         bpy.context.scene.collection.objects.link(self.user_camera)
         bpy.context.scene.camera = self.user_camera
         bpy.ops.scene.squishy_volumes_add_example_simulation(
-            startup_choice=self.example
+            startup_choice=self.example, **self.parameters
         )
         [self.sim_obj] = simulation_objects()
         self.baking_after_setup = addon().api.is_baking(self.sim_obj)
@@ -206,9 +214,7 @@ class MultiMaterialExampleTest(StagingTests, ExampleTestCase):
     example = "Multi Material"
 
     def generator_type(self, obj: bpy.types.Object) -> str:
-        [generator] = modifiers_with_input(obj, "Type")
-        identifier = generator.node_group.interface.items_tree["Type"].identifier
-        return getattr(generator.properties.inputs, identifier).value
+        return generator_input(obj, "Type")
 
     def test_records_a_solid_a_fluid_and_a_collider(self):
         self.assert_records_particles_and_colliders()
@@ -308,6 +314,28 @@ class BenchmarkExampleTest(StagingTests, ExampleTestCase):
 
     def test_records_particles_and_colliders(self):
         self.assert_records_particles_and_colliders()
+
+
+class YoungsModulusExampleTest(StagingTests, ExampleTestCase):
+    example = "Young's Modulus"
+    parameters: ClassVar[dict[str, float]] = {"youngs_modulus": 2500.0}
+
+    def test_cube_gets_the_chosen_youngs_modulus(self):
+        self.assertAlmostEqual(
+            generator_input(bpy.data.objects["Cube"], "Young's Modulus"), 2500.0
+        )
+
+
+class PoissonsRatioExampleTest(StagingTests, ExampleTestCase):
+    example = "Poisson's Ratio"
+    parameters: ClassVar[dict[str, float]] = {"poissons_ratio": 0.45}
+
+    def test_cube_gets_the_chosen_poissons_ratio(self):
+        self.assertAlmostEqual(
+            generator_input(bpy.data.objects["Cube"], "Poisson's Ratio"),
+            0.45,
+            places=6,
+        )
 
 
 class ExampleInNewSceneTest(AddonTestCase):

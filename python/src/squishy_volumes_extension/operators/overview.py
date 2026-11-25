@@ -28,8 +28,11 @@ from ..example import (
     EXAMPLE_BOING_BLOCK,
     EXAMPLE_MULTI_MATERIAL,
     EXAMPLE_PULL_APART,
+    PARAMETER_KEYWORDS,
     setup_example_simulation,
 )
+from ..example.poissons_ratio import EXAMPLE_POISSONS_RATIO, POISSONS_RATIO_DEFAULT
+from ..example.youngs_modulus import EXAMPLE_YOUNGS_MODULUS, YOUNGS_MODULUS_DEFAULT
 from ..get_preferences import (
     first_run_setup_pending,
     get_default_cache_location,
@@ -77,6 +80,16 @@ The UI will be blocked for a few seconds.""",
                 EXAMPLE_PULL_APART,
                 "Two goals pulling the halves of an elastic cube apart.",
             ),
+            (
+                EXAMPLE_YOUNGS_MODULUS,
+                EXAMPLE_YOUNGS_MODULUS,
+                "An elastic cube with the chosen stiffness falling onto a plane.",
+            ),
+            (
+                EXAMPLE_POISSONS_RATIO,
+                EXAMPLE_POISSONS_RATIO,
+                "An elastic cube with the chosen Poisson's ratio squeezed between two walls.",
+            ),
         ],
         name="Choose Example Simulation",
         description="Choose one of the example simulations to set up.",
@@ -89,6 +102,36 @@ The UI will be blocked for a few seconds.""",
         default=False,
         options=set(),
     )
+    youngs_modulus: bpy.props.FloatProperty(
+        name="Young's Modulus",
+        description="Stiffness of the cube in Pascal",
+        default=YOUNGS_MODULUS_DEFAULT,
+        min=0.0,
+        options=set(),
+    )
+    poissons_ratio: bpy.props.FloatProperty(
+        name="Poisson's Ratio",
+        description="How volume conserving the cube should be",
+        default=POISSONS_RATIO_DEFAULT,
+        min=0.0,
+        max=0.49,
+        options=set(),
+    )
+
+    def parameter_keyword(self) -> str | None:
+        return PARAMETER_KEYWORDS.get(self.startup_choice)
+
+    def parameter_value(self) -> float | None:
+        keyword = self.parameter_keyword()
+        return None if keyword is None else getattr(self, keyword)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(self, "startup_choice")
+        keyword = self.parameter_keyword()
+        if keyword is not None:
+            layout.prop(self, keyword)
+        layout.prop(self, "new_scene")
 
     def run(self, context):
         check_cache_directory(get_default_cache_location())
@@ -97,7 +140,9 @@ The UI will be blocked for a few seconds.""",
                 raise api.SquishyVolumesError("There is no window to switch scenes in")
             context.window.scene = bpy.data.scenes.new(self.startup_choice)
         try:
-            sim_obj = setup_example_simulation(context, self.startup_choice)
+            sim_obj = setup_example_simulation(
+                context, self.startup_choice, self.parameter_value()
+            )
         except RuntimeError as error:
             return self.finish_with_warning(
                 "", f"The example setup is incomplete:\n{error}"

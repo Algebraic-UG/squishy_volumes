@@ -19,10 +19,17 @@
 from .benchmark import EXAMPLE_BENCHMARK, setup_example_benchmark
 from .boing_block import EXAMPLE_BOING_BLOCK, setup_example_boing_block
 from .multi_material import EXAMPLE_MULTI_MATERIAL, setup_example_multi_material
+from .poissons_ratio import EXAMPLE_POISSONS_RATIO, setup_example_poissons_ratio
 from .pull_apart import EXAMPLE_PULL_APART, setup_example_pull_apart
+from .youngs_modulus import EXAMPLE_YOUNGS_MODULUS, setup_example_youngs_modulus
+
+PARAMETER_KEYWORDS = {
+    EXAMPLE_YOUNGS_MODULUS: "youngs_modulus",
+    EXAMPLE_POISSONS_RATIO: "poissons_ratio",
+}
 
 
-def setup_example_simulation(context, choice):
+def setup_example_simulation(context, choice, value=None):
     if choice == EXAMPLE_BOING_BLOCK:
         return setup_example_boing_block(context)
     if choice == EXAMPLE_BENCHMARK:
@@ -31,4 +38,8 @@ def setup_example_simulation(context, choice):
         return setup_example_multi_material(context)
     if choice == EXAMPLE_PULL_APART:
         return setup_example_pull_apart(context)
+    if choice == EXAMPLE_YOUNGS_MODULUS:
+        return setup_example_youngs_modulus(context, value)
+    if choice == EXAMPLE_POISSONS_RATIO:
+        return setup_example_poissons_ratio(context, value)
     raise RuntimeError(f"Unknown example simulation: {choice}")
