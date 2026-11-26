@@ -29,7 +29,7 @@ from .interface import SCALE
 
 
 class DeformedCubesVisualization(CustomGeometryGroup):
-    _name = "Deformed Cubes Visualization"
+    _name = names.versioned("Deformed Cubes Visualization")
 
     def __init__(
         self,

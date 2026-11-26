@@ -18,7 +18,7 @@
 
 import bpy
 
-from .support import AddonTestCase, add_mesh_object, api
+from .support import AddonTestCase, add_mesh_object, api, versioned
 
 PARTICLE_ATTRIBUTE_NAMES = [
     "Flags",
@@ -98,7 +98,7 @@ class AddParticlesTest(InputTestCase):
     def test_generates_particles_driven_by_the_simulation(self):
         self.assertEqual(
             node_modifiers(self.ball),
-            {"Squishy Volumes Input": "Squishy Volumes Generate Particles"},
+            {"Squishy Volumes Input": versioned("Squishy Volumes Generate Particles")},
         )
         self.assertEqual(driver_targets(self.ball), {self.sim_obj})
 
@@ -125,7 +125,11 @@ class AddParticlesTest(InputTestCase):
     def test_output_object_is_visualized_next_to_the_input(self):
         self.assertEqual(
             node_modifiers(self.output_obj),
-            {"Squishy Volumes Output": "Squishy Volumes Visualize Particles"},
+            {
+                "Squishy Volumes Output": versioned(
+                    "Squishy Volumes Visualize Particles"
+                )
+            },
         )
         self.assertEqual(
             list(self.output_obj.users_collection), [self.props_collection]
@@ -146,7 +150,7 @@ class AddColliderTest(InputTestCase):
         self.assertEqual(self.ball.squishy_volumes.input_type, "Collider")
         self.assertEqual(
             node_modifiers(self.ball),
-            {"Squishy Volumes Input": "Squishy Volumes Generate Collider"},
+            {"Squishy Volumes Input": versioned("Squishy Volumes Generate Collider")},
         )
         self.assertEqual(len(self.ball.squishy_volumes.alembic_attributes), 0)
 
@@ -189,7 +193,7 @@ class AddInputAgainTest(InputTestCase):
         )
         self.assertEqual(
             node_modifiers(self.ball),
-            {"Squishy Volumes Input": "Squishy Volumes Generate Particles"},
+            {"Squishy Volumes Input": versioned("Squishy Volumes Generate Particles")},
         )
         self.assertEqual(api().input_objects(self.sim_obj), [self.ball])
 

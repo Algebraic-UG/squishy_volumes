@@ -44,7 +44,7 @@ def is_bit_set(bits: InputInteger, bit: InputInteger) -> BooleanSocket:
 
 
 class FlagBit(CustomGeometryGroup):
-    _name = "Squishy Volumes Flag Bit"
+    _name = names.versioned("Squishy Volumes Flag Bit")
 
     def __init__(self, flag: InputMenu = "HAS_GOAL"):
         super().__init__(Flag=flag)
@@ -57,7 +57,7 @@ class FlagBit(CustomGeometryGroup):
 
 
 class StoreFlag(CustomGeometryGroup):
-    _name = "Squishy Volumes Store Flag"
+    _name = names.versioned("Squishy Volumes Store Flag")
 
     def __init__(
         self,
@@ -99,7 +99,7 @@ class StoreFlag(CustomGeometryGroup):
 
 
 class GetFlag(CustomGeometryGroup):
-    _name = "Get Flag"
+    _name = names.versioned("Get Flag")
 
     def __init__(self, geometry: InputGeometry = ..., flag: InputMenu = "FAILED"):
         super().__init__(Geometry=geometry, Flag=flag)

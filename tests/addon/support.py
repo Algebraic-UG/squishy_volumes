@@ -45,6 +45,11 @@ def api():
     return addon().api
 
 
+def versioned(name: str) -> str:
+    version = addon().bridge.build_info()["wrapper"]["crate_info"]["version"]
+    return f"{name} ({version})"
+
+
 def add_mesh_object(name: str) -> bpy.types.Object:
     obj = bpy.data.objects.new(name, bpy.data.meshes.new(name))
     bpy.context.scene.collection.objects.link(obj)

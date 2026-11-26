@@ -28,7 +28,7 @@ from ._shared.matrix import self_matrix
 
 
 class GenerateCollider(CustomGeometryGroup):
-    _name = "Squishy Volumes Generate Collider"
+    _name = names.versioned("Squishy Volumes Generate Collider")
     _tree_properties: ClassVar[dict[str, Any]] = {"is_modifier": True}
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):

@@ -20,8 +20,14 @@ from pathlib import Path
 
 import bpy
 
+from ..bridge import build_info
+
 ASSET_FILE_NAME = "assets.blend"
 ASSET_FILE_PATH = Path(__file__).parent / "assets.blend"
+
+
+def _versioned(name: str) -> str:
+    return f"{name} ({build_info()['wrapper']['crate_info']['version']})"
 
 
 def _load_tree(name: str) -> bpy.types.NodeTree:
@@ -29,9 +35,9 @@ def _load_tree(name: str) -> bpy.types.NodeTree:
         _data_src,
         data_dst,
     ):
-        data_dst.node_groups = [name]
+        data_dst.node_groups = [_versioned(name)]
 
-    return bpy.data.node_groups[name]
+    return data_dst.node_groups[0]
 
 
 def create_geometry_nodes_visualize_particles() -> bpy.types.NodeTree:

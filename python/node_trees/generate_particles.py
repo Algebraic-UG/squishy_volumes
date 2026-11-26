@@ -32,7 +32,7 @@ STIFFNESS = "Stiffness of the material in Pascal, i.e. kg/m/s^2"
 
 
 class GenerateGrid(CustomGeometryGroup):
-    _name = "Generate Grid"
+    _name = names.versioned("Generate Grid")
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):
         geometry = tree.inputs.geometry()
@@ -81,7 +81,7 @@ class GenerateGrid(CustomGeometryGroup):
 
 
 class SampleParticles(CustomGeometryGroup):
-    _name = "Sample Particles"
+    _name = names.versioned("Sample Particles")
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):
         geometry = tree.inputs.geometry()
@@ -94,7 +94,7 @@ class SampleParticles(CustomGeometryGroup):
 
 
 class ParticleParameters(CustomGeometryGroup):
-    _name = "Particle Parameters"
+    _name = names.versioned("Particle Parameters")
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):
         geometry = tree.inputs.geometry()
@@ -194,7 +194,7 @@ class ParticleParameters(CustomGeometryGroup):
 
 
 class GenerateParticles(CustomGeometryGroup):
-    _name = "Squishy Volumes Generate Particles"
+    _name = names.versioned("Squishy Volumes Generate Particles")
     _tree_properties: ClassVar[dict[str, Any]] = {"is_modifier": True}
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):

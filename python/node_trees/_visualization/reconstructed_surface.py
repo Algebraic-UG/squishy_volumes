@@ -33,7 +33,7 @@ from .interface import (
 
 
 class ReconstructedSurfaceVisualization(CustomGeometryGroup):
-    _name = "Reconstructed Surface Visualization"
+    _name = names.versioned("Reconstructed Surface Visualization")
 
     def __init__(
         self,

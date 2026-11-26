@@ -23,6 +23,7 @@ from nodebpy import TreeBuilder
 from nodebpy import geometry as g
 from nodebpy.builder import CustomGeometryGroup
 
+from ._shared import names
 from ._visualization.deformed_cubes import DeformedCubesVisualization
 from ._visualization.interface import FAILED_SCALE, SCALE, add_reconstruction_inputs
 from ._visualization.points import PointVisualization
@@ -30,7 +31,7 @@ from ._visualization.reconstructed_surface import ReconstructedSurfaceVisualizat
 
 
 class VisualizeParticles(CustomGeometryGroup):
-    _name = "Squishy Volumes Visualize Particles"
+    _name = names.versioned("Squishy Volumes Visualize Particles")
     _tree_properties: ClassVar[dict[str, Any]] = {"is_modifier": True}
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):
