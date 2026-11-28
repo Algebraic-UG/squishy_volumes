@@ -54,7 +54,7 @@ impl ContextImpl {
     ) -> Result<(), Error> {
         let input_header = from_value(input_header).map_err(Error::ParseInputHeader)?;
 
-        if self.simulation_input.is_some() {
+        if self.simulation_input.take().is_some() {
             warn!("Overwriting old input.");
         }
 
@@ -252,6 +252,23 @@ mod tests {
         let simulation = context.get_simulation_mut(&uuid).unwrap();
         assert!(simulation.poll().is_ok());
         assert_eq!(simulation.available_frames().unwrap(), 0);
+    }
+
+    #[test]
+    fn new_input_replaces_an_unfinished_one_in_the_same_directory() {
+        let directory = TempDir::new().unwrap();
+        let mut context = context_with_input(&directory);
+
+        context
+            .new_simulation_input(
+                "test".to_string(),
+                directory.path().to_path_buf(),
+                input_header(),
+                u64::MAX,
+            )
+            .unwrap();
+
+        context.new_simulation().unwrap();
     }
 
     #[test]
