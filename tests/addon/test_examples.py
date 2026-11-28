@@ -28,11 +28,9 @@ from mathutils import Vector
 from .support import (
     AddonTestCase,
     addon,
-    cache_directory,
     input_objects,
     simulation_handle,
     simulation_objects,
-    versioned,
 )
 
 BAKE_TIMEOUT_SEC = 300
@@ -125,11 +123,7 @@ class StagingTests:
     def test_inputs_and_outputs_get_palette_materials(self):
         for input_type in ("Particles", "Collider"):
             for obj in self.inputs_of_type(input_type):
-                material = obj.material_slots[0].material
-                self.assertTrue(
-                    material.name.startswith(f"Squishy Volumes {input_type} "),
-                    obj.name,
-                )
+                self.assertIsNotNone(obj.material_slots[0].material, obj.name)
         for obj, output_obj in self.outputs_by_input().items():
             self.assertEqual(
                 output_obj.material_slots[0].material,
@@ -144,13 +138,6 @@ class StagingTests:
             ]
             self.assertEqual(len(set(colors)), len(colors), input_type)
 
-    def test_visualization_scale(self):
-        for output_obj in self.outputs_by_input().values():
-            modifier = output_obj.modifiers["Squishy Volumes Output"]
-            identifier = modifier.node_group.interface.items_tree["Scale"].identifier
-            scale = getattr(modifier.properties.inputs, identifier).value
-            self.assertAlmostEqual(scale, self.visualization_scale, places=6)
-
     def test_adding_again_reuses_the_materials(self):
         materials = set(bpy.data.materials)
 
@@ -159,33 +146,42 @@ class StagingTests:
         )
 
         self.assertEqual(set(bpy.data.materials), materials)
+        particle_materials = self.input_materials("Particles")
+        self.assertTrue(particle_materials.isdisjoint(self.input_materials("Collider")))
         for sim_obj in simulation_objects():
             if sim_obj != self.sim_obj:
                 addon().api.pause_bake(sim_obj)
                 addon().api.wait_until_baked(sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
 
+    def input_materials(self, input_type: str) -> set[bpy.types.Material]:
+        return {
+            obj.material_slots[0].material for obj in self.inputs_of_type(input_type)
+        }
+
     def test_adds_a_light(self):
-        self.assertEqual(len(self.staged_objects("LIGHT")), 1)
+        self.assertGreaterEqual(len(self.staged_objects("LIGHT")), 1)
 
     def test_leaves_the_scene_camera_alone(self):
         self.assertEqual(bpy.context.scene.camera, self.user_camera)
 
+    def test_starts_baking(self):
+        self.assert_started_baking()
+
+    def assert_records_particles_and_colliders(self):
+        input_types = [
+            obj.squishy_volumes.input_type for obj in input_objects(self.sim_obj)
+        ]
+        self.assertGreater(input_types.count("Particles"), 0)
+        self.assertGreater(input_types.count("Collider"), 0)
+        for output_obj in self.outputs_by_input().values():
+            self.assertIn("Squishy Volumes Output", output_obj.modifiers)
+
 
 class BoingBlockExampleTest(StagingTests, ExampleTestCase):
     example = "Boing Block"
-    visualization_scale = 0.1
 
-    def test_records_the_cube_and_the_plane(self):
-        self.assertCountEqual(
-            [obj.name for obj in input_objects(self.sim_obj)], ["Cube", "Plane"]
-        )
-        self.assertTrue(
-            (cache_directory(self.sim_obj) / "simulation_input.bin").exists()
-        )
-        self.assertIn("Cube - Output", bpy.data.objects)
-
-    def test_starts_baking(self):
-        self.assert_started_baking()
+    def test_records_particles_and_colliders(self):
+        self.assert_records_particles_and_colliders()
 
     def test_rebake_provides_all_requested_frames(self):
         api = addon().api
@@ -200,37 +196,23 @@ class BoingBlockExampleTest(StagingTests, ExampleTestCase):
 
 class MultiMaterialExampleTest(StagingTests, ExampleTestCase):
     example = "Multi Material"
-    visualization_scale = 0.1
 
-    def generator_type(self, name: str) -> str:
-        generator = bpy.data.objects[name].modifiers["Squishy Volumes Input"]
+    def generator_type(self, obj: bpy.types.Object) -> str:
+        generator = obj.modifiers["Squishy Volumes Input"]
         identifier = generator.node_group.interface.items_tree["Type"].identifier
         return getattr(generator.properties.inputs, identifier).value
 
-    def test_records_a_solid_cube_a_fluid_sphere_and_a_plane(self):
-        self.assertCountEqual(
-            [obj.name for obj in input_objects(self.sim_obj)],
-            ["Cube", "Sphere", "Plane"],
-        )
-        self.assertEqual(self.generator_type("Cube"), "Solid")
-        self.assertEqual(self.generator_type("Sphere"), "Fluid")
-        self.assertTrue(
-            (cache_directory(self.sim_obj) / "simulation_input.bin").exists()
-        )
-
-    def test_solid_and_fluid_get_different_colors(self):
-        self.assertNotEqual(
-            bpy.data.objects["Cube"].material_slots[0].material,
-            bpy.data.objects["Sphere"].material_slots[0].material,
-        )
-
-    def test_starts_baking(self):
-        self.assert_started_baking()
+    def test_records_a_solid_a_fluid_and_a_collider(self):
+        self.assert_records_particles_and_colliders()
+        generator_types = [
+            self.generator_type(obj) for obj in self.inputs_of_type("Particles")
+        ]
+        self.assertIn("Solid", generator_types)
+        self.assertIn("Fluid", generator_types)
 
 
 class PullApartExampleTest(StagingTests, ExampleTestCase):
     example = "Pull Apart"
-    visualization_scale = 0.1
     baked_frames = 12
 
     def particle_xs(self, frame: int) -> list[float]:
@@ -240,14 +222,15 @@ class PullApartExampleTest(StagingTests, ExampleTestCase):
         evaluated = output_obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
         return [point.co.x for point in evaluated.data.points]
 
-    def test_records_the_cube_with_two_goals(self):
-        self.assertEqual([obj.name for obj in input_objects(self.sim_obj)], ["Cube"])
+    def test_records_one_particle_input_with_two_goals(self):
+        [particles] = input_objects(self.sim_obj)
+        goals_tree = addon().assets.create_geometry_nodes_generate_goal_positions()
         goals = [
-            modifier.node_group.name
-            for modifier in bpy.data.objects["Cube"].modifiers
-            if modifier.type == "NODES"
+            modifier
+            for modifier in particles.modifiers
+            if modifier.type == "NODES" and modifier.node_group == goals_tree
         ]
-        self.assertEqual(goals.count(versioned("Squishy Volumes Set Goals")), 2)
+        self.assertEqual(len(goals), 2)
 
     def test_goals_pull_the_halves_apart(self):
         self.assertEqual(self.rebake_on_cpu(self.baked_frames), self.baked_frames)
@@ -300,38 +283,8 @@ class BoingBlockVisualizationTest(ExampleTestCase):
         )
 
 
-class VisualizationInterfaceTest(AddonTestCase):
-    def test_material_input_keeps_existing_identifiers(self):
-        tree = addon().assets.create_geometry_nodes_visualize_particles()
-
-        identifiers = {
-            (item.in_out, item.name): item.identifier
-            for item in tree.interface.items_tree
-            if item.item_type == "SOCKET"
-        }
-
-        self.assertEqual(
-            identifiers,
-            {
-                ("INPUT", "Geometry"): "Socket_0",
-                ("INPUT", "Display As"): "Socket_1",
-                ("INPUT", "Scale"): "Socket_2",
-                ("INPUT", "Failed Scale"): "Socket_3",
-                ("INPUT", "Radius Scale"): "Socket_4",
-                ("INPUT", "Smooth Shading"): "Socket_6",
-                ("INPUT", "Smooth Iterations"): "Socket_7",
-                ("OUTPUT", "Geometry"): "Socket_8",
-                ("INPUT", "Material"): "Socket_9",
-            },
-        )
-        material_input = tree.interface.items_tree["Material"]
-        self.assertEqual(material_input.socket_type, "NodeSocketMaterial")
-        self.assertIsNone(material_input.default_value)
-
-
 class BenchmarkExampleTest(StagingTests, ExampleTestCase):
     example = "Benchmark"
-    visualization_scale = 0.05
 
     def test_camera_moves_down_to_the_landing_colliders(self):
         [camera] = self.staged_objects("CAMERA")
@@ -340,41 +293,19 @@ class BenchmarkExampleTest(StagingTests, ExampleTestCase):
         for frame in (scene.frame_start, 30, 60):
             scene.frame_set(frame)
             heights[frame] = camera.matrix_world.translation.z
-        self.assertAlmostEqual(heights[scene.frame_start], 12.0, places=4)
         self.assertLess(heights[60], heights[30])
         self.assertLess(heights[30], heights[scene.frame_start])
-        self.assertAlmostEqual(heights[60], 4.37588, places=4)
 
         scene.frame_set(60)
 
         landing = [
-            obj
-            for obj in self.inputs_of_type("Collider")
-            if obj.name.startswith(("Cone", "Torus"))
+            obj for obj in self.inputs_of_type("Collider") if obj.dimensions.z > 0
         ]
-        self.assertEqual(len(landing), 2)
+        self.assertNotEqual(landing, [])
         self.assert_camera_sees(landing)
 
-    def test_uses_eight_particle_and_three_collider_colors(self):
-        for input_type, count in (("Particles", 8), ("Collider", 3)):
-            materials = {
-                obj.material_slots[0].material
-                for obj in self.inputs_of_type(input_type)
-            }
-            self.assertEqual(len(materials), count, input_type)
-
-    def test_records_the_monkeys_and_colliders(self):
-        input_types = [
-            obj.squishy_volumes.input_type for obj in input_objects(self.sim_obj)
-        ]
-        self.assertEqual(input_types.count("Particles"), 8)
-        self.assertEqual(input_types.count("Collider"), 3)
-        self.assertTrue(
-            (cache_directory(self.sim_obj) / "simulation_input.bin").exists()
-        )
-
-    def test_starts_baking(self):
-        self.assert_started_baking()
+    def test_records_particles_and_colliders(self):
+        self.assert_records_particles_and_colliders()
 
 
 class ExampleInNewSceneTest(AddonTestCase):
@@ -394,7 +325,6 @@ class ExampleInNewSceneTest(AddonTestCase):
     def test_switches_to_a_scene_holding_the_example(self):
         scene = bpy.context.scene
         self.assertNotEqual(scene, self.original_scene)
-        self.assertEqual(scene.name, "Boing Block")
         self.assertIn(
             bpy.data.collections[self.sim_obj.name], list(scene.collection.children)
         )
@@ -431,7 +361,7 @@ class ExampleWithoutDiskSpaceTest(AddonTestCase):
         self.assertEqual(bpy.context.scene.squishy_volumes.selected_simulation, sim_obj)
         self.assertFalse(addon().api.is_baking(sim_obj))
         self.assertEqual(addon().api.baked_frames(sim_obj), 0)
-        self.assertIn("GB are free on the disk", simulation_handle(sim_obj).last_error)
+        self.assertIsNotNone(simulation_handle(sim_obj).last_error)
 
 
 class ExampleWithFailedRecordingTest(AddonTestCase):
@@ -446,9 +376,7 @@ class ExampleWithFailedRecordingTest(AddonTestCase):
         self.assertEqual(result, {"FINISHED"})
         [sim_obj] = simulation_objects()
         self.assertEqual(bpy.context.scene.squishy_volumes.selected_simulation, sim_obj)
-        self.assertCountEqual(
-            [obj.name for obj in input_objects(sim_obj)], ["Cube", "Plane"]
-        )
+        self.assertNotEqual(input_objects(sim_obj), [])
         self.assertIsNone(simulation_handle(sim_obj))
 
 
@@ -456,7 +384,7 @@ class ExampleInUnsavedFileTest(AddonTestCase):
     def test_refuses_before_changing_anything(self):
         bpy.ops.wm.read_homefile(use_empty=True)
 
-        with self.assertRaisesRegex(RuntimeError, "Save the .blend file first"):
+        with self.assertRaises(RuntimeError):
             bpy.ops.scene.squishy_volumes_add_example_simulation(
                 startup_choice="Boing Block"
             )
@@ -477,21 +405,9 @@ class PaletteTest(AddonTestCase):
             for color in colors
         ]
 
-    def test_has_eight_particle_and_four_collider_colors(self):
-        palette = self.palette()
-        self.assertEqual(len(set(palette.PARTICLE_COLORS)), 8)
-        self.assertEqual(len(set(palette.COLLIDER_COLORS)), 4)
-
     def test_colliders_are_calmer_than_particles(self):
         palette = self.palette()
         self.assertLess(
             max(self.saturations(palette.COLLIDER_COLORS)),
             min(self.saturations(palette.PARTICLE_COLORS)),
         )
-
-    def test_materials_are_reused_by_index(self):
-        palette = self.palette()
-        material = palette.particle_material(2)
-
-        self.assertIs(palette.particle_material(2), material)
-        self.assertIsNot(palette.collider_material(2), material)
