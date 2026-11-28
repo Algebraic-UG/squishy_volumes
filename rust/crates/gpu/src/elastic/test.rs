@@ -150,7 +150,7 @@ fn solid_random() {
 #[test]
 fn fluid_simple() {
     let mut rng = ChaCha8Rng::seed_from_u64(41);
-    let parameters = test_lame_parameters(&mut rng).collect::<Vec<_>>();
+    let parameters = test_inviscid_parameters(&mut rng).collect::<Vec<_>>();
     check(
         &test_position_gradients_simple(),
         &vec![ParticleFlags::IS_FLUID | ParticleFlags::IS_ACTIVE; parameters.len()],
@@ -161,7 +161,7 @@ fn fluid_simple() {
 #[test]
 fn fluid_random() {
     let mut rng = ChaCha8Rng::seed_from_u64(43);
-    let parameters = test_lame_parameters(&mut rng).collect::<Vec<_>>();
+    let parameters = test_inviscid_parameters(&mut rng).collect::<Vec<_>>();
     check(
         &test_position_gradients_random(100),
         &vec![ParticleFlags::IS_FLUID | ParticleFlags::IS_ACTIVE; parameters.len()],
