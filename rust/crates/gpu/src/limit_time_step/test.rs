@@ -100,7 +100,7 @@ fn check(settings: Settings, input_data: InputData, parameters: Parameters) -> f
         expected_time_step,
         time_step,
         epsilon = 0.000001,
-        max_relative = 0.01
+        max_relative = 0.001
     );
     time_step
 }

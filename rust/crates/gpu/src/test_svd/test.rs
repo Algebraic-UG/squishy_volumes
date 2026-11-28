@@ -16,6 +16,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+use approx::assert_relative_eq;
 use nalgebra::{Matrix1x3, Matrix3, Matrix4x3, SVD, U3, stack};
 
 use crate::test_data::test_position_gradients_random;
@@ -50,8 +51,16 @@ fn check(matrices: &[Matrix4x3<f32>]) {
         check_iters_by_norm(&matrix, &reconstruction);
 
         println!("orthogonality");
-        check_iters_by_norm(&Matrix3::identity(), &(gpu_u.transpose() * gpu_u));
-        check_iters_by_norm(&Matrix3::identity(), &(gpu_v_t * gpu_v_t.transpose()));
+        assert_relative_eq!(
+            Matrix3::identity(),
+            gpu_u.transpose() * gpu_u,
+            epsilon = 1e-4
+        );
+        assert_relative_eq!(
+            Matrix3::identity(),
+            gpu_v_t * gpu_v_t.transpose(),
+            epsilon = 1e-4
+        );
 
         let cpu_uv = cpu.u.unwrap() * cpu.v_t.unwrap();
         let gpu_uv = gpu_u * gpu_v_t;

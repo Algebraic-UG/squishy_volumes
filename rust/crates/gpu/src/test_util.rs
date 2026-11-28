@@ -112,7 +112,7 @@ pub fn assert_time_step_limits_eq(expected: &TimeStepLimits, actual: &TimeStepLi
         (expected.time_step_by_isolated, actual.time_step_by_isolated),
         (expected.time_step_by_sound, actual.time_step_by_sound),
     ] {
-        assert_relative_eq!(expected, actual, epsilon = 0.000001, max_relative = 0.01);
+        assert_relative_eq!(expected, actual, epsilon = 0.000001, max_relative = 0.001);
     }
 }
 
