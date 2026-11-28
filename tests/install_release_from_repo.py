@@ -23,7 +23,8 @@ import urllib
 from pathlib import Path
 
 import bpy
-from test_util import (
+from release_util import (
+    assert_factory_clean,
     extension_install,
     extension_repo_add,
     extension_repo_remove,
@@ -31,7 +32,6 @@ from test_util import (
     extension_url,
     fetch_available_versions,
     installed_addons,
-    test_factory_clean,
 )
 
 
@@ -43,7 +43,7 @@ def test_install(remote_url):
 
 def test_uninstall(remote_url):
     extension_repo_remove(remote_url)
-    test_factory_clean()
+    assert_factory_clean()
 
 
 def test_update(url_old, url_new):
@@ -79,7 +79,7 @@ if __name__ == "__main__":
 
     URL_OLD = extension_url(args.version_old)
 
-    test_factory_clean()
+    assert_factory_clean()
 
     bpy.context.preferences.system.use_online_access = True
 
