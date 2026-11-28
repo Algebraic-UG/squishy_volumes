@@ -155,9 +155,11 @@ fn neo_hookean_energy_is_minimal_at_rest() {
         .chain(test_pure_expansions());
     for deformation in deformations {
         for [mu, lambda] in test_mu_lambda() {
+            let at_rest = elastic_energy_neo_hookean(mu, lambda, &Matrix3::identity());
+            assert!(at_rest.abs() <= RELATIVE_TOLERANCE * (mu + lambda));
             let energy = elastic_energy_neo_hookean(mu, lambda, &deformation.position_gradient());
             assert!(
-                energy >= -RELATIVE_TOLERANCE * (mu + lambda),
+                energy >= at_rest - RELATIVE_TOLERANCE * (mu + lambda),
                 "{deformation:?}: {energy}"
             );
         }
