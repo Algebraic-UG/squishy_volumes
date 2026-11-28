@@ -75,13 +75,17 @@ fn split_is_orthogonal_and_complete() {
 #[test]
 fn friction_slows_sliding_without_reversing_it() {
     for tangential_velocity in test_vectors() {
-        for friction in [0., 0.3, 1., 5.] {
+        for friction in [-0.5, 0., 0.3, 1., 5.] {
             for normal_impulse in [-1., 0., 0.1, 1., 10.] {
                 let after = tangential_velocity
                     - friction_impulse(&tangential_velocity, friction, normal_impulse);
-                let expected_speed =
-                    (tangential_velocity.norm() - friction * normal_impulse.max(0.)).max(0.);
-                assert!((after.norm() - expected_speed).abs() < TOLERANCE);
+                let expected_speed = (tangential_velocity.norm()
+                    - friction.max(0.) * normal_impulse.max(0.))
+                .max(0.);
+                assert!(
+                    (after.norm() - expected_speed).abs() < TOLERANCE,
+                    "friction {friction}, normal impulse {normal_impulse}"
+                );
                 assert!(after.dot(&tangential_velocity) >= -TOLERANCE);
             }
         }
@@ -130,19 +134,9 @@ fn full_friction_leaves_only_the_correction_in_normal_direction() {
 }
 
 #[test]
-fn friction_and_damping_never_accelerate() {
+fn damping_never_accelerates() {
     for velocity in test_vectors() {
         for factor in [-0.5, 0., 0.5, 1., 2.] {
-            let after_friction = velocity - friction_impulse(&velocity, factor, 1.);
-            assert!(
-                after_friction.norm() <= velocity.norm() + TOLERANCE,
-                "friction {factor}"
-            );
-            assert!(
-                after_friction.dot(&velocity) >= -TOLERANCE,
-                "friction {factor}"
-            );
-
             let after_damping = velocity - damping_impulse(&velocity, factor);
             assert!(
                 after_damping.norm() <= velocity.norm() + TOLERANCE,
