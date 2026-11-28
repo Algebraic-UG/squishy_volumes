@@ -50,14 +50,41 @@ fn test_random() {
     use rand::prelude::*;
     use rand::rngs::ChaCha8Rng;
 
-    let mut values: Vec<f32> = ChaCha8Rng::seed_from_u64(42)
+    let values: Vec<f32> = ChaCha8Rng::seed_from_u64(42)
         .random_iter::<f32>()
         .take(1000)
+        .map(|v| v * 5. - 2.5)
         .collect();
     check(&values);
+}
 
-    values.iter_mut().for_each(|v| *v %= 4.);
-    check(&values);
+#[test]
+fn partition_of_unity() {
+    use rand::prelude::*;
+    use rand::rngs::ChaCha8Rng;
+
+    let node_offsets = [-2., -1., 0., 1., 2.];
+    let values: Vec<f32> = ChaCha8Rng::seed_from_u64(43)
+        .random_iter::<f32>()
+        .take(100)
+        .flat_map(|fraction| node_offsets.map(|offset| fraction + offset))
+        .collect();
+
+    let (linear, quadratic, cubic) = run_kernels(
+        Settings {
+            workgroup_size: 64.try_into().unwrap(),
+        },
+        &values,
+    );
+
+    for weights in [linear, quadratic, cubic] {
+        for chunk in weights.chunks(node_offsets.len()) {
+            assert!(
+                relative_eq!(chunk.iter().sum::<f32>(), 1., epsilon = 1e-5),
+                "{chunk:?}"
+            );
+        }
+    }
 }
 
 fn run_kernels(settings: Settings, values: &[f32]) -> (Vec<f32>, Vec<f32>, Vec<f32>) {
