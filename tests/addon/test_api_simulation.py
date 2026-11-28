@@ -16,6 +16,8 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+from pathlib import Path
+
 import bpy
 
 from .support import (
@@ -49,6 +51,12 @@ class AddSimulationTest(AddonTestCase):
             (sim_props.capture_start_frame, sim_props.capture_end_frame), (11, 11)
         )
         self.assertEqual(marker_frames(sim_obj), [11, 11])
+
+    def test_cache_file_lies_in_the_given_directory(self):
+        sim_obj = api().add_simulation(directory="//jelly_cache/")
+
+        cache_path = bpy.path.abspath(sim_obj.squishy_volumes.cache_file.filepath)
+        self.assertEqual(Path(cache_path).parent, self.work_dir / "jelly_cache")
 
     def test_does_not_write_to_the_cache_directory(self):
         sim_obj = api().add_simulation()
