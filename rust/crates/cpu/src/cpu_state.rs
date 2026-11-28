@@ -29,6 +29,7 @@ use squishy_volumes_file_input::{
 };
 use squishy_volumes_util::{
     AnimatedGlobals, ParticleFlags, ParticleParameters, SplitParameters, attribute,
+    cap_max_time_step,
 };
 use squishy_volumes_xpu::{FrameInput, SolverError};
 
@@ -350,7 +351,10 @@ impl CpuState {
             .unwrap(),
         )?;
 
-        self.adaptive_time_step_state.max_time_step = max_time_step;
+        self.adaptive_time_step_state.max_time_step = cap_max_time_step(
+            max_time_step,
+            self.frame_input.header().consts.seconds_per_frame(),
+        );
         self.adaptive_time_step_state.adaptive_time_steps = adaptive_time_steps;
         self.adaptive_time_step_state.time_step_by_collider = adaptive_time_steps
             .then(|| self.limit_time_step_by_collider())

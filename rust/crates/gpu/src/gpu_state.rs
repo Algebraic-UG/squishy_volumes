@@ -36,7 +36,7 @@ use squishy_volumes_file_input::{
 };
 use squishy_volumes_util::{
     AnimatedGlobals, ParticleFlags, ParticleParameters, SplitParameters, TIME_STEP_HISTORY_LENGTH,
-    attribute, latest_time_step_limits, limit_time_step_by_collider_velocities,
+    attribute, cap_max_time_step, latest_time_step_limits, limit_time_step_by_collider_velocities,
 };
 use squishy_volumes_xpu::{FrameInput, Harness, SolverError};
 
@@ -248,6 +248,7 @@ impl GpuState {
         let frame_input = FrameInput::new(input_reader, take(&mut io_state.collider), frame, time)
             .map_err(SolverError::PrepareInput)?;
         let consts = &frame_input.header().consts;
+        let max_time_step = cap_max_time_step(max_time_step, consts.seconds_per_frame());
 
         let num_particles = frame_input.header().total_particles;
         let max_num_grid_nodes: NonZeroU32 = (num_particles as u32).max(1000).try_into().unwrap();

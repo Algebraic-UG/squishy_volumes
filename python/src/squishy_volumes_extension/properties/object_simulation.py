@@ -271,6 +271,7 @@ You need to override the cache to manifest changes.""",
         name="Time Step",
         description="""The discrete time resolution of the simulation.
 Typically, many discrete steps are performed in between actual frames.
+Values longer than half a frame are capped at half a frame.
 
 Can be tricky to get right: Lower values generally improve
 stability and accuracy but impact performance.

@@ -30,6 +30,11 @@ use nalgebra::{Matrix3, Vector3};
 /// Number of steps, including the current one, whose particle limits bound the time step.
 pub const TIME_STEP_HISTORY_LENGTH: u32 = 10;
 
+pub fn cap_max_time_step(max_time_step: f32, seconds_per_frame: f64) -> f32 {
+    // rounding up keeps two steps from falling short of the frame
+    max_time_step.min(((seconds_per_frame / 2.) as f32).next_up())
+}
+
 pub fn latest_time_step_limits(history: &[f32]) -> &[f32] {
     &history[history
         .len()
