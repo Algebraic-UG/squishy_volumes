@@ -456,7 +456,7 @@ class ComputeFailureTest(AddonTestCase):
         api().pause_bake(self.sim_obj)
 
         [error] = sim_handle.bake_errors
-        self.assertIn("cpu computation failed", str(error))
+        self.assertIn(INVERTED_PARTICLES_CAUSE, str(error))
         self.assertEqual(api().bake_errors(self.sim_obj), [error])
 
     def test_a_repeated_failure_after_a_restart_is_unseen_again(self):
