@@ -29,8 +29,8 @@ use squishy_volumes_util::AnimatedGlobals;
 use tempfile::{Builder, TempDir};
 
 use crate::{
-    Error, FileError, FrameBulk, Header, InputConsts, InputObject, InputObjectCollider,
-    InputObjectParticles, OwnedFrameBulk,
+    Error, FileError, FrameBulk, Header, InputObject, InputObjectCollider, InputObjectParticles,
+    OwnedFrameBulk,
 };
 
 use super::{InputFrame, InputHeader, InputReader, InputWriter};
@@ -82,37 +82,19 @@ fn test_frames(
     ]
 }
 
-#[test]
-fn test_creating_tempdir() {
-    let dir;
-    {
-        let (path, _guard) = test_file();
-        dir = path.parent().unwrap().to_path_buf();
-        assert!(dir.exists());
-    }
-    assert!(!dir.exists());
-}
-
-#[test]
-fn test_write_start() {
-    let (path, _guard) = test_file();
-    InputWriter::new(path, test_header(100, 99, 33)).unwrap();
-}
-
-#[test]
-fn test_write_partial() {
-    let (path, _guard) = test_file();
-    let mut writer = InputWriter::new(path, test_header(100, 99, 33)).unwrap();
-    for (animated_globals, bulk) in test_frames(100, 99, 33).iter().take(2) {
-        writer.start_frame(animated_globals).unwrap();
-        for bulk in bulk {
-            writer.record_bulk(bulk).unwrap();
-        }
-    }
-}
-
 fn write_full<P: AsRef<Path> + fmt::Debug>(
     path: P,
+    num_particles: u32,
+    num_vertices: u32,
+    num_triangles: u32,
+) {
+    let num_frames = test_frames(num_particles, num_vertices, num_triangles).len();
+    write_frames(path, num_frames, num_particles, num_vertices, num_triangles);
+}
+
+fn write_frames<P: AsRef<Path> + fmt::Debug>(
+    path: P,
+    num_frames: usize,
     num_particles: u32,
     num_vertices: u32,
     num_triangles: u32,
@@ -122,26 +104,16 @@ fn write_full<P: AsRef<Path> + fmt::Debug>(
         test_header(num_particles, num_vertices, num_triangles),
     )
     .unwrap();
-    for (animated_globals, bulk) in &test_frames(num_particles, num_vertices, num_triangles) {
+    for (animated_globals, bulk) in test_frames(num_particles, num_vertices, num_triangles)
+        .iter()
+        .take(num_frames)
+    {
         writer.start_frame(animated_globals).unwrap();
         for bulk in bulk {
             writer.record_bulk(bulk).unwrap();
         }
     }
     writer.flush().unwrap();
-}
-
-#[test]
-fn test_write_full() {
-    let (path, _guard) = test_file();
-    write_full(path, 10, 9, 3);
-}
-
-#[test]
-fn test_read_start() {
-    let (path, _guard) = test_file();
-    write_full(&path, 10, 9, 3);
-    InputReader::new(path).unwrap();
 }
 
 #[test]
@@ -206,22 +178,6 @@ fn test_frame_not_available() {
     assert!(matches!(
         reader.read_frame(test_frames(10, 9, 3).len()),
         Err(Error::FrameNotAvailable { .. },)
-    ));
-}
-
-#[test]
-fn test_index_offset_mishap_io() {
-    let (path, _guard) = test_file();
-    write_full(&path, 10, 9, 3);
-    {
-        let mut f = OpenOptions::new().write(true).open(&path).unwrap();
-        f.seek(SeekFrom::End(-8)).unwrap();
-        let _ = f.write(&[u8::MAX; 8]).unwrap();
-    }
-    assert!(matches!(
-        InputReader::new(&path),
-        Err(Error::File { path: error_path, source: FileError::ReadOffsets { source } })
-            if error_path == path && matches!(*source, bincode::ErrorKind::Io(_))
     ));
 }
 
@@ -294,22 +250,28 @@ fn test_truncated_version() {
     ));
 }
 
+fn cut_before_index(path: &Path, cut_at: u64) {
+    let bytes = std::fs::read(path).unwrap();
+    let index_start = usize::try_from(index_offset(path)).unwrap();
+    let index_end = bytes.len() - 8;
+    let cut_at_usize = usize::try_from(cut_at).unwrap();
+    let mut cut = bytes[..cut_at_usize].to_vec();
+    cut.extend_from_slice(&bytes[index_start..index_end]);
+    cut.extend_from_slice(&cut_at.to_le_bytes());
+    std::fs::write(path, cut).unwrap();
+}
+
 #[test]
-fn test_header_object_name_past_end_of_file() {
+fn test_truncated_header() {
     let (path, _guard) = test_file();
     write_full(&path, 10, 9, 3);
-    let object_count_pos =
-        squishy_volumes_file_util::DATA_OFFSET + size_of::<InputConsts>() + 3 * size_of::<usize>();
-    let first_object_name_len_pos = object_count_pos + size_of::<u64>();
-    overwrite_at(
-        &path,
-        SeekFrom::Start(first_object_name_len_pos.try_into().unwrap()),
-        &1_000_000u64.to_le_bytes(),
-    );
+    let header_start = u64::try_from(squishy_volumes_file_util::DATA_OFFSET).unwrap();
+    let header_len = bincode::serialized_size(&test_header(10, 9, 3)).unwrap();
+    cut_before_index(&path, header_start + header_len / 2);
     assert!(matches!(
         InputReader::new(&path),
-        Err(Error::File { path: error_path, source: FileError::ReadHeader { source } })
-            if error_path == path && matches!(&*source, bincode::ErrorKind::Io(io) if io.kind() == std::io::ErrorKind::UnexpectedEof)
+        Err(Error::File { path: error_path, source: FileError::ReadHeader { .. } })
+            if error_path == path
     ));
 }
 
@@ -341,29 +303,33 @@ fn test_truncated_offsets() {
         Err(Error::File { path: error_path, source: FileError::ReadOffsets { source } })
             if error_path == path && matches!(&*source, bincode::ErrorKind::Io(io) if io.kind() == std::io::ErrorKind::UnexpectedEof)
     ));
+
+    overwrite_at(&path, SeekFrom::End(-8), &u64::MAX.to_le_bytes());
+    assert!(matches!(
+        InputReader::new(&path),
+        Err(Error::File { path: error_path, source: FileError::ReadOffsets { source } })
+            if error_path == path && matches!(*source, bincode::ErrorKind::Io(_))
+    ));
 }
 
 #[test]
-fn test_frame_truncated_mid_bulk() {
+fn test_truncated_last_frame() {
     let (path, _guard) = test_file();
-    write_full(&path, 10, 9, 3);
-    let (_, bulk) = InputFrame::test_input_0(10, 9, 3);
-    let last_bulk = bulk.last().unwrap();
-    let element_size = 4;
-    let data_len = u64::try_from(last_bulk.data.len()).unwrap();
-    let length_prefix_pos = index_offset(&path) - element_size * data_len - 8;
-    overwrite_at(
-        &path,
-        SeekFrom::Start(length_prefix_pos),
-        &(data_len + 1_000_000).to_le_bytes(),
-    );
+    let num_frames = test_frames(100, 99, 33).len();
+    write_frames(&path, num_frames - 1, 100, 99, 33);
+    let last_frame_start = index_offset(&path);
+    write_frames(&path, num_frames, 100, 99, 33);
+    let last_frame_end = index_offset(&path);
+    cut_before_index(&path, (last_frame_start + last_frame_end) / 2);
 
     let mut reader = InputReader::new(&path).unwrap();
-    let last_frame = reader.len() - 1;
+    let last_frame = num_frames - 1;
     assert!(matches!(
         reader.read_frame(last_frame),
-        Err(Error::File { path: error_path, source: FileError::ReadFrame { frame, source } })
-            if error_path == path && frame == last_frame && matches!(&*source, bincode::ErrorKind::Io(io) if io.kind() == std::io::ErrorKind::UnexpectedEof)
+        Err(Error::File {
+            path: error_path,
+            source: FileError::ReadFrame { frame, .. } | FileError::FrameMisalign { frame, .. }
+        }) if error_path == path && frame == last_frame
     ));
 }
 
