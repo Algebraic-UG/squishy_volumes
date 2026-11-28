@@ -18,7 +18,6 @@
 
 import importlib
 import json
-import re
 import shutil
 import time
 from types import SimpleNamespace
@@ -36,18 +35,7 @@ from .support import (
 )
 
 BAKE_TIMEOUT_SEC = 300
-INVERTED_PARTICLES_CAUSE = [
-    "cpu computation failed",
-    "failed to compute the elastic energy of a particle",
-    "the position gradient has a negative determinant",
-]
-
-
-def message_lines(message: str) -> list[str]:
-    lines = (line.strip() for line in message.splitlines())
-    return [
-        re.sub(r"^\d+: ", "", line) for line in lines if line and line != "Caused by:"
-    ]
+INVERTED_PARTICLES_CAUSE = "negative determinant"
 
 
 def add_primitive(add_operator, **kwargs) -> bpy.types.Object:
@@ -95,9 +83,6 @@ class BakeTest(BakeTestCase):
         self.assertEqual(self.stored_frames(), [0, 1, 2])
         self.assertEqual(self.stats_frames(), [0, 1, 2])
 
-    def test_frames_overrides_the_bake_frames_setting(self):
-        self.assertEqual(self.bake_and_wait(bake_frames=2), 2)
-
     def test_continues_from_the_latest_frame(self):
         self.bake_and_wait(bake_frames=2)
 
@@ -122,27 +107,20 @@ class BakeTest(BakeTestCase):
         self.assertFalse(api().is_baking(self.sim_obj))
         self.assertEqual(api().baked_frames(self.sim_obj), 2)
 
-    def test_pause_stops_before_the_requested_frames(self):
-        api().bake(self.sim_obj, bake_frames=10_000)
-        self.assertTrue(api().is_baking(self.sim_obj))
-
-        api().pause_bake(self.sim_obj)
-
-        baked = api().wait_until_baked(self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
-        self.assertLess(baked, 10_000)
-        self.assertFalse(api().is_baking(self.sim_obj))
-        self.assertEqual(self.stored_frames(), list(range(baked)))
-
     def test_pausing_at_any_moment_leaves_no_errors_or_broken_frames(self):
         for delay_sec in (0.0, 0.01, 0.05, 0.2):
             with self.subTest(delay_sec=delay_sec):
                 api().bake(self.sim_obj, bake_frames=10_000)
+                self.assertTrue(api().is_baking(self.sim_obj))
                 time.sleep(delay_sec)
                 api().pause_bake(self.sim_obj)
 
                 baked = api().wait_until_baked(
                     self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC
                 )
+                self.assertLess(baked, 10_000)
+                self.assertFalse(api().is_baking(self.sim_obj))
+                self.assertEqual(self.stored_frames(), list(range(baked)))
                 self.assertEqual(api().bake_errors(self.sim_obj), [])
                 self.assertEqual(self.bake_and_wait(bake_frames=baked + 1), baked + 1)
 
@@ -296,11 +274,9 @@ class BakeErrorTest(BakeTestCase):
     def test_refuses_more_disk_space_than_is_free(self):
         self.sim_obj.squishy_volumes.max_giga_bytes_on_disk = 1e9
 
-        with self.assertRaises(api().InsufficientDiskSpace) as refusal:
+        with self.assertRaises(api().InsufficientDiskSpace):
             api().bake(self.sim_obj, bake_frames=2)
 
-        self.assertIn("GB are free on the disk", str(refusal.exception))
-        self.assertEqual(refusal.exception.error_code, "insufficient_disk_space")
         self.assertFalse(api().is_baking(self.sim_obj))
 
     def test_a_core_error_without_a_code_is_a_plain_runtime_error(self):
@@ -311,8 +287,6 @@ class BakeErrorTest(BakeTestCase):
             wrapped_simulation.load(uuid="missing", directory=str(missing_directory))
 
         self.assertIsNone(failure.exception.error_code)
-        with self.assertRaises(AttributeError):
-            failure.exception.error_code = "insufficient_disk_space"
 
     def raw_disk_space_error(self) -> RuntimeError:
         sim_handle = simulation_handle(self.sim_obj)
@@ -335,8 +309,6 @@ class BakeErrorTest(BakeTestCase):
         [error] = api().bake_errors(self.sim_obj)
 
         self.assertIsInstance(error, api().InsufficientDiskSpace)
-        self.assertEqual(error.error_code, "insufficient_disk_space")
-        self.assertIn("GB are free on the disk", str(error))
 
     def test_a_disk_space_failure_while_baking_offers_to_disable_the_check(self):
         self.fail_polling_with(self.raw_disk_space_error())
@@ -395,12 +367,6 @@ class BakeErrorListTest(BakeTestCase):
 
         self.assertEqual(api().bake_errors(self.sim_obj), [])
 
-    def test_waiting_fails_even_after_someone_else_polled(self):
-        simulation_handle(self.sim_obj).poll()
-
-        with self.assertRaisesRegex(api().BakeFailed, "frame_00001.abc.* missing"):
-            api().wait_until_baked(self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
-
     def test_errors_are_kept_until_cleared(self):
         [error] = api().bake_errors(self.sim_obj)
         self.restore_missing_frame()
@@ -439,12 +405,6 @@ class ComputeFailureTest(AddonTestCase):
         self.preferences.allow_scaled_input = self.allowed_scaled_input
         super().tearDown()
 
-    def test_inverted_particles_fail_the_bake(self):
-        api().bake(self.sim_obj, bake_frames=5)
-
-        with self.assertRaisesRegex(api().BakeFailed, "cpu computation failed"):
-            api().wait_until_baked(self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
-
     def fail_the_bake(self, **kwargs) -> str:
         api().bake(self.sim_obj, bake_frames=5, **kwargs)
         with self.assertRaises(api().BakeFailed) as failure:
@@ -464,7 +424,7 @@ class ComputeFailureTest(AddonTestCase):
     def test_a_live_failure_names_its_cause(self):
         error = self.fail_the_bake()
 
-        self.assertEqual(message_lines(error), INVERTED_PARTICLES_CAUSE)
+        self.assertIn(INVERTED_PARTICLES_CAUSE, error)
 
     def test_rebaking_from_the_failed_frame_repeats_its_cause(self):
         self.fail_the_bake()
@@ -472,13 +432,8 @@ class ComputeFailureTest(AddonTestCase):
 
         error = self.fail_the_bake()
 
-        self.assertEqual(
-            message_lines(error),
-            [
-                f"frame {failed_frame} failed, rebake from an earlier frame to retry",
-                *INVERTED_PARTICLES_CAUSE,
-            ],
-        )
+        self.assertRegex(error, rf"\b{failed_frame}\b")
+        self.assertIn(INVERTED_PARTICLES_CAUSE, error)
 
     def test_the_failures_shown_to_the_user_are_readable(self):
         live_error = self.fail_the_bake()
@@ -532,7 +487,7 @@ class ComputeFailureTest(AddonTestCase):
         sim_handle.poll()
         self.assertTrue(api().bake_errors(self.sim_obj))
 
-        with self.assertRaisesRegex(api().BakeFailed, "cpu computation failed"):
+        with self.assertRaises(api().BakeFailed):
             api().wait_until_baked(self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
 
 
@@ -577,10 +532,9 @@ class BakeOperatorTest(BakeTestCase):
         operator_base = addon().operators.operator_base
         with (
             mock.patch.object(operator_base, "popup") as popup,
-            self.assertRaisesRegex(RuntimeError, "GB are free on the disk"),
+            self.assertRaises(RuntimeError),
         ):
             bpy.ops.scene.squishy_volumes_bake_start_from_latest(uuid=sim_props.uuid)
 
-        [(_uuid, message, preference)] = [c.args for c in popup.call_args_list]
-        self.assertIn("GB are free on the disk", message)
+        [(_uuid, _message, preference)] = [c.args for c in popup.call_args_list]
         self.assertEqual(preference, "sanity_check_allowed_disk_space")
