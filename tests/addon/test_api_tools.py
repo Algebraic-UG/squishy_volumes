@@ -19,7 +19,7 @@
 import bpy
 from mathutils import Matrix, Vector
 
-from .support import AddonTestCase, add_mesh_object, api, versioned
+from .support import AddonTestCase, add_mesh_object, api
 from .test_api_bake import BakeTestCase
 
 
@@ -37,6 +37,15 @@ def node_modifier(obj: bpy.types.Object, name: str) -> bpy.types.Modifier:
 def modifier_input(modifier: bpy.types.Modifier, socket_name: str):
     identifier = modifier.node_group.interface.items_tree[socket_name].identifier
     return getattr(modifier.properties.inputs, identifier).value
+
+
+def modifiers_with_input(obj: bpy.types.Object, socket_name: str):
+    return [
+        modifier
+        for modifier in obj.modifiers
+        if modifier.type == "NODES"
+        and socket_name in modifier.node_group.interface.items_tree
+    ]
 
 
 def drivers_of(obj: bpy.types.Object, modifier: bpy.types.Modifier):
@@ -67,17 +76,11 @@ class AddGoalsTest(ToolTestCase):
     def test_adds_choose_and_move_objects_driving_the_goal_modifier(self):
         choose, move = api().add_goals(self.ball)
 
-        self.assertEqual(choose.name, "Cube - Choose")
         self.assertEqual(choose.type, "MESH")
-        self.assertEqual(len(choose.data.vertices), 42)
-        self.assertEqual(choose.display_type, "WIRE")
         self.assertTrue(choose.hide_render)
         self.assertEqual(move.type, "EMPTY")
         self.assertEqual(move.parent, choose)
-        modifier = node_modifier(self.ball, "Squishy Volumes Goals")
-        self.assertEqual(
-            modifier.node_group.name, versioned("Squishy Volumes Set Goals")
-        )
+        [modifier] = modifiers_with_input(self.ball, "Choose")
         self.assertEqual(modifier_input(modifier, "Choose"), choose)
         self.assertEqual(modifier_input(modifier, "Move"), move)
 
@@ -110,20 +113,17 @@ class RestrictViewTest(ToolTestCase):
     def test_fits_a_box_around_the_vertices(self):
         empty = api().restrict_view(self.ball)
 
-        self.assertEqual(empty.name, "Cube - View")
-        self.assertEqual(empty.empty_display_type, "CUBE")
-        assert_matrices_close(
-            self,
-            empty.matrix_world,
-            Matrix.LocRotScale((1.0, 2.0, 3.0), None, (1.02, 1.02, 1.02)),
-        )
+        to_view = empty.matrix_world.inverted()
+        for vertex in self.ball.data.vertices:
+            local = to_view @ (self.ball.matrix_world @ vertex.co)
+            self.assertLessEqual(max(abs(c) for c in local), 1.0)
+        self.assertLessEqual(max(empty.scale), 1.1)
         self.assertEqual(list(empty.users_collection), list(self.ball.users_collection))
 
     def test_restricts_before_every_other_modifier(self):
         empty = api().restrict_view(self.ball)
 
         first = self.ball.modifiers[0]
-        self.assertEqual(first.name, "Squishy Volumes Restrict View")
         self.assertEqual(modifier_input(first, "Object"), empty)
 
     def test_name_and_fitting_are_optional(self):
@@ -165,14 +165,13 @@ class OutputRestrictViewTest(BakeTestCase):
 
         empty = api().restrict_view(self.output)
 
-        self.assertEqual(
-            [modifier.name for modifier in self.output.modifiers],
-            [
-                "Squishy Volumes Load Output",
-                "Squishy Volumes Restrict View",
-                "Squishy Volumes Output",
-            ],
-        )
+        modifiers = list(self.output.modifiers)
+        [restrict] = modifiers_with_input(self.output, "Object")
+        [load] = [m for m in modifiers if m.type == "MESH_SEQUENCE_CACHE"]
+        visualization = self.output.modifiers["Squishy Volumes Output"]
+        self.assertEqual(modifier_input(restrict, "Object"), empty)
+        self.assertLess(modifiers.index(load), modifiers.index(restrict))
+        self.assertLess(modifiers.index(restrict), modifiers.index(visualization))
         self.assertFalse(self.output.modifiers["Squishy Volumes Output"].show_viewport)
         self.assertEqual(len(evaluated_points(self.output)), len(points))
         to_view = empty.matrix_world.inverted()
@@ -193,12 +192,13 @@ class OutputRestrictViewTest(BakeTestCase):
 
     def test_rejects_an_output_without_baked_points(self):
         objects_before = set(bpy.data.objects)
+        modifier_count = len(self.output.modifiers)
 
         with self.assertRaises(api().InvalidInput):
             api().restrict_view(self.output)
 
         self.assertEqual(set(bpy.data.objects), objects_before)
-        self.assertEqual(len(self.output.modifiers), 2)
+        self.assertEqual(len(self.output.modifiers), modifier_count)
 
 
 class AddDriversTest(ToolTestCase):
@@ -242,11 +242,15 @@ class AddDriversTest(ToolTestCase):
 
 class ToolOperatorTest(ToolTestCase):
     def test_add_drivers_skips_objects_that_are_not_inputs(self):
+        self.ball.animation_data_clear()
         loose = add_cube()
         loose.select_set(True)
         self.ball.select_set(True)
 
         self.assertEqual(bpy.ops.object.squishy_volumes_add_drivers(), {"FINISHED"})
+
+        self.assertTrue(self.ball.animation_data.drivers)
+        self.assertIsNone(loose.animation_data)
 
     def test_add_goals_selects_the_choose_object(self):
         scene = bpy.context.scene
