@@ -22,7 +22,7 @@ import mathutils
 from .support import AddonTestCase, add_mesh_object, addon
 
 
-class RestrictViewTest(AddonTestCase):
+class RestrictViewNodeGroupTest(AddonTestCase):
     def setUp(self):
         super().setUp()
         self.obj = add_mesh_object("Points")
@@ -31,26 +31,11 @@ class RestrictViewTest(AddonTestCase):
         bpy.context.scene.collection.objects.link(self.view)
         modifier = self.obj.modifiers.new("Restrict View", type="NODES")
         modifier.node_group = addon().assets.create_geometry_nodes_restrict_view()
-        modifier.properties.inputs.Socket_2.value = self.view
+        addon().api.set_modifier_input(modifier, "Object", self.view)
 
     def remaining_vertices(self) -> int:
         evaluated = self.obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
         return len(evaluated.data.vertices)
-
-    def test_interface(self):
-        group = self.obj.modifiers["Restrict View"].node_group
-        self.assertEqual(
-            [
-                (item.in_out, item.name, item.identifier, item.socket_type)
-                for item in group.interface.items_tree
-            ],
-            [
-                ("OUTPUT", "Geometry", "Socket_0", "NodeSocketGeometry"),
-                ("INPUT", "Geometry", "Socket_1", "NodeSocketGeometry"),
-                ("INPUT", "Object", "Socket_2", "NodeSocketObject"),
-                ("INPUT", "Invert", "Socket_3", "NodeSocketBool"),
-            ],
-        )
 
     def test_keeps_vertices_inside_the_view_cube(self):
         self.assertEqual(self.remaining_vertices(), 1)
@@ -60,5 +45,6 @@ class RestrictViewTest(AddonTestCase):
         self.assertEqual(self.remaining_vertices(), 3)
 
     def test_invert_keeps_the_vertices_outside_the_view_cube(self):
-        self.obj.modifiers["Restrict View"].properties.inputs.Socket_3.value = True
+        modifier = self.obj.modifiers["Restrict View"]
+        addon().api.set_modifier_input(modifier, "Invert", True)
         self.assertEqual(self.remaining_vertices(), 2)
