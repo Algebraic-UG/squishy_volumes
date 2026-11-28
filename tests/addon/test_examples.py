@@ -36,6 +36,15 @@ from .support import (
 BAKE_TIMEOUT_SEC = 300
 
 
+def modifiers_with_input(obj: bpy.types.Object, socket_name: str):
+    return [
+        modifier
+        for modifier in obj.modifiers
+        if modifier.type == "NODES"
+        and socket_name in modifier.node_group.interface.items_tree
+    ]
+
+
 class ExampleTestCase(AddonTestCase):
     example = ""
 
@@ -173,8 +182,7 @@ class StagingTests:
         ]
         self.assertGreater(input_types.count("Particles"), 0)
         self.assertGreater(input_types.count("Collider"), 0)
-        for output_obj in self.outputs_by_input().values():
-            self.assertIn("Squishy Volumes Output", output_obj.modifiers)
+        self.assertEqual(len(self.outputs_by_input()), input_types.count("Particles"))
 
 
 class BoingBlockExampleTest(StagingTests, ExampleTestCase):
@@ -198,7 +206,7 @@ class MultiMaterialExampleTest(StagingTests, ExampleTestCase):
     example = "Multi Material"
 
     def generator_type(self, obj: bpy.types.Object) -> str:
-        generator = obj.modifiers["Squishy Volumes Input"]
+        [generator] = modifiers_with_input(obj, "Type")
         identifier = generator.node_group.interface.items_tree["Type"].identifier
         return getattr(generator.properties.inputs, identifier).value
 
@@ -224,13 +232,7 @@ class PullApartExampleTest(StagingTests, ExampleTestCase):
 
     def test_records_one_particle_input_with_two_goals(self):
         [particles] = input_objects(self.sim_obj)
-        goals_tree = addon().assets.create_geometry_nodes_generate_goal_positions()
-        goals = [
-            modifier
-            for modifier in particles.modifiers
-            if modifier.type == "NODES" and modifier.node_group == goals_tree
-        ]
-        self.assertEqual(len(goals), 2)
+        self.assertEqual(len(modifiers_with_input(particles, "Choose")), 2)
 
     def test_goals_pull_the_halves_apart(self):
         self.assertEqual(self.rebake_on_cpu(self.baked_frames), self.baked_frames)

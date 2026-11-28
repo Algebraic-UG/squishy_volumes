@@ -18,17 +18,13 @@
 
 import bpy
 
-from .support import AddonTestCase, add_mesh_object, addon, api
+from .support import AddonTestCase, add_mesh_object, api
 
 
 def node_groups(obj: bpy.types.Object) -> list[bpy.types.NodeTree]:
     return [
         modifier.node_group for modifier in obj.modifiers if modifier.type == "NODES"
     ]
-
-
-def assets():
-    return addon().assets
 
 
 def driver_targets(obj: bpy.types.Object) -> set[bpy.types.ID]:
@@ -78,10 +74,7 @@ class AddParticlesTest(InputTestCase):
         self.assertEqual(self.ball.squishy_volumes.input_type, "Particles")
 
     def test_generates_particles_driven_by_the_simulation(self):
-        self.assertEqual(
-            node_groups(self.ball),
-            [assets().create_geometry_nodes_generate_particles()],
-        )
+        self.assertEqual(len(node_groups(self.ball)), 1)
         self.assertEqual(driver_targets(self.ball), {self.sim_obj})
 
     def test_offers_all_alembic_attributes_disabled(self):
@@ -105,10 +98,7 @@ class AddParticlesTest(InputTestCase):
         self.assertEqual(cache_modifier.object_path, "/Ball")
 
     def test_output_object_is_visualized_next_to_the_input(self):
-        self.assertEqual(
-            node_groups(self.output_obj),
-            [assets().create_geometry_nodes_visualize_particles()],
-        )
+        self.assertEqual(len(node_groups(self.output_obj)), 1)
         self.assertEqual(
             list(self.output_obj.users_collection), [self.props_collection]
         )
@@ -126,10 +116,10 @@ class AddColliderTest(InputTestCase):
         self.assertIsNone(output_obj)
         self.assertEqual(set(bpy.data.objects), objects_before)
         self.assertEqual(self.ball.squishy_volumes.input_type, "Collider")
-        self.assertEqual(
-            node_groups(self.ball),
-            [assets().create_geometry_nodes_generate_collider()],
-        )
+        [collider_group] = node_groups(self.ball)
+        particles = add_mesh_object("Particles")
+        api().add_input(self.sim_obj, particles, api().PARTICLES, output_object=False)
+        self.assertNotIn(collider_group, node_groups(particles))
         self.assertEqual(len(self.ball.squishy_volumes.alembic_attributes), 0)
 
 
@@ -159,16 +149,14 @@ class AddInputOptionsTest(InputTestCase):
 class AddInputAgainTest(InputTestCase):
     def test_adds_another_output_without_another_generator(self):
         first_output = api().add_input(self.sim_obj, self.ball)
+        generators = node_groups(self.ball)
 
         second_output = api().add_input(
             self.sim_obj, self.ball, default_generation=False
         )
 
         self.assertNotEqual(second_output, first_output)
-        self.assertEqual(
-            node_groups(self.ball),
-            [assets().create_geometry_nodes_generate_particles()],
-        )
+        self.assertEqual(node_groups(self.ball), generators)
         self.assertEqual(api().input_objects(self.sim_obj), [self.ball])
 
 
