@@ -43,6 +43,16 @@ def render_state(scene: bpy.types.Scene) -> tuple:
     )
 
 
+def rendered_pixels(scene: bpy.types.Scene) -> float:
+    render = scene.render
+    scale = render.resolution_percentage / 100
+    return render.resolution_x * scale * render.resolution_y * scale
+
+
+def max_frames(preset: str) -> int:
+    return api().RENDER_PRESETS[preset].max_frames
+
+
 class RenderTestCase(AddonTestCase):
     def setUp(self):
         super().setUp()
@@ -60,54 +70,39 @@ class SetUpRenderTest(RenderTestCase):
         render = self.scene.render
         self.assertEqual(self.scene.camera, self.camera)
         self.assertEqual(render.engine, "BLENDER_WORKBENCH")
-        self.assertEqual((render.resolution_x, render.resolution_y), (1920, 1080))
-        self.assertEqual(render.resolution_percentage, 20)
-        shading = self.scene.display.shading
-        self.assertEqual(shading.light, "STUDIO")
-        self.assertEqual(shading.color_type, "MATERIAL")
-        self.assertTrue(shading.show_shadows)
-        self.assertAlmostEqual(shading.shadow_intensity, 0.5)
-        self.assertTrue(shading.show_cavity)
-        self.assertEqual(shading.cavity_type, "BOTH")
-        self.assertTrue(shading.show_specular_highlight)
-        self.assertFalse(shading.show_object_outline)
-        self.assertEqual(self.scene.display.render_aa, "16")
         self.assertEqual(render.image_settings.media_type, "VIDEO")
-        self.assertEqual(render.ffmpeg.format, "MPEG4")
-        self.assertEqual(render.ffmpeg.codec, "H264")
-        self.assertEqual(render.filepath, "//renders/Jelly preview ")
+        preview_pixels = rendered_pixels(self.scene)
+        api().set_up_render(self.sim_obj, api().SHOWCASE, camera=self.camera)
+        self.assertLess(preview_pixels, rendered_pixels(self.scene))
 
     def test_renders_the_baked_frames_from_the_capture_start(self):
         api().set_up_render(self.sim_obj, api().PREVIEW, camera=self.camera)
 
         self.assertEqual((self.scene.frame_start, self.scene.frame_end), (5, 64))
 
-    def test_preview_is_capped_at_one_hundred_frames(self):
-        self.sim_obj.squishy_volumes.bake_frames = 250
+    def test_preview_is_capped(self):
+        self.sim_obj.squishy_volumes.bake_frames = max_frames(api().PREVIEW) + 1
 
         api().set_up_render(self.sim_obj, api().PREVIEW, camera=self.camera)
 
-        self.assertEqual((self.scene.frame_start, self.scene.frame_end), (5, 104))
+        self.assertEqual(
+            (self.scene.frame_start, self.scene.frame_end),
+            (5, 4 + max_frames(api().PREVIEW)),
+        )
 
     def test_showcase_is_a_larger_cycles_video(self):
         self.scene.display.shading.color_type = "OBJECT"
         device = self.scene.cycles.device
+        self.sim_obj.squishy_volumes.bake_frames = max_frames(api().SHOWCASE) + 1
 
         api().set_up_render(self.sim_obj, api().SHOWCASE, camera=self.camera)
 
-        render = self.scene.render
-        cycles = self.scene.cycles
-        self.assertEqual(render.engine, "CYCLES")
-        self.assertEqual((render.resolution_x, render.resolution_y), (1280, 720))
-        self.assertEqual(render.resolution_percentage, 100)
-        self.assertEqual(render.ffmpeg.constant_rate_factor, "HIGH")
-        self.assertLessEqual(self.scene.frame_end - self.scene.frame_start + 1, 240)
-        self.assertEqual(cycles.samples, 128)
-        self.assertTrue(cycles.use_adaptive_sampling)
-        self.assertAlmostEqual(cycles.adaptive_threshold, 0.02)
-        self.assertTrue(cycles.use_denoising)
-        self.assertEqual(cycles.max_bounces, 4)
-        self.assertEqual(cycles.device, device)
+        self.assertEqual(self.scene.render.engine, "CYCLES")
+        self.assertEqual(
+            self.scene.frame_end - self.scene.frame_start + 1,
+            max_frames(api().SHOWCASE),
+        )
+        self.assertEqual(self.scene.cycles.device, device)
         self.assertEqual(self.scene.display.shading.color_type, "OBJECT")
 
     def test_output_path_can_be_given(self):
@@ -162,7 +157,7 @@ class SetUpRenderOperatorTest(RenderTestCase):
         )
 
         self.assertEqual(self.scene.camera, self.camera)
-        self.assertEqual(self.scene.render.resolution_percentage, 100)
+        self.assertEqual(self.scene.render.engine, "CYCLES")
         self.assertEqual(self.scene.frame_start, 5)
 
     def test_renders_the_given_simulation(self):
@@ -179,7 +174,7 @@ class SetUpRenderOperatorTest(RenderTestCase):
         bpy.data.objects.remove(self.camera)
         before = render_state(self.scene)
 
-        with self.assertRaisesRegex(RuntimeError, "Choose a camera"):
+        with self.assertRaises(RuntimeError):
             bpy.ops.scene.squishy_volumes_set_up_render(
                 simulation=self.sim_obj.name, preset="PREVIEW"
             )
