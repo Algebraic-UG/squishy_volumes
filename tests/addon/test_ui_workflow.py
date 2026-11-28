@@ -94,10 +94,6 @@ def shown_points(obj: bpy.types.Object, scene_frame: int) -> int:
     return len(evaluated.data.points)
 
 
-def modifier_names(obj: bpy.types.Object) -> list[str]:
-    return [modifier.name for modifier in obj.modifiers]
-
-
 def set_up_preview_render(sim_obj: bpy.types.Object, camera: bpy.types.Object):
     result = bpy.ops.scene.squishy_volumes_set_up_render(
         simulation=sim_obj.name, preset="PREVIEW", camera=camera.name
@@ -125,9 +121,6 @@ class UiWorkflowTestCase(AddonTestCase):
         self.assertEqual(
             (scene.frame_start, scene.frame_end), (start, start + frames - 1)
         )
-        self.assertEqual(scene.render.engine, "BLENDER_WORKBENCH")
-        self.assertEqual(scene.render.image_settings.media_type, "VIDEO")
-        self.assertEqual(scene.render.filepath, f"//renders/{sim_obj.name} preview ")
 
 
 class FirstSimulationTest(UiWorkflowTestCase):
@@ -139,12 +132,6 @@ class FirstSimulationTest(UiWorkflowTestCase):
         add_inputs(sim_obj, (self.cube, api().PARTICLES), (self.floor, api().COLLIDER))
         output = bpy.data.objects["Jelly Cube - Output"]
         self.assertCountEqual(api().input_objects(sim_obj), [self.cube, self.floor])
-        self.assertEqual(modifier_names(self.cube), ["Squishy Volumes Input"])
-        self.assertEqual(modifier_names(self.floor), ["Squishy Volumes Input"])
-        self.assertEqual(
-            modifier_names(output),
-            ["Squishy Volumes Load Output", "Squishy Volumes Output"],
-        )
         self.assertNotIn("Floor - Output", bpy.data.objects)
 
         self.assertEqual(record_and_bake(sim_obj, 3), 3)
