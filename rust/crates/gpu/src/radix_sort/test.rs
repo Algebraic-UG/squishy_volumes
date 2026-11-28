@@ -42,24 +42,25 @@ fn test_random() {
     use rand::prelude::*;
     use rand::rngs::ChaCha8Rng;
 
-    let keys: Vec<u32> = ChaCha8Rng::seed_from_u64(42)
-        .random_iter()
-        .take(1000)
-        .collect();
-    let indices: Vec<_> = (0..keys.len() as u32).collect();
+    let mut rng = ChaCha8Rng::seed_from_u64(42);
+    let full_range_keys: Vec<u32> = (0..1000).map(|_| rng.random()).collect();
+    let keys_sharing_high_bits: Vec<u32> = (0..1000).map(|_| rng.random_range(0..64)).collect();
 
-    assert_eq!(
-        sort_on_cpu(&indices, &keys),
-        run_radix_sort(
-            Settings {
-                workgroup_size: 64.try_into().unwrap(),
-                dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
-                bit_count: 2.try_into().unwrap(),
-            },
-            None,
-            &keys,
-        )
-    );
+    for keys in [full_range_keys, keys_sharing_high_bits] {
+        let indices: Vec<_> = (0..keys.len() as u32).collect();
+        assert_eq!(
+            sort_on_cpu(&indices, &keys),
+            run_radix_sort(
+                Settings {
+                    workgroup_size: 64.try_into().unwrap(),
+                    dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
+                    bit_count: 2.try_into().unwrap(),
+                },
+                None,
+                &keys,
+            )
+        );
+    }
 }
 
 #[test]
