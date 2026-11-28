@@ -152,9 +152,6 @@ class InvalidRenderSetupTest(RenderTestCase):
 
         self.assert_rejected(api().PREVIEW, elsewhere)
 
-    def test_errors_are_squishy_volumes_errors(self):
-        self.assertTrue(issubclass(api().InvalidRenderSetup, api().SquishyVolumesError))
-
 
 class SetUpRenderOperatorTest(RenderTestCase):
     def test_applies_the_chosen_simulation_preset_and_camera(self):

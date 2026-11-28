@@ -378,16 +378,6 @@ class BakeErrorTest(BakeTestCase):
             api().clear_bake_errors(unrecorded)
         self.assertEqual(api().bake_errors(unrecorded), [])
 
-    def test_errors_are_squishy_volumes_errors(self):
-        for error in (
-            api().SimulationNotLoaded,
-            api().InsufficientDiskSpace,
-            api().InvalidBakeRange,
-            api().BakeFailed,
-            api().BakeTimeout,
-        ):
-            self.assertTrue(issubclass(error, api().SquishyVolumesError))
-
 
 class BakeErrorListTest(BakeTestCase):
     def setUp(self):

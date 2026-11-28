@@ -93,8 +93,24 @@ class FindSimulationTest(AddonTestCase):
         with self.assertRaises(api().SimulationNotFound):
             api().find_simulation("not a simulation")
 
-    def test_errors_are_runtime_errors(self):
-        self.assertTrue(issubclass(api().SimulationNotFound, RuntimeError))
+
+class ApiErrorsTest(AddonTestCase):
+    def exported_errors(self) -> list[type]:
+        exported = [getattr(api(), name) for name in api().__all__]
+        return [
+            value
+            for value in exported
+            if isinstance(value, type) and issubclass(value, BaseException)
+        ]
+
+    def test_every_exported_error_is_a_squishy_volumes_error(self):
+        errors = self.exported_errors()
+
+        self.assertIn(api().SimulationNotFound, errors)
+        self.assertTrue(issubclass(api().SquishyVolumesError, RuntimeError))
+        for error in errors:
+            with self.subTest(error=error.__name__):
+                self.assertTrue(issubclass(error, api().SquishyVolumesError))
 
 
 class CloneSimulationTest(AddonTestCase):

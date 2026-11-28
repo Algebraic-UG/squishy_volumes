@@ -174,14 +174,6 @@ class RecordErrorTest(RecordTestCase):
         with self.assertRaises(api().InvalidInput):
             api().record_input(self.sim_obj)
 
-    def test_errors_are_squishy_volumes_errors(self):
-        for error in (
-            api().CaptureRangeError,
-            api().ScaledInputError,
-            api().UnresolvableCacheDirectory,
-        ):
-            self.assertTrue(issubclass(error, api().SquishyVolumesError))
-
 
 class UnsavedFileRecordTest(AddonTestCase):
     def test_blend_relative_cache_needs_a_saved_file(self):

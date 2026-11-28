@@ -218,9 +218,6 @@ class InvalidInputTest(InputTestCase):
     def test_rejects_simulation_objects(self):
         self.assert_rejected(self.sim_obj)
 
-    def test_errors_are_squishy_volumes_errors(self):
-        self.assertTrue(issubclass(api().InvalidInput, api().SquishyVolumesError))
-
 
 class RemoveInputTest(InputTestCase):
     def test_keeps_the_object_and_its_modifiers(self):
