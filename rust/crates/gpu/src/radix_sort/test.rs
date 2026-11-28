@@ -91,12 +91,7 @@ fn specific() {
         },
         true,
     );
-    println!("{indices:?}");
-    assert!(
-        (0..3)
-            .into_iter()
-            .all(|i| indices.as_slice()[0..3].contains(&i))
-    );
+    assert_eq!(indices[0..3], [1, 2, 0]);
 }
 
 fn run_radix_sort(settings: Settings, indices: Option<&[u32]>, keys: &[u32]) -> Vec<u32> {
