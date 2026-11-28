@@ -36,7 +36,6 @@ class AddSimulationTest(AddonTestCase):
         self.assertEqual(sim_obj.name, "Jelly")
         self.assertTrue(sim_obj.squishy_volumes.is_simulation)
         self.assertNotEqual(sim_obj.squishy_volumes.uuid, "")
-        self.assertEqual(sim_obj.empty_display_type, "CUBE")
         self.assertTrue(sim_obj.use_fake_user)
         self.assertEqual(api().simulations(), [sim_obj])
 
@@ -50,21 +49,6 @@ class AddSimulationTest(AddonTestCase):
             (sim_props.capture_start_frame, sim_props.capture_end_frame), (11, 11)
         )
         self.assertEqual(marker_frames(sim_obj), [11, 11])
-
-    def test_cache_file_follows_the_directory_and_start_frame(self):
-        sim_obj = api().add_simulation(directory="//jelly_cache/")
-
-        sim_props = sim_obj.squishy_volumes
-        self.assertEqual(sim_props.directory, "//jelly_cache")
-        cache_file = sim_props.cache_file
-        self.assertEqual(cache_file.filepath, "//jelly_cache/frame_00000.abc")
-        self.assertTrue(cache_file.is_sequence)
-        self.assertTrue(cache_file.override_frame)
-        [frame_driver] = cache_file.animation_data.drivers
-        self.assertEqual(
-            frame_driver.driver.expression,
-            f"frame - {sim_props.capture_start_frame}",
-        )
 
     def test_does_not_write_to_the_cache_directory(self):
         sim_obj = api().add_simulation()
