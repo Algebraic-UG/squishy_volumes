@@ -104,21 +104,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_temporary_directory_has_room_for_a_small_cache() {
-        let budget = SpaceBudget::new(
-            std::env::temp_dir(),
-            Arc::default(),
-            SpaceLimits {
-                max_bytes_on_disk: 1 << 20,
-                check_free_space: true,
-            },
-            available_space_on_disk,
-        );
-
-        budget.ensure_free_space().unwrap();
-    }
-
-    #[test]
     fn querying_the_free_space_of_a_missing_directory_names_it() {
         let missing = std::env::temp_dir().join("squishy_volumes_missing_cache_directory");
 

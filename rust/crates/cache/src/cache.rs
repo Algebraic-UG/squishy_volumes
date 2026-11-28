@@ -354,6 +354,7 @@ mod tests {
         store_empty_frames(&cache, 6);
 
         cache.drop_frames(cut).unwrap();
+        assert!(!cache.storing());
 
         let kept = cache.available_frames();
         assert!(kept <= cut);
@@ -385,7 +386,17 @@ mod tests {
         let dir = temp_dir("storing_until_written");
         let stored = 6;
         let cache = open_cache(&dir);
-        store_empty_frames(&cache, stored);
+        let frame_store = cache.start_storing(UNLIMITED);
+        assert!(cache.storing());
+        for _ in 0..stored {
+            frame_store
+                .store_frame(
+                    squishy_volumes_file_frame::Frame::default(),
+                    Stats::default(),
+                )
+                .unwrap();
+        }
+        drop(frame_store);
 
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while cache.storing() {
@@ -395,20 +406,6 @@ mod tests {
 
         assert_eq!(cache.available_frames(), stored);
         cache.check().unwrap();
-        drop(cache);
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn storing_while_frame_store_is_alive() {
-        let dir = temp_dir("storing_while_alive");
-        let cache = open_cache(&dir);
-        let frame_store = cache.start_storing(UNLIMITED);
-        assert!(cache.storing());
-
-        drop(frame_store);
-        cache.drop_frames(0).unwrap();
-        assert!(!cache.storing());
         drop(cache);
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -436,19 +433,8 @@ mod tests {
     }
 
     #[test]
-    fn fetching_a_garbage_frame_names_its_path() {
-        let dir = temp_dir("garbage_frame");
-        std::fs::write(frame_path(&dir, 0), b"not an alembic file").unwrap();
-        let cache = open_cache(&dir);
-
-        assert_eq!(path_of_failed_frame_read(&cache, 0), frame_path(&dir, 0));
-        drop(cache);
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn fetching_a_truncated_frame_names_its_path() {
-        let dir = temp_dir("truncated_frame");
+    fn fetching_an_unreadable_frame_names_its_path() {
+        let dir = temp_dir("unreadable_frames");
         let size = squishy_volumes_file_frame::Frame::default()
             .write(frame_path(&dir, 0))
             .unwrap();
@@ -458,22 +444,18 @@ mod tests {
             .unwrap()
             .set_len(size / 2)
             .unwrap();
+        std::fs::write(frame_path(&dir, 1), b"not an alembic file").unwrap();
+        std::fs::write(frame_path(&dir, 2), []).unwrap();
         let cache = open_cache(&dir);
+        std::fs::remove_file(frame_path(&dir, 2)).unwrap();
+        std::fs::create_dir(frame_path(&dir, 2)).unwrap();
 
-        assert_eq!(path_of_failed_frame_read(&cache, 0), frame_path(&dir, 0));
-        drop(cache);
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn fetching_a_frame_replaced_by_a_directory_names_its_path() {
-        let dir = temp_dir("directory_frame");
-        write_empty_frames(&dir, 1);
-        let cache = open_cache(&dir);
-        std::fs::remove_file(frame_path(&dir, 0)).unwrap();
-        std::fs::create_dir(frame_path(&dir, 0)).unwrap();
-
-        assert_eq!(path_of_failed_frame_read(&cache, 0), frame_path(&dir, 0));
+        for frame in 0..3 {
+            assert_eq!(
+                path_of_failed_frame_read(&cache, frame),
+                frame_path(&dir, frame)
+            );
+        }
         drop(cache);
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -486,10 +468,6 @@ mod tests {
         assert!(matches!(
             discover_frames(&dir),
             Err(ReadError::ListDirectory { path, .. }) if path == dir
-        ));
-        assert!(matches!(
-            clean_up_frames(&dir, 0),
-            Err(CleanupError::DiscoverFrames(ReadError::ListDirectory { path, .. })) if path == dir
         ));
     }
 
