@@ -249,6 +249,7 @@ class ToolOperatorTest(ToolTestCase):
 
         self.assertEqual(bpy.ops.object.squishy_volumes_add_drivers(), {"FINISHED"})
 
+        self.assertIsNotNone(self.ball.animation_data)
         self.assertTrue(self.ball.animation_data.drivers)
         self.assertIsNone(loose.animation_data)
 
