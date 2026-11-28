@@ -141,15 +141,18 @@ mod tests {
         write_magic_and_version(|| [0; MAGIC_LEN], &mut w).unwrap();
         let mut content = w.into_inner().unwrap();
 
-        content[MAGIC_LEN + 2] = 0;
+        let other_version = b"99.0.0";
+        content[MAGIC_LEN..MAGIC_LEN + VERSION_LEN].fill(0);
+        content[MAGIC_LEN..MAGIC_LEN + other_version.len()].copy_from_slice(other_version);
 
         let mut r = BufReader::new(content.as_slice());
 
-        let Err(super::Error::VersionMismatch { found: _, expected }) =
+        let Err(super::Error::VersionMismatch { found, expected }) =
             read_magic_and_version(|| [0; MAGIC_LEN], &mut r)
         else {
             panic!();
         };
+        assert_eq!(found, "99.0.0");
         assert_eq!(expected, correct_version);
     }
 }
