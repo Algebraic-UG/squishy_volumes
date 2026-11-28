@@ -515,24 +515,6 @@ pub fn get_node_set(
     nodes
 }
 
-pub fn hash_table_on_cpu(
-    node_ids_and_collider_bits: &[NodeIdAndColliderBits],
-    positions_and_collider_bits: &[PositionAndColliderBits],
-) -> Vec<u32> {
-    let mut hash_table = vec![0; (positions_and_collider_bits.len() * 27).next_power_of_two()];
-    let mask = hash_table.len() as u32 - 1;
-    for (index, node) in node_ids_and_collider_bits.iter().enumerate() {
-        let hash = node_id_and_collider_bits_to_murmur(node);
-        let mut slot = hash & mask;
-        while hash_table[slot as usize] != 0 {
-            slot += 1;
-            slot &= mask;
-        }
-        hash_table[slot as usize] = index as u32 + 1;
-    }
-    hash_table
-}
-
 pub fn contributors_on_cpu(
     grid_node_size: f32,
     positions_and_collider_bits: &[PositionAndColliderBits],

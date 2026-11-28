@@ -142,7 +142,7 @@ fn test_random() {
             workgroup_size: 64.try_into().unwrap(),
             dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
             grid_node_size: 1337.,
-            table_tries: 200, // TODO: why so many?
+            table_tries: 50,
         },
         &positions_and_collider_bits,
     );

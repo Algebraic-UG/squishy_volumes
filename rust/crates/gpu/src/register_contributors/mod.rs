@@ -74,10 +74,7 @@ impl Input {
     ) -> Result<Self, Error> {
         check_length!(particle_flags, particle_positions_and_collider_bits)?;
 
-        let hash_table = hash_table_on_cpu(
-            node_ids_and_collider_bits,
-            particle_positions_and_collider_bits,
-        );
+        let hash_table = build_hash_table_on_cpu(node_ids_and_collider_bits);
 
         let indirect_nodes = Indirect::new(DispatchSettings {
             workgroup_size,
