@@ -94,7 +94,8 @@ class StagingTests:
     def test_keeps_everything_in_its_own_collection(self):
         collection = self.example_collection()
         self.assertIn(collection, list(bpy.context.scene.collection.children))
-        outputs = [obj for obj in bpy.data.objects if obj.name.endswith(" - Output")]
+        outputs = [obj for obj in bpy.data.objects if obj.type == "POINTCLOUD"]
+        self.assertNotEqual(outputs, [])
         for obj in [*input_objects(self.sim_obj), *outputs]:
             self.assertEqual(list(obj.users_collection), [collection], obj.name)
         self.assertEqual(list(bpy.context.scene.collection.objects), [self.user_camera])
