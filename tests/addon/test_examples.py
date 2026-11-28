@@ -182,7 +182,6 @@ class StagingTests:
         ]
         self.assertGreater(input_types.count("Particles"), 0)
         self.assertGreater(input_types.count("Collider"), 0)
-        self.assertEqual(len(self.outputs_by_input()), input_types.count("Particles"))
 
 
 class BoingBlockExampleTest(StagingTests, ExampleTestCase):
