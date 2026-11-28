@@ -367,6 +367,12 @@ class BakeErrorListTest(BakeTestCase):
 
         self.assertEqual(api().bake_errors(self.sim_obj), [])
 
+    def test_waiting_fails_even_after_someone_else_polled(self):
+        simulation_handle(self.sim_obj).poll()
+
+        with self.assertRaises(api().BakeFailed):
+            api().wait_until_baked(self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
+
     def test_errors_are_kept_until_cleared(self):
         [error] = api().bake_errors(self.sim_obj)
         self.restore_missing_frame()
@@ -432,7 +438,8 @@ class ComputeFailureTest(AddonTestCase):
 
         error = self.fail_the_bake()
 
-        self.assertRegex(error, rf"\b{failed_frame}\b")
+        [headline, *_causes] = error.splitlines()
+        self.assertRegex(headline, rf"\b{failed_frame}\b")
         self.assertIn(INVERTED_PARTICLES_CAUSE, error)
 
     def test_the_failures_shown_to_the_user_are_readable(self):
