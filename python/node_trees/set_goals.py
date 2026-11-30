@@ -30,7 +30,7 @@ from ._shared.matrix import self_matrix
 
 
 class SetGoals(CustomGeometryGroup):
-    _name = "Squishy Volumes Set Goals"
+    _name = names.versioned("Squishy Volumes Set Goals")
     _tree_properties: ClassVar[dict[str, Any]] = {"is_modifier": True}
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):

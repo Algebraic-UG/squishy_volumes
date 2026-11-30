@@ -22,9 +22,11 @@ from nodebpy import geometry as g
 from nodebpy.builder import BooleanSocket, CustomGeometryGroup
 from nodebpy.types import InputGeometry, InputInteger, InputVector
 
+from . import names
+
 
 class IsInsideObject(CustomGeometryGroup):
-    _name = "Is Inside Object"
+    _name = names.versioned("Is Inside Object")
 
     def __init__(
         self,

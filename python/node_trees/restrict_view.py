@@ -23,6 +23,7 @@ from nodebpy import TreeBuilder
 from nodebpy import geometry as g
 from nodebpy.builder import BooleanSocket, CustomGeometryGroup, VectorSocket
 
+from ._shared import names
 from ._shared.matrix import self_matrix
 
 
@@ -32,7 +33,7 @@ def is_outside_unit_cube(position: VectorSocket) -> BooleanSocket:
 
 
 class RestrictView(CustomGeometryGroup):
-    _name = "Squishy Volumes Restrict View"
+    _name = names.versioned("Squishy Volumes Restrict View")
     _tree_properties: ClassVar[dict[str, Any]] = {"is_modifier": True}
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):

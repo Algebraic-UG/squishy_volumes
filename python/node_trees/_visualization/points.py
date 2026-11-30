@@ -29,7 +29,7 @@ from .interface import FAILED_SCALE, SCALE
 
 
 class PointVisualization(CustomGeometryGroup):
-    _name = "Point Visualization"
+    _name = names.versioned("Point Visualization")
 
     def __init__(
         self,

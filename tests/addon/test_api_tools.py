@@ -19,7 +19,7 @@
 import bpy
 from mathutils import Matrix, Vector
 
-from .support import AddonTestCase, add_mesh_object, api
+from .support import AddonTestCase, add_mesh_object, api, versioned
 from .test_api_bake import BakeTestCase
 
 
@@ -75,7 +75,9 @@ class AddGoalsTest(ToolTestCase):
         self.assertEqual(move.type, "EMPTY")
         self.assertEqual(move.parent, choose)
         modifier = node_modifier(self.ball, "Squishy Volumes Goals")
-        self.assertEqual(modifier.node_group.name, "Squishy Volumes Set Goals")
+        self.assertEqual(
+            modifier.node_group.name, versioned("Squishy Volumes Set Goals")
+        )
         self.assertEqual(modifier_input(modifier, "Choose"), choose)
         self.assertEqual(modifier_input(modifier, "Move"), move)
 

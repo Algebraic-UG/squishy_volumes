@@ -20,18 +20,38 @@ from pathlib import Path
 
 import bpy
 
+from ..bridge import build_info
+
 ASSET_FILE_NAME = "assets.blend"
 ASSET_FILE_PATH = Path(__file__).parent / "assets.blend"
 
 
-def _load_tree(name: str) -> bpy.types.NodeTree:
-    with bpy.data.libraries.load(str(ASSET_FILE_PATH), link=True, pack=False) as (
-        _data_src,
-        data_dst,
-    ):
-        data_dst.node_groups = [name]
+def _is_development_build() -> bool:
+    return "hot_reload" in build_info()["wrapper"]["crate_info"]["enabled_features"]
 
-    return bpy.data.node_groups[name]
+
+def _versioned(name: str) -> str:
+    return f"{name} ({build_info()['wrapper']['crate_info']['version']})"
+
+
+def _link_tree(name: str) -> bpy.types.NodeTree:
+    with bpy.data.libraries.load(str(ASSET_FILE_PATH), link=True) as (_src, dst):
+        dst.node_groups = [name]
+    return dst.node_groups[0]
+
+
+def _append_tree(name: str) -> bpy.types.NodeTree:
+    if name in bpy.data.node_groups:
+        return bpy.data.node_groups[name]
+    with bpy.data.libraries.load(str(ASSET_FILE_PATH)) as (_src, dst):
+        dst.node_groups = [name]
+    return dst.node_groups[0]
+
+
+def _load_tree(name: str) -> bpy.types.NodeTree:
+    if _is_development_build():
+        return _link_tree(_versioned(name))
+    return _append_tree(_versioned(name))
 
 
 def create_geometry_nodes_visualize_particles() -> bpy.types.NodeTree:

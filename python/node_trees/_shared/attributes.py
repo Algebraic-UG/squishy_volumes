@@ -37,6 +37,8 @@ from nodebpy.types import (
     InputVector,
 )
 
+from . import names
+
 _DataType = Literal[
     "FLOAT",
     "INT",
@@ -89,7 +91,7 @@ class NamedAttributeWithDefaultAndWarn[T](CustomGeometryGroup):
         super().__init__(Geometry=geometry, Name=name, Default=default)
 
     def _group_name(self) -> str:
-        return f"{self._name} ({self._data_type})"
+        return names.versioned(f"{self._name} ({self._data_type})")
 
     def _build_group(self, tree: TreeBuilder[Any]) -> None:
         geometry = tree.inputs.geometry("Geometry")

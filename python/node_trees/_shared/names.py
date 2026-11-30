@@ -17,12 +17,17 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import importlib.util
+import tomllib
 from pathlib import Path
 from types import ModuleType
 
 _EXTENSION_DIR = (
     Path(__file__).resolve().parents[2] / "src" / "squishy_volumes_extension"
 )
+_WRAP_CARGO_TOML = (
+    Path(__file__).resolve().parents[3] / "rust" / "crates" / "wrap" / "Cargo.toml"
+)
+VERSION = tomllib.loads(_WRAP_CARGO_TOML.read_text())["package"]["version"]
 
 
 # Loaded by path: importing the extension package would run its __init__,
@@ -39,3 +44,7 @@ def _load_constants(stem: str) -> ModuleType:
 
 inputs = _load_constants("input_attributes")
 outputs = _load_constants("output_attributes")
+
+
+def versioned(name: str) -> str:
+    return f"{name} ({VERSION})"

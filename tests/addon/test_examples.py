@@ -32,6 +32,7 @@ from .support import (
     input_objects,
     simulation_handle,
     simulation_objects,
+    versioned,
 )
 
 BAKE_TIMEOUT_SEC = 300
@@ -246,7 +247,7 @@ class PullApartExampleTest(StagingTests, ExampleTestCase):
             for modifier in bpy.data.objects["Cube"].modifiers
             if modifier.type == "NODES"
         ]
-        self.assertEqual(goals.count("Squishy Volumes Set Goals"), 2)
+        self.assertEqual(goals.count(versioned("Squishy Volumes Set Goals")), 2)
 
     def test_goals_pull_the_halves_apart(self):
         self.assertEqual(self.rebake_on_cpu(self.baked_frames), self.baked_frames)
