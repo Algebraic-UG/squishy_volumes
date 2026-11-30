@@ -54,8 +54,8 @@ impl ContextImpl {
     ) -> Result<(), Error> {
         let input_header = from_value(input_header).map_err(Error::ParseInputHeader)?;
 
-        if self.simulation_input.take().is_some() {
-            warn!("Overwriting old input.");
+        if let Some(active) = &self.simulation_input {
+            return Err(Error::InputStillRecording(active.uuid.clone()));
         }
 
         self.simulation_input = Some(SimulationInputImpl::new(
@@ -255,20 +255,21 @@ mod tests {
     }
 
     #[test]
-    fn new_input_replaces_an_unfinished_one_in_the_same_directory() {
+    fn new_input_is_rejected_while_one_records() {
         let directory = TempDir::new().unwrap();
         let mut context = context_with_input(&directory);
 
-        context
+        let error = context
             .new_simulation_input(
                 "test".to_string(),
                 directory.path().to_path_buf(),
                 input_header(),
                 u64::MAX,
             )
-            .unwrap();
+            .unwrap_err();
 
-        context.new_simulation().unwrap();
+        assert!(matches!(core_error(error), Error::InputStillRecording(uuid) if uuid == "test"));
+        assert_eq!(context.new_simulation().unwrap(), "test");
     }
 
     #[test]
