@@ -19,7 +19,7 @@
 use nalgebra::{Matrix3, Vector3};
 
 use crate::{
-    ParticleFlags, ParticleParameters, SINGULAR_VALUE_SEPARATION, T,
+    ParticleFlags, ParticleParameters, SINGULAR_VALUE_SEPARATION, T, first_piola_stress_inviscid,
     limit_time_step_by_deformation, limit_time_step_by_isolated_particles,
     limit_time_step_by_speed_of_sound, limit_time_step_by_velocity, principal_stretches,
     test_data::{assert_relative_close, test_general_deformations, test_solid_parameters},
@@ -473,6 +473,72 @@ fn viscous_solid_sits_on_the_stability_boundary_of_its_weakest_mode() {
                 })
                 .fold(0., T::max);
             assert_relative_close(4., largest, 1e-9);
+        }
+    }
+}
+
+#[test]
+fn isolated_fluid_at_rest_oscillates_in_its_volume_mode() {
+    for parameters in fluids() {
+        let bulk_modulus = parameters.density * tait_sound_speed(&parameters, 1.).powi(2);
+        let volume_stiffness = 3. * bulk_modulus;
+        let angular_frequency =
+            (quadratic_spline_inverse_inertia() * volume_stiffness / parameters.density).sqrt();
+        assert_relative_close(
+            2. / angular_frequency,
+            fluid_time_step(
+                limit_time_step_by_isolated_particles,
+                &parameters,
+                &Matrix3::identity(),
+            ),
+            RELATIVE_TOLERANCE,
+        );
+    }
+}
+
+fn fluid_volume_mode_stiffness(
+    parameters: &ParticleParameters,
+    position_gradient: &Matrix3<T>,
+) -> T {
+    let kirchhoff_stress = |position_gradient: &Matrix3<T>| {
+        first_piola_stress_inviscid(
+            parameters.bulk_modulus,
+            parameters.exponent,
+            position_gradient,
+        ) * position_gradient.transpose()
+    };
+    let step = 1e-6;
+    let perturbed = |sign: T| position_gradient * (1. + sign * step);
+    let stress_change =
+        (kirchhoff_stress(&perturbed(1.)) - kirchhoff_stress(&perturbed(-1.))) / (2. * step);
+    stress_change.trace() / 3.
+}
+
+#[test]
+fn isolated_fluid_limit_covers_the_stiffness_at_its_current_volume() {
+    let volume_ratios = [0.2, 0.3, 0.5, 0.7, 0.9, 0.99, 1., 1.01, 1.1, 1.5, 2., 4.];
+    let position_gradients = volume_ratios
+        .map(uniform)
+        .into_iter()
+        .chain(position_gradients());
+    for position_gradient in position_gradients {
+        for parameters in fluids() {
+            let angular_frequency = (quadratic_spline_inverse_inertia()
+                * fluid_volume_mode_stiffness(&parameters, &position_gradient)
+                / parameters.density)
+                .sqrt();
+            let stable_time_step = 2. / angular_frequency;
+            let time_step = fluid_time_step(
+                limit_time_step_by_isolated_particles,
+                &parameters,
+                &position_gradient,
+            );
+            assert!(
+                time_step <= stable_time_step * (1. + 1e-6),
+                "γ = {}, J = {}: {time_step} exceeds {stable_time_step}",
+                parameters.exponent,
+                position_gradient.determinant(),
+            );
         }
     }
 }
