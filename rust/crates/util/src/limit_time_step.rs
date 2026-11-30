@@ -140,8 +140,11 @@ pub fn limit_time_step_by_speed_of_sound(
 /// [Bai & Schroeder 2022, "Stability Analysis of Explicit MPM"](https://doi.org/10.1111/cgf.14620),
 /// Eq. (4), with `ξ = 4 / h²` and `r = 1`, since the MLS force makes their `R` the identity.
 /// Solids take the stiffness at their current stretch, which grows with the largest principal
-/// stretch but is never taken below the rest stiffness. Fluids take the stiffness from the
-/// single particle restriction of [Sun et al. 2020, "Effective Time Step Restrictions for Explicit MPM Simulation"](https://doi.org/10.1111/cgf.14101), technical document Sec. 3.1.
+/// stretch but is never taken below the rest stiffness. Fluids only resist volume change: with
+/// their energy density `ψ(J)`, the Kirchhoff pressure `J ψ'(J)` gives the volume mode the
+/// stiffness `3 J (ψ'(J) + J ψ''(J))`,
+/// the fluid counterpart of the solid's `2μ + 3λ`. It is taken at the current volume ratio `J`,
+/// but never below the rest stiffness `3 ψ''(1)`.
 pub fn limit_time_step_by_isolated_particles(
     flags: &ParticleFlags,
     parameters: &ParticleParameters,
@@ -176,8 +179,8 @@ fn elastic_mode_stiffness(
     principal_stretches: &Vector3<T>,
     grid_node_size: T,
 ) -> ModeCoefficients {
+    let per_density = 4. / grid_node_size / grid_node_size / parameters.density;
     if flags.contains(ParticleFlags::IS_SOLID) {
-        let per_density = 4. / grid_node_size / grid_node_size / parameters.density;
         let stretched_mu =
             parameters.mu() * largest_squared_stretch_but_at_least_rest(principal_stretches);
         let lambda = parameters.lambda();
@@ -186,11 +189,12 @@ fn elastic_mode_stiffness(
             volume: (2. * stretched_mu + 3. * lambda) * per_density,
         }
     } else if flags.contains(ParticleFlags::IS_FLUID) {
-        let time_step =
-            limit_time_step_by_isolated_fluid(parameters, principal_stretches, grid_node_size);
+        let volume_ratio = principal_stretches.product();
         ModeCoefficients {
             shear: 0.,
-            volume: 4. / time_step / time_step,
+            volume: 3.
+                * pressure_stiffness_but_at_least_rest(parameters, volume_ratio)
+                * per_density,
         }
     } else {
         unreachable!()
@@ -201,35 +205,21 @@ fn largest_squared_stretch_but_at_least_rest(principal_stretches: &Vector3<T>) -
     principal_stretches.abs().max().powi(2).max(1.)
 }
 
-// Effective time step restrictions for explicit MPM simulation,
-// Technical document "Simple bounds"
-fn limit_time_step_by_isolated_fluid(
-    parameters: &ParticleParameters,
-    principal_stretches: &Vector3<T>,
-    grid_node_size: T,
-) -> T {
-    if parameters.bulk_modulus <= 0. {
-        return T::MAX;
-    }
-    let j = principal_stretches.product();
-    const K: T = 6.; // quadratic splines
-    const D: T = 3.; // 3D
-    let first = partial_elastic_energy_inviscid_by_invariant_3(
-        parameters.bulk_modulus,
-        parameters.exponent,
-        j,
-    );
-    if (j - 1.).abs() > SINGULAR_VALUE_SEPARATION {
-        return grid_node_size / j * (parameters.density * (j - 1.) / (K * first * D)).sqrt();
-    }
-
-    let second = double_partial_elastic_energy_inviscid_by_invariant_3(
-        parameters.bulk_modulus,
-        parameters.exponent,
-        j,
-    );
-
-    grid_node_size * (parameters.density / (K * second * D)).sqrt()
+fn pressure_stiffness_but_at_least_rest(parameters: &ParticleParameters, volume_ratio: T) -> T {
+    let pressure_stiffness = |volume_ratio: T| {
+        let first = partial_elastic_energy_inviscid_by_invariant_3(
+            parameters.bulk_modulus,
+            parameters.exponent,
+            volume_ratio,
+        );
+        let second = double_partial_elastic_energy_inviscid_by_invariant_3(
+            parameters.bulk_modulus,
+            parameters.exponent,
+            volume_ratio,
+        );
+        volume_ratio * (first + volume_ratio * second)
+    };
+    pressure_stiffness(volume_ratio).max(pressure_stiffness(1.))
 }
 
 fn limit_time_step_of_damped_oscillator(stiffness: T, damping: T) -> T {
@@ -267,4 +257,25 @@ pub fn limit_time_step_by_deformation(velocity_gradient: &Matrix3<T>) -> T {
         .map(|e| DELTA / e.abs().max(1e-8))
         .min_by(T::total_cmp)
         .unwrap()
+}
+
+/// Restriction of a fluid's volume change per step.
+///
+/// The fluid's stiffness in [`limit_time_step_by_isolated_particles`] holds at the current
+/// volume ratio only, while its pressure stiffness scales like `J^-γ`. Limiting the volume
+/// change per step to `γ |tr ∇v| Δt ≤ ln 2` keeps that stiffness within a factor of two
+/// during the step. Other materials are not restricted.
+pub fn limit_time_step_by_volume_change(
+    flags: &ParticleFlags,
+    parameters: &ParticleParameters,
+    velocity_gradient: &Matrix3<T>,
+) -> T {
+    if !flags.contains(ParticleFlags::IS_FLUID) {
+        return T::MAX;
+    }
+    let stiffness_change_rate = parameters.exponent as T * velocity_gradient.trace().abs();
+    if stiffness_change_rate <= 0. {
+        return T::MAX;
+    }
+    std::f64::consts::LN_2 as T / stiffness_change_rate
 }
