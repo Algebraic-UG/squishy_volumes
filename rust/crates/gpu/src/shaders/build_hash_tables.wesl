@@ -73,7 +73,15 @@ fn main(
         var slot = hash & table_mask;
 
         var tries = 0u;
-        while !atomicCompareExchangeWeak(&hash_table[slot], 0, global_index + 1).exchanged {
+        loop {
+            // The weak exchange may fail spuriously (Metal emits a weak CAS), so an empty slot is retried.
+            var result = atomicCompareExchangeWeak(&hash_table[slot], 0, global_index + 1);
+            while !result.exchanged && result.old_value == 0 {
+                result = atomicCompareExchangeWeak(&hash_table[slot], 0, global_index + 1);
+            }
+            if result.exchanged {
+                break;
+            }
             if tries > TABLE_TRIES {
                 atomicOr(&status, TABLE_TRIES_EXCEEDED);
                 return;
@@ -97,7 +105,10 @@ fn main(
             return;
         }
 
-        let result = atomicCompareExchangeWeak(&hash_table_multi[slot], 0, global_index + 1);
+        var result = atomicCompareExchangeWeak(&hash_table_multi[slot], 0, global_index + 1);
+        while !result.exchanged && result.old_value == 0 {
+            result = atomicCompareExchangeWeak(&hash_table_multi[slot], 0, global_index + 1);
+        }
         if result.exchanged {
             node_index = global_index;
             break;

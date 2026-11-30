@@ -78,7 +78,11 @@ fn main(
                 return;
             }
 
-            let result = atomicCompareExchangeWeak(&hash_table[slot], 0, node_and_index);
+            // The weak exchange may fail spuriously (Metal emits a weak CAS), so an empty slot is retried.
+            var result = atomicCompareExchangeWeak(&hash_table[slot], 0, node_and_index);
+            while !result.exchanged && result.old_value == 0 {
+                result = atomicCompareExchangeWeak(&hash_table[slot], 0, node_and_index);
+            }
 
             if result.exchanged {
                 own |= 1u << node;
