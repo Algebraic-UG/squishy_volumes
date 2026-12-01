@@ -19,12 +19,25 @@
 import bpy
 
 from ..api import find_simulation
+from ..cache_paths import cache_directory_is_resolvable
 from .popup import fixing_preference, popup, show_message
 
 
 def report_error(operator, uuid: str, error: RuntimeError):
     popup(uuid, str(error), fixing_preference([error]))
     operator.report({"ERROR"}, str(error))
+
+
+def prompt_saving_for_relative_cache(operator, directory: str) -> bool:
+    if cache_directory_is_resolvable(directory):
+        return False
+    bpy.ops.wm.save_as_mainfile("INVOKE_DEFAULT")
+    operator.report(
+        {"INFO"},
+        f"The cache directory '{directory}' is relative to the .blend file. "
+        "Save it, then try again.",
+    )
+    return True
 
 
 class ReportingOperator:
