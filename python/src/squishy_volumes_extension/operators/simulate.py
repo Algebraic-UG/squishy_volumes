@@ -41,7 +41,11 @@ from ..properties import (
     stored_range,
 )
 from ..registration import class_registration
-from .operator_base import SimulationOperator, report_error
+from .operator_base import (
+    SimulationOperator,
+    prompt_saving_for_relative_cache,
+    report_error,
+)
 
 
 def rebake_frame(
@@ -151,6 +155,8 @@ Note that this also discards all computed frames in the cache."""
 
     def invoke(self, context, event):
         sim_obj = self.sim_obj
+        if prompt_saving_for_relative_cache(self, sim_obj.squishy_volumes.directory):
+            return {"CANCELLED"}
         if range_to_record(context.scene, sim_obj) is None:
             bpy.ops.scene.squishy_volumes_fix_capture_markers(
                 "INVOKE_DEFAULT", uuid=self.uuid

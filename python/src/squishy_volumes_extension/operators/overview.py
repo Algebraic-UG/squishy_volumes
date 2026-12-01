@@ -38,7 +38,11 @@ from ..get_preferences import (
 from ..properties import unloaded_simulations
 from ..registration import class_registration
 from ..util import force_ui_redraw
-from .operator_base import ReportingOperator, SimulationOperator
+from .operator_base import (
+    ReportingOperator,
+    SimulationOperator,
+    prompt_saving_for_relative_cache,
+)
 from .popup import popup
 
 
@@ -117,6 +121,8 @@ The UI will be blocked for a few seconds.""",
         return {"FINISHED"}
 
     def invoke(self, context, event):
+        if prompt_saving_for_relative_cache(self, get_default_cache_location()):
+            return {"CANCELLED"}
         return context.window_manager.invoke_props_dialog(self, width=400)
 
 
