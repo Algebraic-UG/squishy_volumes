@@ -77,21 +77,28 @@ def iter_record_input(
         sim_handle.drop()
 
     prior_frame = scene.frame_current
+    input_handle = None
     try:
-        scene.frame_set(start)
-        input_handle = SimulationInputHandle.new(
-            uuid=sim_props.uuid,
-            directory=sim_props.directory,
-            input_header=create_input_header(sim_props),
-            max_bytes_on_disk=giga_f32_to_u64(sim_props.max_giga_bytes_on_disk),
-        )
-        update_frame_driver(sim_props, start)
-        yield from _record_frames(scene, sim_props, input_handle, range(start, end + 1))
-    finally:
-        scene.frame_set(prior_frame)
-
-    release_cache_file(sim_props)
-    SimulationHandle.new()
+        try:
+            scene.frame_set(start)
+            input_handle = SimulationInputHandle.new(
+                uuid=sim_props.uuid,
+                directory=sim_props.directory,
+                input_header=create_input_header(sim_props),
+                max_bytes_on_disk=giga_f32_to_u64(sim_props.max_giga_bytes_on_disk),
+            )
+            update_frame_driver(sim_props, start)
+            yield from _record_frames(
+                scene, sim_props, input_handle, range(start, end + 1)
+            )
+        finally:
+            scene.frame_set(prior_frame)
+        release_cache_file(sim_props)
+        SimulationHandle.new()
+    except BaseException:
+        if input_handle is not None:
+            input_handle.drop()
+        raise
 
 
 def release_cache_file(sim_props):
@@ -109,11 +116,7 @@ def _record_frames(
     input_handle: SimulationInputHandle,
     frames: range,
 ) -> Generator[int]:
-    try:
-        for recorded_frames, frame in enumerate(frames, start=1):
-            scene.frame_set(frame)
-            capture_input_frame(sim_props=sim_props, sim_input_handle=input_handle)
-            yield recorded_frames
-    except BaseException:
-        input_handle.drop()
-        raise
+    for recorded_frames, frame in enumerate(frames, start=1):
+        scene.frame_set(frame)
+        capture_input_frame(sim_props=sim_props, sim_input_handle=input_handle)
+        yield recorded_frames

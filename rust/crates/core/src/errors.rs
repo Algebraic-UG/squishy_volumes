@@ -62,6 +62,9 @@ pub enum Error {
     #[error("cannot create a new simulation without recorded input ready")]
     MissingInput,
 
+    #[error("simulation {0} is still recording its input")]
+    InputStillRecording(String),
+
     #[error("failed to lock the cache directory")]
     DirectoryLock(#[from] squishy_volumes_directory_lock::Error),
 

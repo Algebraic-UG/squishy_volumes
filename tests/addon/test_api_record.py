@@ -16,9 +16,12 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import sys
+from unittest import mock
+
 import bpy
 
-from .support import AddonTestCase, api, cache_directory, simulation_handle
+from .support import AddonTestCase, addon, api, cache_directory, simulation_handle
 
 
 def add_primitive(add_operator, **kwargs) -> bpy.types.Object:
@@ -98,8 +101,31 @@ class RecordInputTest(RecordTestCase):
         self.assertEqual(bpy.context.scene.frame_current, 7)
         self.assertEqual(api().record_input(self.sim_obj), 3)
 
+    def test_a_second_recording_fails_while_the_first_runs(self):
+        first = api().iter_record_input(self.sim_obj)
+        next(first)
+
+        with self.assertRaises(RuntimeError):
+            api().record_input(self.sim_obj)
+
+        self.assertEqual(list(first), [2, 3])
+        self.assertIsNotNone(simulation_handle(self.sim_obj))
+
 
 class RecordErrorTest(RecordTestCase):
+    def test_a_recording_failing_outside_its_frames_can_be_recorded_again(self):
+        record_module = sys.modules[f"{addon().__name__}.api.record"]
+        failure = RuntimeError("driver update failed")
+        with (
+            mock.patch.object(
+                record_module, "update_frame_driver", side_effect=failure
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            api().record_input(self.sim_obj)
+
+        self.assertEqual(api().record_input(self.sim_obj), 3)
+
     def test_broken_markers_keep_the_previous_recording(self):
         api().record_input(self.sim_obj)
         scene = bpy.context.scene
