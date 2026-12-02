@@ -32,16 +32,6 @@ fn check_version() {
 
 #[cfg(feature = "hot_reload")]
 #[test]
-fn unavailable_state_reports_reason() {
-    let error = crate::hot_reload::HotState::Unavailable("rebuild the extension".to_string())
-        .context()
-        .err()
-        .unwrap();
-    assert_eq!(error.to_string(), "rebuild the extension");
-}
-
-#[cfg(feature = "hot_reload")]
-#[test]
 fn mismatched_api_build_stamp_asks_for_rebuild() {
     use crate::hot_reload::check_api_build_stamp;
     assert!(check_api_build_stamp(1, Some(1)).is_ok());

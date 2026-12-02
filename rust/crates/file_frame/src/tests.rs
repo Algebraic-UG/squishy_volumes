@@ -139,10 +139,11 @@ fn writing_below_a_file_names_the_temporary_file() {
     let parent = dir.path().join("not_a_directory");
     std::fs::write(&parent, b"").unwrap();
 
-    let result = small_frame().write(parent.join("frame.bin"));
+    let target = parent.join("frame.bin");
+    let result = small_frame().write(&target);
     assert!(matches!(
         result,
         Err(Error::Write { path, source: WriteError::Create { .. } })
-            if path == parent.join("temp.bin")
+            if path.parent() == Some(parent.as_path()) && path != target
     ));
 }

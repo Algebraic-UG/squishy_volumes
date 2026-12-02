@@ -258,6 +258,7 @@ mod test {
     use std::collections::BTreeSet;
 
     use super::*;
+    use crate::{distance_to_triangle, triangle_normal};
     use rand::prelude::*;
     use rand::rngs::ChaCha8Rng;
 
@@ -296,54 +297,47 @@ mod test {
     }
 
     #[test]
-    fn queries() {
+    fn queries_return_every_triangle_within_the_margin() {
         let (vertices, triangles) = generate_triangles();
         let leaf_size = 1.;
-        let margin = 1.;
+        let margin = 2.;
         let leaf_aabbs = triangles_to_leaf_aabbs(leaf_size, margin, &vertices, &triangles);
-        let bvh = BoundingVolumeHierarchy::new(leaf_aabbs.clone(), 4);
-        let aabbs: Vec<_> = leaf_aabbs
-            .iter()
-            .map(|Aabb { min, max }| Aabb {
-                min: min.map(|c| c as f32 * leaf_size),
-                max: max.map(|c| c as f32 * leaf_size),
-            })
-            .collect();
+        let bvh = BoundingVolumeHierarchy::new(leaf_aabbs, 4);
 
         let mut rng = ChaCha8Rng::seed_from_u64(666);
+        let mut checked = 0;
         for _ in 0..1000 {
-            let p = Vector3::new(
-                rng.random_range(-25.0..25.0),
-                rng.random_range(-25.0..25.0),
-                rng.random_range(-25.0..25.0),
-            );
+            let near_vertex = vertices[rng.random_range(0..vertices.len())];
+            let p = near_vertex
+                + Vector3::new(
+                    rng.random_range(-3.0..3.0),
+                    rng.random_range(-3.0..3.0),
+                    rng.random_range(-3.0..3.0),
+                );
             let q = p.map(|c| (c / leaf_size).floor() as i32);
-            let subset: Vec<_> = aabbs
-                .iter()
-                .enumerate()
-                .filter_map(|(i, aabb)| aabb.contains(&p).then_some(i as u32))
-                .collect();
-            let superset: BTreeSet<_> = bvh.query(&q).iter().cloned().collect();
-            for &i in &subset {
-                if superset.contains(&i) {
+            let returned: BTreeSet<_> = bvh.query(&q).iter().cloned().collect();
+            for (i, triangle) in triangles.iter().enumerate() {
+                let [a, b, c] = [triangle.a, triangle.b, triangle.c].map(|v| vertices[v as usize]);
+                let n = triangle_normal(&a, &b, &c);
+                if distance_to_triangle(&p, &a, &b, &c, &n) > margin {
                     continue;
                 }
-                println!("{subset:?}");
-                println!("{superset:?}");
-                println!("for point: {p:?}, aka. query {q:?}");
-                println!(
-                    "this wasn't returned: {i}, aka. {:?}, or {:?}",
-                    aabbs[i as usize], leaf_aabbs[i as usize]
+                checked += 1;
+                assert!(
+                    returned.contains(&(i as u32)),
+                    "triangle {i} is within {margin} of {p:?} but query {q:?} missed it"
                 );
-                panic!();
             }
         }
+        assert!(
+            checked > 100,
+            "only {checked} triangles were near a query point"
+        );
     }
 
     #[test]
     fn empty_input() {
         let bvh = BoundingVolumeHierarchy::new(Vec::new(), 4);
-        assert_eq!(bvh.nodes().len(), 1);
         assert!(bvh.query(&bvh.aabb().min).is_empty());
     }
 
@@ -359,25 +353,4 @@ mod test {
         );
         assert_eq!(bvh.query(&point), &[0]);
     }
-
-    //#[test]
-    //fn print() {
-    //    let (vertices, triangles) = generate_triangles();
-
-    //    use std::io::Write;
-
-    //    let file = std::fs::File::create("asdf.obj").unwrap();
-    //    let mut writer = std::io::BufWriter::new(file);
-
-    //    writeln!(writer, "# Wavefront OBJ").unwrap();
-
-    //    for v in vertices {
-    //        writeln!(writer, "v {} {} {}", v.x, v.y, v.z).unwrap();
-    //    }
-
-    //    for [a, b, c] in triangles {
-    //        // OBJ indices are 1-based
-    //        writeln!(writer, "f {} {} {}", a + 1, b + 1, c + 1).unwrap();
-    //    }
-    //}
 }

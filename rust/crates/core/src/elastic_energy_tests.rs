@@ -42,11 +42,16 @@ const A: &[(F, [f32; 3])] = &[
     (SOLID, [1.2, 1., 1.]),
     (SOLID, [1., 0.9, 1.05]),
     (INACTIVE, [0.8, 0.9, 1.]),
+    (SOLID, [1., 1., 1.]),
 ];
+const COMPRESSED_SOLID: usize = 2;
+const SOLID_AT_REST: usize = 3;
 const B: &[(F, [f32; 3])] = &[
     (F::IS_FLUID.union(F::IS_ACTIVE), [0.9, 0.95, 0.9]),
     (INACTIVE, [-1., 1., 1.]),
+    (F::IS_FLUID.union(F::IS_ACTIVE), [1., 1., 1.]),
 ];
+const FLUID_AT_REST: usize = A.len() + 2;
 
 fn particle_bulks(
     object: &str,
@@ -124,7 +129,7 @@ fn assert_stored_energies(backend: &str, mut produce: impl FnMut() -> IoState) {
         let exponents: Vec<_> = io_state.collect::<a::Exponent>().unwrap().collect();
         let energies: Vec<_> = io_state.collect::<a::ElasticEnergy>().unwrap().collect();
         assert_eq!(energies.len(), A.len() + B.len());
-        for (i, stored) in energies.into_iter().enumerate() {
+        for (i, &stored) in energies.iter().enumerate() {
             let gradient = Matrix3::from(gradients[i]);
             let parameters = ParticleParameters {
                 youngs_modulus: youngs_moduli[i],
@@ -143,6 +148,33 @@ fn assert_stored_energies(backend: &str, mut produce: impl FnMut() -> IoState) {
                 "{backend} frame {frame}, particle {i}: stored {stored}, expected {expected}"
             );
         }
+        assert_closed_form_energies(backend, &energies, &youngs_moduli, &poissons_ratios);
+    }
+}
+
+fn assert_closed_form_energies(
+    backend: &str,
+    energies: &[f32],
+    youngs_moduli: &[f32],
+    poissons_ratios: &[f32],
+) {
+    let youngs_modulus = f64::from(youngs_moduli[COMPRESSED_SOLID]);
+    let poissons_ratio = f64::from(poissons_ratios[COMPRESSED_SOLID]);
+    let mu = youngs_modulus / (2. * (1. + poissons_ratio));
+    let lambda =
+        youngs_modulus * poissons_ratio / ((1. + poissons_ratio) * (1. - 2. * poissons_ratio));
+    let [x, y, z] = A[COMPRESSED_SOLID].1.map(f64::from);
+    let log_volume = (x * y * z).ln();
+    let neo_hookean = mu / 2. * (x * x + y * y + z * z - 3.) - mu * log_volume
+        + lambda / 2. * log_volume * log_volume;
+    let stored = f64::from(energies[COMPRESSED_SOLID]);
+    assert!(
+        (stored - neo_hookean).abs() <= 1e-4 * neo_hookean,
+        "{backend}: stored {stored}, closed form {neo_hookean}"
+    );
+    assert!(neo_hookean > 0.);
+    for at_rest in [SOLID_AT_REST, FLUID_AT_REST] {
+        assert_eq!(energies[at_rest], 0., "{backend}: particle {at_rest}");
     }
 }
 
@@ -151,7 +183,7 @@ fn harness() -> Harness {
 }
 
 #[test]
-fn cpu_and_gpu_store_the_elastic_energy_of_the_stored_state() {
+fn cpu_stores_the_elastic_energy_of_the_stored_state() {
     let directory = TempDir::new().unwrap();
     let (io_state, input_reader) = record(&directory);
     let mut cpu = CpuState::new(0, io_state, input_reader).unwrap();
@@ -165,7 +197,11 @@ fn cpu_and_gpu_store_the_elastic_energy_of_the_stored_state() {
         let (io_state, result) = cpu.produce_next_state(&harness(), parameters).unwrap();
         result.map(|()| io_state).unwrap()
     });
+}
 
+#[test]
+fn gpu_stores_the_elastic_energy_of_the_stored_state() {
+    let directory = TempDir::new().unwrap();
     let (io_state, input_reader) = record(&directory);
     let device = GpuContext::available_gpus().into_iter().next().unwrap();
     let mut gpu = GpuState::new(0, io_state, input_reader, device, &harness(), 1., None).unwrap();

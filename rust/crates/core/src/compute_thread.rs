@@ -419,13 +419,13 @@ mod tests {
         while rebake.running() {
             std::thread::yield_now();
         }
-        let stored = displayed_chain(rebake.stop().unwrap_err());
+        let stored = rebake.stop().unwrap_err();
 
-        assert_eq!(
-            stored[0],
-            "frame 0 failed, rebake from an earlier frame to retry"
-        );
-        assert_eq!(stored[1..], displayed_chain(live_error()));
+        assert!(matches!(
+            stored,
+            SimulationError::StoredFrame { frame: 0, .. }
+        ));
+        assert_eq!(displayed_chain(stored)[1..], displayed_chain(live_error()));
     }
 
     #[test]

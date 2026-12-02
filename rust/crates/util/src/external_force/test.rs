@@ -174,23 +174,31 @@ fn goal_damping_leaves_motion_across_the_goal_direction_alone() {
 
 #[test]
 fn goal_spring_is_linear_in_the_offset_even_at_the_goal() {
-    let goal_stiffness: f32 = 1e4;
-    let damping: f32 = 1.;
+    let globals = globals(-9.8, 1e4, 0., 1.);
     let time_step: T = 1e-2;
-    let globals = globals(-9.8, goal_stiffness, 0., damping);
-    let goal_stiffness = T::from(goal_stiffness);
-    let damping = T::from(damping);
     let velocity = Vector3::new(0.7, -0.4, 0.3);
     let at_goal = apply_external_force(&velocity, Some(&Vector3::zeros()), &globals, time_step);
-    let spring_factor = 1. + time_step * damping + time_step * time_step * goal_stiffness;
-    for offset in [
-        Vector3::new(1e-7, 0., 0.),
-        Vector3::new(0., -2e-5, 1e-5),
+    let pull = |offset: Vector3<T>| {
+        apply_external_force(&velocity, Some(&offset), &globals, time_step) - at_goal
+    };
+    let directions = [
         Vector3::new(0.1, 0.2, -0.3),
-    ] {
-        let expected = at_goal + offset * (time_step * goal_stiffness / spring_factor);
-        let near_goal = apply_external_force(&velocity, Some(&offset), &globals, time_step);
-        assert!((expected - near_goal).norm() < 1e-5, "{offset}");
+        Vector3::new(0., -0.2, 0.1),
+        Vector3::new(0.3, 0., 0.),
+    ];
+    for direction in directions {
+        let unit_pull = pull(direction);
+        assert!(unit_pull.dot(&direction) > 0.);
+        for scale in [1e-6, 1e-4, 1e-2, 3.] {
+            let expected = unit_pull * scale;
+            assert!(
+                (pull(direction * scale) - expected).norm() <= 1e-2 * expected.norm() + 1e-6,
+                "{direction} scaled by {scale}"
+            );
+        }
+    }
+    for (first, second) in directions.iter().zip(directions.iter().skip(1)) {
+        assert!((pull(first + second) - pull(*first) - pull(*second)).norm() < 1e-5);
     }
 }
 

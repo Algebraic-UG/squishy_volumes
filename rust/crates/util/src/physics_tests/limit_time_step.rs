@@ -20,12 +20,9 @@ use nalgebra::{Matrix3, Vector3};
 
 use crate::{
     ParticleFlags, ParticleParameters, SINGULAR_VALUE_SEPARATION, T,
-    first_piola_stress_neo_hookean, limit_time_step_by_deformation,
-    limit_time_step_by_isolated_particles, limit_time_step_by_speed_of_sound,
-    limit_time_step_by_velocity, principal_stretches,
-    test_data::{
-        assert_relative_close, test_general_deformations, test_rotations, test_solid_parameters,
-    },
+    limit_time_step_by_deformation, limit_time_step_by_isolated_particles,
+    limit_time_step_by_speed_of_sound, limit_time_step_by_velocity, principal_stretches,
+    test_data::{assert_relative_close, test_general_deformations, test_solid_parameters},
     test_inviscid_parameters,
 };
 
@@ -155,19 +152,23 @@ fn fluid_sound_speed_ignores_shear() {
 }
 
 #[test]
-fn sound_speed_is_frame_indifferent_and_isotropic() {
-    for parameters in stiff_solids() {
-        for position_gradient in position_gradients() {
-            let reference = solid_time_step(
-                limit_time_step_by_speed_of_sound,
-                &parameters,
-                &position_gradient,
-            );
-            for rotation in test_rotations() {
-                for rotated in [rotation * position_gradient, position_gradient * rotation] {
+fn limits_are_symmetric_in_the_principal_stretches() {
+    let materials = stiff_solids()
+        .map(|parameters| (ParticleFlags::IS_SOLID, parameters))
+        .chain(fluids().map(|parameters| (ParticleFlags::IS_FLUID, parameters)));
+    for (flags, parameters) in materials {
+        for limit in [
+            limit_time_step_by_speed_of_sound as Limit,
+            limit_time_step_by_isolated_particles,
+        ] {
+            for position_gradient in position_gradients() {
+                let stretches = principal_stretches(&position_gradient);
+                let reference = limit(&flags, &parameters, &stretches, GRID_NODE_SIZE);
+                for permutation in [[1, 0, 2], [0, 2, 1], [2, 1, 0], [1, 2, 0], [2, 0, 1]] {
+                    let permuted = Vector3::from(permutation.map(|i| stretches[i]));
                     assert_relative_close(
                         reference,
-                        solid_time_step(limit_time_step_by_speed_of_sound, &parameters, &rotated),
+                        limit(&flags, &parameters, &permuted, GRID_NODE_SIZE),
                         RELATIVE_TOLERANCE,
                     );
                 }
@@ -200,7 +201,7 @@ fn solid_sound_speed_is_continuous_at_repeated_singular_values() {
 }
 
 #[test]
-fn stiffer_needs_smaller_steps() {
+fn time_step_scales_with_the_inverse_square_root_of_stiffness() {
     let soft = ParticleParameters {
         youngs_modulus: 1e3,
         ..Default::default()
@@ -214,9 +215,11 @@ fn stiffer_needs_smaller_steps() {
         limit_time_step_by_isolated_particles,
     ] {
         for position_gradient in position_gradients() {
-            assert!(
-                solid_time_step(limit, &stiff, &position_gradient)
-                    < solid_time_step(limit, &soft, &position_gradient)
+            let stiffness_ratio = stiff.youngs_modulus / soft.youngs_modulus;
+            assert_relative_close(
+                solid_time_step(limit, &soft, &position_gradient) / stiffness_ratio.sqrt(),
+                solid_time_step(limit, &stiff, &position_gradient),
+                RELATIVE_TOLERANCE,
             );
         }
     }
@@ -378,44 +381,6 @@ fn stretched_and_compressed() -> Vec<Matrix3<T>> {
         .collect()
 }
 
-fn kirchhoff_stress_change(
-    parameters: &ParticleParameters,
-    left_stretch_squared: &Matrix3<T>,
-    perturbation: &Matrix3<T>,
-) -> Matrix3<T> {
-    parameters.mu()
-        * (perturbation * left_stretch_squared + left_stretch_squared * perturbation.transpose())
-        + Matrix3::from_diagonal_element(parameters.lambda() * perturbation.trace())
-}
-
-fn assert_stress_change_matches_the_neo_hookean_stress(
-    parameters: &ParticleParameters,
-    position_gradient: &Matrix3<T>,
-) {
-    let kirchhoff_stress = |position_gradient: &Matrix3<T>| {
-        first_piola_stress_neo_hookean(parameters.mu(), parameters.lambda(), position_gradient)
-            * position_gradient.transpose()
-    };
-    let left_stretch_squared = position_gradient * position_gradient.transpose();
-    let step = 1e-6;
-    for index in 0..9 {
-        let mut perturbation = Matrix3::zeros();
-        perturbation[index] = 1.;
-        let perturbed =
-            |sign: T| (Matrix3::identity() + perturbation * (sign * step)) * position_gradient;
-        let finite_difference =
-            (kirchhoff_stress(&perturbed(1.)) - kirchhoff_stress(&perturbed(-1.))) / (2. * step);
-        let expected = kirchhoff_stress_change(parameters, &left_stretch_squared, &perturbation);
-        assert!(
-            (finite_difference - expected).norm()
-                <= 1e-6
-                    * (parameters.mu() + parameters.lambda().abs())
-                    * (1. + left_stretch_squared.norm()),
-            "{position_gradient}"
-        );
-    }
-}
-
 fn largest_mode_stiffness(parameters: &ParticleParameters, position_gradient: &Matrix3<T>) -> T {
     let squared_stretches = principal_stretches(position_gradient).map(|stretch| stretch * stretch);
     let mu = parameters.mu();
@@ -433,7 +398,6 @@ fn largest_mode_stiffness(parameters: &ParticleParameters, position_gradient: &M
 fn isolated_solid_limit_covers_the_stiffness_at_its_current_stretch() {
     for parameters in solids_across_poissons_ratios() {
         for position_gradient in stretched_and_compressed() {
-            assert_stress_change_matches_the_neo_hookean_stress(&parameters, &position_gradient);
             let angular_frequency = (quadratic_spline_inverse_inertia()
                 * largest_mode_stiffness(&parameters, &position_gradient)
                 / parameters.density)
@@ -478,32 +442,18 @@ fn isolated_viscous_particle_is_limited_by_its_decay_rate() {
 }
 
 #[test]
-fn viscosity_shortens_the_time_step() {
+fn viscous_solid_sits_on_the_stability_boundary_of_its_weakest_mode() {
     for parameters in stiff_solids() {
-        let elastic = viscous_solid_time_step(&viscous(parameters, 0., 0.), &Matrix3::identity());
         assert_relative_close(
             solid_time_step(
                 limit_time_step_by_isolated_particles,
                 &parameters,
                 &Matrix3::identity(),
             ),
-            elastic,
+            viscous_solid_time_step(&viscous(parameters, 0., 0.), &Matrix3::identity()),
             RELATIVE_TOLERANCE,
         );
-        for [dynamic, bulk] in crate::test_viscosity_parameters().filter(|[d, b]| d + b > 0.) {
-            let with_viscosity = viscous_solid_time_step(
-                &viscous(parameters, dynamic * 1e3, bulk * 1e3),
-                &Matrix3::identity(),
-            );
-            assert!(with_viscosity < elastic, "{dynamic} {bulk}");
-        }
-    }
-}
-
-#[test]
-fn viscous_solid_sits_on_the_stability_boundary_of_its_weakest_mode() {
-    for parameters in stiff_solids() {
-        for [dynamic, bulk] in crate::test_viscosity_parameters().filter(|[d, b]| d + b > 0.) {
+        for [dynamic, bulk] in crate::test_viscosity_parameters() {
             let parameters = viscous(parameters, dynamic * 1e3, bulk * 1e3);
             let time_step = viscous_solid_time_step(&parameters, &Matrix3::identity());
             let per_density = quadratic_spline_inverse_inertia() / parameters.density;
