@@ -38,64 +38,32 @@ fn check(settings: Settings, node_ids_and_collider_bits: &[NodeIdAndColliderBits
 
     println!("multi_counts: {multi_counts:?}");
 
-    assert_eq!(hash_table.len(), hash_table_multi.len());
-    assert!(hash_table.len().is_power_of_two());
-    let mask = hash_table.len() as u32 - 1;
-
-    println!("checking hash table");
-    for query in node_ids_and_collider_bits {
-        let hash = node_id_and_collider_bits_to_murmur(query);
-        let mut slot = hash & mask;
-
-        let mut found = false;
-        for _ in 0..hash_table.len() {
-            let index = hash_table[slot as usize] as usize;
-            if index == 0 {
-                panic!("didn't find {query:?}");
-            }
-            let index = index - 1;
-            if node_ids_and_collider_bits[index] == *query {
-                found = true;
-                break;
-            }
-            slot += 1;
-            slot &= mask;
-        }
-        assert!(found);
-    }
-
-    println!("checking hash table multi");
-    for query in node_ids_and_collider_bits {
-        let hash = node_id_to_murmur(&query.node_id);
-        let mut slot = hash & mask;
-
-        let mut found = false;
-        for _ in 0..hash_table_multi.len() {
-            let index = hash_table_multi[slot as usize] as usize;
-            if index == 0 {
-                panic!("didn't find {query:?}");
-            }
-            let index = index - 1;
-            if node_ids_and_collider_bits[index].node_id == query.node_id {
-                found = true;
-                break;
-            }
-            slot += 1;
-            slot &= mask;
-        }
-        assert!(found);
-    }
+    check_hash_table_lookups(
+        node_ids_and_collider_bits,
+        node_ids_and_collider_bits,
+        &hash_table,
+        &hash_table_multi,
+    );
 
     let mut counts: FxHashMap<Vector3<i32>, u32> = Default::default();
     for NodeIdAndColliderBits { node_id, .. } in node_ids_and_collider_bits {
         *counts.entry(*node_id).or_default() += 1;
     }
-    let counts: Vec<u32> = node_ids_and_collider_bits
+    let expected_multi_counts: Vec<u32> = node_ids_and_collider_bits
         .iter()
-        .map(|node_id_and_collider_bits| counts[&node_id_and_collider_bits.node_id])
+        .enumerate()
+        .map(|(index, NodeIdAndColliderBits { node_id, .. })| {
+            let representative =
+                find_in_hash_table_multi(&hash_table_multi, node_ids_and_collider_bits, node_id);
+            if representative == Some(index) {
+                counts[node_id]
+            } else {
+                0
+            }
+        })
         .collect();
 
-    assert_eq!(counts, multi_counts);
+    assert_eq!(expected_multi_counts, multi_counts);
 }
 
 #[test]
@@ -131,6 +99,55 @@ fn test_simple() {
         .map(|position| PositionAndColliderBits {
             position,
             collider_bits: 0,
+        })
+        .collect::<Vec<_>>();
+    let node_ids_and_collider_bits: Vec<_> = get_node_set(1.1, &positions_and_collider_bits)
+        .into_iter()
+        .collect();
+
+    check(
+        Settings {
+            workgroup_size: 64.try_into().unwrap(),
+            table_tries: 50,
+        },
+        &node_ids_and_collider_bits,
+    );
+}
+
+#[test]
+fn single_with_collider_bits() {
+    let positions = COLLIDER_BIT_PATTERNS.map(|collider_bits| PositionAndColliderBits {
+        position: Vector3::zeros(),
+        collider_bits,
+    });
+    let node_ids_and_collider_bits: Vec<_> = get_node_set(1., &positions).into_iter().collect();
+    check(
+        Settings {
+            workgroup_size: 64.try_into().unwrap(),
+            table_tries: 50,
+        },
+        &node_ids_and_collider_bits,
+    );
+}
+
+#[test]
+fn simple_with_collider_bits() {
+    let positions = [
+        Vector3::new(-0.5, -0.5, -0.5),
+        Vector3::new(-0.5, -0.5, 0.5),
+        Vector3::new(-0.5, 0.5, -0.5),
+        Vector3::new(-0.5, 0.5, 0.5),
+        Vector3::new(0.5, -0.5, -0.5),
+        Vector3::new(0.5, -0.5, 0.5),
+        Vector3::new(0.5, 0.5, -0.5),
+        Vector3::new(0.5, 0.5, 0.5),
+    ];
+    let positions_and_collider_bits = positions
+        .into_iter()
+        .zip(COLLIDER_BIT_PATTERNS.into_iter().cycle())
+        .map(|(position, collider_bits)| PositionAndColliderBits {
+            position,
+            collider_bits,
         })
         .collect::<Vec<_>>();
     let node_ids_and_collider_bits: Vec<_> = get_node_set(1.1, &positions_and_collider_bits)

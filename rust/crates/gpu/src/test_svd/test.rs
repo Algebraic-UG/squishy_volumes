@@ -16,6 +16,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+use approx::assert_relative_eq;
 use nalgebra::{Matrix1x3, Matrix3, Matrix4x3, SVD, U3, stack};
 
 use crate::test_data::test_position_gradients_random;
@@ -39,25 +40,30 @@ fn check(matrices: &[Matrix4x3<f32>]) {
         })
         .collect();
 
-    for (cpu, gpu) in cpu_svds.into_iter().zip(gpu_svds) {
-        println!("u");
-        println!("{} vs {}", cpu.u.unwrap(), gpu.u.fixed_view::<3, 3>(0, 0));
-        println!("{} vs {}", cpu.singular_values, gpu.s.xyz());
-        println!(
-            "{} vs {}",
-            cpu.v_t.unwrap(),
-            gpu.v_t.fixed_view::<3, 3>(0, 0)
+    for ((matrix, cpu), gpu) in matrices.iter().zip(cpu_svds).zip(gpu_svds) {
+        let matrix: Matrix3<f32> = matrix.fixed_view::<3, 3>(0, 0).into();
+        let gpu_u: Matrix3<f32> = gpu.u.fixed_view::<3, 3>(0, 0).into();
+        let gpu_v_t: Matrix3<f32> = gpu.v_t.fixed_view::<3, 3>(0, 0).into();
+        println!("{matrix}");
+
+        println!("reconstruction");
+        let reconstruction = gpu_u * Matrix3::from_diagonal(&gpu.s.xyz()) * gpu_v_t;
+        check_iters_by_norm(&matrix, &reconstruction);
+
+        println!("orthogonality");
+        assert_relative_eq!(
+            Matrix3::identity(),
+            gpu_u.transpose() * gpu_u,
+            epsilon = 1e-4
         );
-        println!(
-            "{} vs {}",
-            cpu.recompose().unwrap(),
-            gpu.u.fixed_view::<3, 3>(0, 0)
-                * Matrix3::from_diagonal(&gpu.s.xyz())
-                * gpu.v_t.fixed_view::<3, 3>(0, 0)
+        assert_relative_eq!(
+            Matrix3::identity(),
+            gpu_v_t * gpu_v_t.transpose(),
+            epsilon = 1e-4
         );
 
         let cpu_uv = cpu.u.unwrap() * cpu.v_t.unwrap();
-        let gpu_uv = gpu.u.fixed_view::<3, 3>(0, 0) * gpu.v_t.fixed_view::<3, 3>(0, 0);
+        let gpu_uv = gpu_u * gpu_v_t;
 
         println!("uv");
         check_iters_by_norm(&cpu_uv, &gpu_uv);

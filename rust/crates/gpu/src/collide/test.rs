@@ -398,7 +398,63 @@ fn torus() {
             triangle_normals: &[],
             triangle_opposites: &[],
         },
-        false,
+        true,
+    );
+}
+
+#[test]
+fn torus_with_collider_bits_and_velocities() {
+    let vertex_positions = torus::vertices();
+    let triangle_indices = torus::triangles();
+
+    let aabb = Aabb::new(vertex_positions.iter().map(Vector4::xyz));
+    let unknown_known_inside_known_outside = [0, 0x0001_0000, 0x0001_0001];
+    let off_the_symmetry_planes = Vector3::new(0.0123, 0.0371, 0.0219);
+    let particle_positions_and_collider_bits: Vec<_> = aabb
+        .lattice(0.2)
+        .1
+        .zip(unknown_known_inside_known_outside.into_iter().cycle())
+        .map(|(position, collider_bits)| PositionAndColliderBits {
+            position: position + off_the_symmetry_planes,
+            collider_bits,
+        })
+        .collect();
+    let particle_flags = vec![Default::default(); particle_positions_and_collider_bits.len()];
+    let particle_velocities: Vec<_> = particle_positions_and_collider_bits
+        .iter()
+        .map(|particle| Vector4::new(-particle.position.z, 0.3, particle.position.x, 0.))
+        .collect();
+    let triangle_collider: Vec<u32> = vec![0; triangle_indices.len()];
+    let triangle_frictions = vec![0.; triangle_indices.len()];
+
+    let forget_distance = 0.7;
+    let accept_distance = 0.5;
+    let time_step = 0.01;
+    let leaf_size = 0.5;
+    let leaf_threshold = 0;
+
+    check(
+        forget_distance,
+        accept_distance,
+        InputData {
+            time_step,
+            leaf_size,
+            leaf_threshold,
+            particle_flags: &particle_flags,
+            particle_positions_and_collider_bits: &particle_positions_and_collider_bits,
+            particle_velocities: &particle_velocities,
+            vertex_positions: &vertex_positions,
+            vertex_velocities: &vec![Vector4::zeros(); vertex_positions.len()],
+            triangle_indices: &triangle_indices,
+            triangle_collider: &triangle_collider,
+            triangle_frictions: &triangle_frictions,
+
+            // hacky: will be computed in check
+            vertex_normals: &[],
+            triangle_normals: &[],
+            triangle_opposites: &[],
+        },
+        true,
     );
 }
 
@@ -536,7 +592,7 @@ fn check_deforming_torus(friction: f32) {
             triangle_normals: &[],
             triangle_opposites: &[],
         },
-        false,
+        true,
     );
 }
 

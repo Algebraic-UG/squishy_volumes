@@ -164,9 +164,10 @@ fn test_many_random_props() {
     let particle_flags = vec![Default::default(); n];
     let positions_and_collider_bits = positions
         .into_iter()
-        .map(|position| PositionAndColliderBits {
+        .zip(COLLIDER_BIT_PATTERNS.into_iter().cycle())
+        .map(|(position, collider_bits)| PositionAndColliderBits {
             position: position.xyz(),
-            collider_bits: 0,
+            collider_bits,
         })
         .collect::<Vec<_>>();
 

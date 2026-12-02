@@ -22,135 +22,229 @@ use approx::assert_relative_eq;
 use nalgebra::{Matrix1x3, Matrix3, stack};
 use rand::{RngExt as _, SeedableRng as _, rngs::ChaCha8Rng};
 
-use crate::test_data::{
-    test_inviscid_parameters, test_lame_parameters, test_position_gradients_random,
+use crate::{
+    Error, GpuStatus, ShaderError,
+    test_data::{test_inviscid_parameters, test_lame_parameters, test_position_gradients_random},
 };
 
 use super::*;
 
-fn check(settings: Settings, input_data: InputData, expected: &[TimeStepLimits]) {
-    let (gpu_limits_over_time, gpu_time_step) = run(
-        settings,
-        input_data.clone(),
-        Parameters {
-            current_step: input_data.limits_over_time.len() as u32 - 1,
-            time_step_by_collider: f32::MAX,
+struct GpuResult {
+    limits_over_time: Vec<TimeStepLimits>,
+    time_step: f32,
+    status: GpuStatus,
+}
+
+fn expected_limits_over_time(
+    Settings { grid_node_size, .. }: &Settings,
+    input_data: &InputData,
+    Parameters { current_step, .. }: &Parameters,
+) -> Vec<TimeStepLimits> {
+    let current_limits = time_step_limits_on_cpu(
+        *grid_node_size,
+        limit_time_step_per_particle::InputData {
+            particle_flags: input_data.particle_flags,
+            particle_parameters: input_data.particle_parameters,
+            particle_position_gradients: input_data.particle_position_gradients,
+            particle_velocities: input_data.particle_velocities,
+            particle_velocity_gradients: input_data.particle_velocity_gradients,
         },
-    );
-    println!("gpu_limits_over_time: {gpu_limits_over_time:#?}");
-    println!("gpu_time_step: {gpu_time_step:?}");
+    )
+    .into_iter()
+    .reduce(|a, b| a.min(&b))
+    .unwrap();
 
-    assert_eq!(gpu_limits_over_time.len(), expected.len());
-    for (cpu, gpu) in expected.iter().zip(gpu_limits_over_time) {
-        assert_relative_eq!(
-            cpu.time_step_by_velocity,
-            gpu.time_step_by_velocity,
-            epsilon = 0.000001,
-            max_relative = 0.01
-        );
-        assert_relative_eq!(
-            cpu.time_step_by_deformation,
-            gpu.time_step_by_deformation,
-            epsilon = 0.000001,
-            max_relative = 0.01
-        );
-        assert_relative_eq!(
-            cpu.time_step_by_isolated,
-            gpu.time_step_by_isolated,
-            epsilon = 0.000001,
-            max_relative = 0.01
-        );
-        assert_relative_eq!(
-            cpu.time_step_by_sound,
-            gpu.time_step_by_sound,
-            epsilon = 0.000001,
-            max_relative = 0.01
-        );
-    }
+    let mut limits_over_time = input_data.limits_over_time.to_vec();
+    limits_over_time[*current_step as usize] = current_limits;
+    limits_over_time
+}
 
-    let minimum_limits = expected.iter().cloned().reduce(|a, b| a.min(&b)).unwrap();
-    let time_step = minimum_limits
-        .time_step_by_deformation
-        .min(minimum_limits.time_step_by_isolated)
-        .min(
-            minimum_limits
-                .time_step_by_sound
-                .min(minimum_limits.time_step_by_velocity),
-        );
-    assert_relative_eq!(
+fn expected_time_step(
+    Settings {
+        max_time_step,
+        time_step_history_length,
+        ..
+    }: &Settings,
+    limits_over_time: &[TimeStepLimits],
+    Parameters {
+        current_step,
+        time_step_by_collider,
+    }: &Parameters,
+) -> f32 {
+    let end = *current_step as usize + 1;
+    let start = end.saturating_sub(*time_step_history_length as usize);
+    limits_over_time[start..end]
+        .iter()
+        .map(TimeStepLimits::time_step)
+        .fold(max_time_step.min(*time_step_by_collider), f32::min)
+}
+
+fn check(settings: Settings, input_data: InputData, parameters: Parameters) -> f32 {
+    let expected_limits_over_time = expected_limits_over_time(&settings, &input_data, &parameters);
+    let expected_time_step = expected_time_step(&settings, &expected_limits_over_time, &parameters);
+
+    let GpuResult {
+        limits_over_time,
         time_step,
-        gpu_time_step,
+        status,
+    } = run(settings, input_data, parameters);
+    println!("limits_over_time: {limits_over_time:#?}");
+    println!("time_step: {time_step:?}");
+
+    assert!(status.to_result(&get_shared_context()).is_ok());
+    assert_eq!(limits_over_time.len(), expected_limits_over_time.len());
+    for (expected, actual) in expected_limits_over_time.iter().zip(&limits_over_time) {
+        assert_time_step_limits_eq(expected, actual);
+    }
+    assert_relative_eq!(
+        expected_time_step,
+        time_step,
         epsilon = 0.000001,
-        max_relative = 0.01
+        max_relative = 0.001
     );
+    time_step
+}
+
+fn settings(max_time_step: f32) -> Settings {
+    Settings {
+        workgroup_size: 64.try_into().unwrap(),
+        dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
+        grid_node_size: 1.,
+        max_time_step,
+        time_step_history_length: 10,
+    }
+}
+
+const SINGLE_UNDEFORMED_FLAGS: [ParticleFlags; 1] =
+    [ParticleFlags::IS_SOLID.union(ParticleFlags::IS_ACTIVE)];
+const SINGLE_UNDEFORMED_VELOCITIES: [Vector4<f32>; 1] = [Vector4::new(0., 0., 0., 0.)];
+
+fn single_undeformed_parameters() -> [ParticleParameters; 1] {
+    [ParticleParameters {
+        density: 1.,
+        initial_size: 1.,
+        youngs_modulus: 1000.,
+        ..Default::default()
+    }]
+}
+
+#[allow(clippy::toplevel_ref_arg)]
+fn single_undeformed_gradients() -> ([Matrix4x3<f32>; 1], [Matrix4x3<f32>; 1]) {
+    (
+        [stack![Matrix3::identity(); Matrix1x3::zeros()]],
+        [stack![Matrix3::zeros(); Matrix1x3::zeros()]],
+    )
+}
+
+fn check_single_undeformed(
+    settings: Settings,
+    limits_over_time: &[TimeStepLimits],
+    parameters: Parameters,
+) -> f32 {
+    let particle_parameters = single_undeformed_parameters();
+    let (particle_position_gradients, particle_velocity_gradients) = single_undeformed_gradients();
+    check(
+        settings,
+        InputData {
+            particle_flags: &SINGLE_UNDEFORMED_FLAGS,
+            particle_parameters: &particle_parameters,
+            particle_position_gradients: &particle_position_gradients,
+            particle_velocities: &SINGLE_UNDEFORMED_VELOCITIES,
+            particle_velocity_gradients: &particle_velocity_gradients,
+            limits_over_time,
+        },
+        parameters,
+    )
 }
 
 #[test]
 fn single_undeformed() {
-    let workgroup_size = 64.try_into().unwrap();
-    let dispatch_limit = (u16::MAX as u32).try_into().unwrap();
-    let grid_node_size = 1.;
-    let settings = Settings {
-        workgroup_size,
-        dispatch_limit,
-        grid_node_size,
-        max_time_step: 1.,
-        time_step_history_length: 10,
-    };
-
-    check(
-        settings,
-        InputData {
-            particle_flags: &[ParticleFlags::IS_SOLID | ParticleFlags::IS_ACTIVE],
-            particle_parameters: &[ParticleParameters {
-                density: 1.,
-                initial_size: 1.,
-                youngs_modulus: 1000.,
-                ..Default::default()
-            }],
-            #[allow(clippy::toplevel_ref_arg)]
-            particle_position_gradients: &[stack![
-                Matrix3::identity();
-                Matrix1x3::zeros()
-            ]],
-            particle_velocities: &[Vector4::zeros()],
-            #[allow(clippy::toplevel_ref_arg)]
-            particle_velocity_gradients: &[stack![
-                Matrix3::zeros();
-                Matrix1x3::zeros()
-            ]],
-            limits_over_time: &[Default::default(), Default::default()],
+    check_single_undeformed(
+        settings(1.),
+        &[Default::default(), Default::default()],
+        Parameters {
+            current_step: 1,
+            time_step_by_collider: f32::MAX,
         },
-        &[
-            TimeStepLimits {
-                time_step_by_velocity: 3.4028235e38,
-                time_step_by_deformation: 3.4028235e38,
-                time_step_by_isolated: 3.4028235e38,
-                time_step_by_sound: 3.4028235e38,
-            },
-            TimeStepLimits {
-                time_step_by_velocity: 1.0,
-                time_step_by_deformation: 20000000.0,
-                time_step_by_isolated: 0.02,
-                time_step_by_sound: 0.027255382,
-            },
-        ],
     );
 }
 
 #[test]
-fn many_random_props() {
-    let workgroup_size = 64.try_into().unwrap();
-    let dispatch_limit = (u16::MAX as u32).try_into().unwrap();
-    let grid_node_size = 1.;
-    let settings = Settings {
-        workgroup_size,
-        dispatch_limit,
-        grid_node_size,
-        max_time_step: 1.,
-        time_step_history_length: 10,
-    };
+fn history_window_ignores_older_steps() {
+    let inside_window = 0.005;
+    let mut limits_over_time = vec![TimeStepLimits::default(); 12];
+    limits_over_time[0] = TimeStepLimits::from_time_step(0.0001);
+    limits_over_time[1] = TimeStepLimits::from_time_step(0.0002);
+    limits_over_time[2] = TimeStepLimits::from_time_step(inside_window);
+    let time_step = check_single_undeformed(
+        settings(1.),
+        &limits_over_time,
+        Parameters {
+            current_step: 11,
+            time_step_by_collider: f32::MAX,
+        },
+    );
+    assert_eq!(time_step, inside_window);
+}
 
+#[test]
+fn clamped_by_max_time_step() {
+    let max_time_step = 0.001;
+    let time_step = check_single_undeformed(
+        settings(max_time_step),
+        &[Default::default()],
+        Parameters {
+            current_step: 0,
+            time_step_by_collider: f32::MAX,
+        },
+    );
+    assert_eq!(time_step, max_time_step);
+}
+
+#[test]
+fn limited_by_collider() {
+    let time_step_by_collider = 0.0003;
+    let time_step = check_single_undeformed(
+        settings(1.),
+        &[Default::default()],
+        Parameters {
+            current_step: 0,
+            time_step_by_collider,
+        },
+    );
+    assert_eq!(time_step, time_step_by_collider);
+}
+
+#[test]
+fn zero_time_step_is_reported() {
+    let particle_parameters = single_undeformed_parameters();
+    let (particle_position_gradients, particle_velocity_gradients) = single_undeformed_gradients();
+    let GpuResult { status, .. } = run(
+        settings(1.),
+        InputData {
+            particle_flags: &SINGLE_UNDEFORMED_FLAGS,
+            particle_parameters: &particle_parameters,
+            particle_position_gradients: &particle_position_gradients,
+            particle_velocities: &SINGLE_UNDEFORMED_VELOCITIES,
+            particle_velocity_gradients: &particle_velocity_gradients,
+            limits_over_time: &[Default::default()],
+        },
+        Parameters {
+            current_step: 0,
+            time_step_by_collider: 0.,
+        },
+    );
+    assert!(matches!(
+        status.to_result(&get_shared_context()),
+        Err(Error::Shader {
+            source: ShaderError::TimeStepZero,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn many_random_props() {
     let positions = many_positions();
     let n = positions.len();
 
@@ -204,7 +298,7 @@ fn many_random_props() {
         .collect::<Vec<_>>();
 
     check(
-        settings,
+        settings(1.),
         InputData {
             particle_flags: &particle_flags,
             particle_parameters: &particle_parameters,
@@ -213,20 +307,14 @@ fn many_random_props() {
             particle_velocity_gradients: &velocity_gradients,
             limits_over_time: &[Default::default()],
         },
-        &[TimeStepLimits {
-            time_step_by_velocity: 0.31904256,
-            time_step_by_deformation: 0.20010836,
-            time_step_by_isolated: 0.0009449516,
-            time_step_by_sound: 0.0005070283,
-        }],
+        Parameters {
+            current_step: 0,
+            time_step_by_collider: f32::MAX,
+        },
     );
 }
 
-fn run(
-    settings: Settings,
-    input_data: InputData<'_>,
-    parameters: Parameters,
-) -> (Vec<TimeStepLimits>, f32) {
+fn run(settings: Settings, input_data: InputData<'_>, parameters: Parameters) -> GpuResult {
     let mut context = get_shared_context();
 
     let input = Input::new(context.device(), settings.clone(), input_data).unwrap();
@@ -239,7 +327,7 @@ fn run(
         .record(&mut context, &mut (&mut encoder).into(), input, parameters)
         .unwrap();
 
-    let downloads = DownloadsToHost::new(&context, [limits_over_time, time_step]);
+    let downloads = DownloadsToHost::new(&context, [limits_over_time, time_step, context.status()]);
     downloads.copy(&mut encoder);
 
     context.queue().submit([encoder.finish()]);
@@ -251,10 +339,11 @@ fn run(
         .poll(wgpu::PollType::wait_indefinitely())
         .unwrap();
 
-    let [limits_over_time, time_step] = downloads.try_into().unwrap();
+    let [limits_over_time, time_step, status] = downloads.try_into().unwrap();
 
-    (
-        limits_over_time.to_vec().unwrap(),
-        time_step.to_vec().unwrap()[0],
-    )
+    GpuResult {
+        limits_over_time: limits_over_time.to_vec().unwrap(),
+        time_step: time_step.to_vec().unwrap()[0],
+        status: status.to_vec().unwrap()[0],
+    }
 }

@@ -18,6 +18,8 @@
 
 use rand::{RngExt as _, SeedableRng as _, rngs::ChaCha8Rng};
 
+use crate::{Error, GpuStatus, ShaderError};
+
 use super::*;
 
 fn check(
@@ -26,7 +28,7 @@ fn check(
         dispatch_limit,
     }: Settings,
     numbers: &[u32],
-) {
+) -> Indirect {
     let len = numbers.iter().sum();
 
     let indirect = Indirect::new(DispatchSettings {
@@ -36,6 +38,7 @@ fn check(
     });
 
     assert_eq!(vec![indirect], run(settings, len),);
+    indirect
 }
 
 #[test]
@@ -72,7 +75,58 @@ fn test_random() {
     );
 }
 
+#[test]
+fn edge_lengths() {
+    let settings = Settings {
+        workgroup_size: 64.try_into().unwrap(),
+        dispatch_limit: 4.try_into().unwrap(),
+    };
+
+    for len in [0, 1, 63, 64, 65, 256, 257, 1024, 1025, 4096] {
+        let indirect = check(settings, &[len]);
+        assert!(indirect.workgroup_count() * settings.workgroup_size.get() >= len);
+    }
+
+    assert!(check(settings, &[257]).y > 1);
+    assert!(check(settings, &[1025]).z > 1);
+}
+
+#[test]
+fn limit_exceeded_is_reported() {
+    let len = 100;
+    let (indirect, status) = run_with_limit(
+        Settings {
+            workgroup_size: 64.try_into().unwrap(),
+            dispatch_limit: 4.try_into().unwrap(),
+        },
+        len,
+        len - 1,
+    );
+    assert_eq!(
+        indirect,
+        [Indirect {
+            x: 0,
+            y: 0,
+            z: 0,
+            len
+        }]
+    );
+    assert!(matches!(
+        status.to_result(&get_shared_context()),
+        Err(Error::Shader {
+            source: ShaderError::IndirectLimitExceeded,
+            ..
+        })
+    ));
+}
+
 fn run(settings: Settings, len: u32) -> Vec<Indirect> {
+    let (indirect, status) = run_with_limit(settings, len, len);
+    assert!(status.to_result(&get_shared_context()).is_ok());
+    indirect
+}
+
+fn run_with_limit(settings: Settings, len: u32, limit: u32) -> (Vec<Indirect>, GpuStatus) {
     let mut context = get_shared_context();
 
     let input = Input::new(context.device(), len).unwrap();
@@ -85,19 +139,20 @@ fn run(settings: Settings, len: u32) -> Vec<Indirect> {
             &mut context,
             &mut (&mut encoder).into(),
             input,
-            Parameters { limit: len },
+            Parameters { limit },
         )
         .unwrap();
 
-    let download = DownloadToHost::new(&context, indirect);
-    download.copy(&mut encoder);
+    let downloads = DownloadsToHost::new(&context, [indirect, context.status()]);
+    downloads.copy(&mut encoder);
 
     context.queue().submit([encoder.finish()]);
-    let download = download.prep();
+    let downloads = downloads.prep();
     context
         .device()
         .poll(wgpu::PollType::wait_indefinitely())
         .unwrap();
 
-    download.to_vec().unwrap()
+    let [indirect, status] = downloads.try_into().unwrap();
+    (indirect.to_vec().unwrap(), status.to_vec().unwrap()[0])
 }
