@@ -26,7 +26,7 @@ fn check(
         dispatch_limit,
     }: Settings,
     numbers: &[u32],
-) {
+) -> Indirect {
     let len = numbers.iter().sum();
 
     let indirect = Indirect::new(DispatchSettings {
@@ -36,6 +36,7 @@ fn check(
     });
 
     assert_eq!(vec![indirect], run(settings, len),);
+    indirect
 }
 
 #[test]
@@ -70,6 +71,22 @@ fn test_random() {
         },
         &numbers,
     );
+}
+
+#[test]
+fn edge_lengths() {
+    let settings = Settings {
+        workgroup_size: 64.try_into().unwrap(),
+        dispatch_limit: 4.try_into().unwrap(),
+    };
+
+    for len in [0, 1, 63, 64, 65, 256, 257, 1024, 1025, 4096] {
+        let indirect = check(settings, &[len]);
+        assert!(indirect.workgroup_count() * settings.workgroup_size.get() >= len);
+    }
+
+    assert!(check(settings, &[257]).y > 1);
+    assert!(check(settings, &[1025]).z > 1);
 }
 
 fn run(settings: Settings, len: u32) -> Vec<Indirect> {
