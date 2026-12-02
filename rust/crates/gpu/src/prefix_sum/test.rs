@@ -34,15 +34,14 @@ fn check(settings: Settings, numbers: &[u32]) {
 fn test_single() {
     let numbers = [1];
     assert_eq!(
-        vec![0],
+        (vec![0], 1),
         run_prefix_sum(
             prefix_sum::Settings {
                 workgroup_size: 64.try_into().unwrap(),
                 dispatch_limit: 10.try_into().unwrap(),
             },
             &numbers
-        )
-        .0,
+        ),
     );
 }
 
@@ -50,15 +49,14 @@ fn test_single() {
 fn test_simple() {
     let numbers = [1, 1, 1, 1, 1, 1];
     assert_eq!(
-        vec![0, 1, 2, 3, 4, 5],
+        (vec![0, 1, 2, 3, 4, 5], 6),
         run_prefix_sum(
             prefix_sum::Settings {
                 workgroup_size: 64.try_into().unwrap(),
                 dispatch_limit: 10.try_into().unwrap(),
             },
             &numbers
-        )
-        .0,
+        ),
     );
 }
 
