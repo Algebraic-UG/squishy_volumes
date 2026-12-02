@@ -124,13 +124,18 @@ fn stiff_and_damped() {
         Vector4::new(0.3, 0.1, -0.7, 0.),
         Vector4::new(-1., 0., 2., 0.),
         Vector4::new(0., 0., 0., 0.),
+        Vector4::new(1., 1., 1., 0.),
+        Vector4::new(0., 0., 0., 0.),
     ];
-    let particle_flags = vec![ParticleFlags::HAS_GOAL | ParticleFlags::IS_ACTIVE; 4];
+    let mut particle_flags = vec![ParticleFlags::HAS_GOAL | ParticleFlags::IS_ACTIVE; 4];
+    particle_flags.extend([ParticleFlags::IS_ACTIVE; 2]);
     let positions = [
         Vector3::new(0.1, 0.2, 0.3),
         Vector3::new(-0.5, 0.4, 0.),
         Vector3::new(0.25, 0.25, 0.25),
         Vector3::new(0., 0., 1.),
+        Vector3::new(0., 0., 0.),
+        Vector3::new(0.5, 0.5, 0.5),
     ];
     let particle_positions_and_collider_bits: Vec<_> = positions
         .iter()
@@ -144,6 +149,8 @@ fn stiff_and_damped() {
         Vector4::new(0.5, -0.4, 0.2, 0.),
         Vector4::new(0.25, 0.25, 0.250001, 0.),
         Vector4::new(0., 0., 0., 0.),
+        Vector4::new(1., 1., 1., 0.),
+        Vector4::new(-1., 2., 0., 0.),
     ];
 
     for (goal_stiffness, goal_damping, damping) in [
