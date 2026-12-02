@@ -21,9 +21,17 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
-use crate::{DispatchSettings, GpuContext, Indirect, PositionAndColliderBits};
+use crate::{
+    DispatchSettings, GpuContext, Indirect, PositionAndColliderBits, limit_time_step_per_particle,
+    time_step_limits::TimeStepLimits,
+};
 
 use approx::assert_relative_eq;
+use itertools::izip;
+use squishy_volumes_util::{
+    limit_time_step_by_deformation, limit_time_step_by_isolated_particles,
+    limit_time_step_by_speed_of_sound, limit_time_step_by_velocity, principal_stretches,
+};
 // Maybe we can avoid this once this is fixed?
 // https://github.com/gfx-rs/wgpu/issues/5270
 // https://github.com/KhronosGroup/Vulkan-Loader/issues/1863
@@ -48,6 +56,63 @@ pub fn get_shared_context() -> MutexGuard<'static, GpuContext> {
         .unwrap_or_else(PoisonError::into_inner);
     context.reset_status().unwrap();
     context
+}
+
+pub fn time_step_limits_on_cpu(
+    grid_node_size: f32,
+    limit_time_step_per_particle::InputData {
+        particle_flags,
+        particle_parameters,
+        particle_position_gradients,
+        particle_velocities,
+        particle_velocity_gradients,
+    }: limit_time_step_per_particle::InputData,
+) -> Vec<TimeStepLimits> {
+    izip!(
+        particle_flags,
+        particle_parameters,
+        particle_position_gradients,
+        particle_velocities,
+        particle_velocity_gradients,
+    )
+    .map(
+        |(flags, parameters, position_gradient, velocity, velocity_gradient)| {
+            let position_gradient: Matrix3<f32> = position_gradient.fixed_view::<3, 3>(0, 0).into();
+            let velocity_gradient: Matrix3<f32> = velocity_gradient.fixed_view::<3, 3>(0, 0).into();
+            let principal_stretches = principal_stretches(&position_gradient);
+            TimeStepLimits {
+                time_step_by_velocity: limit_time_step_by_velocity(&velocity.xyz(), grid_node_size),
+                time_step_by_deformation: limit_time_step_by_deformation(&velocity_gradient),
+                time_step_by_isolated: limit_time_step_by_isolated_particles(
+                    flags,
+                    parameters,
+                    &principal_stretches,
+                    grid_node_size,
+                ),
+                time_step_by_sound: limit_time_step_by_speed_of_sound(
+                    flags,
+                    parameters,
+                    &principal_stretches,
+                    grid_node_size,
+                ),
+            }
+        },
+    )
+    .collect()
+}
+
+pub fn assert_time_step_limits_eq(expected: &TimeStepLimits, actual: &TimeStepLimits) {
+    for (expected, actual) in [
+        (expected.time_step_by_velocity, actual.time_step_by_velocity),
+        (
+            expected.time_step_by_deformation,
+            actual.time_step_by_deformation,
+        ),
+        (expected.time_step_by_isolated, actual.time_step_by_isolated),
+        (expected.time_step_by_sound, actual.time_step_by_sound),
+    ] {
+        assert_relative_eq!(expected, actual, epsilon = 0.000001, max_relative = 0.01);
+    }
 }
 
 // This one is ugly.
