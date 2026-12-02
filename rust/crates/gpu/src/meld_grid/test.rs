@@ -137,14 +137,15 @@ fn test_random() {
     let mut rng = ChaCha8Rng::seed_from_u64(234);
     let n = 1000;
 
+    let bit_patterns = [0, 0x1_0000, 0x1_0001, 0x2_0002, 0x3_0001, 0x3_0003];
     let node_ids_and_collider_bits: FxHashSet<NodeIdAndColliderBits> = (0..n)
         .map(|_| NodeIdAndColliderBits {
             node_id: Vector3::new(
-                rng.random_range(-10..10),
-                rng.random_range(-10..10),
-                rng.random_range(-10..10),
+                rng.random_range(-1..2),
+                rng.random_range(-1..2),
+                rng.random_range(-1..2),
             ),
-            collider_bits: rng.random(),
+            collider_bits: bit_patterns[rng.random_range(0..bit_patterns.len())],
         })
         .collect();
     let node_ids_and_collider_bits: Vec<_> = node_ids_and_collider_bits.into_iter().collect();
