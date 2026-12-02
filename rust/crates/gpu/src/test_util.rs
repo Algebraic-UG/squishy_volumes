@@ -22,7 +22,8 @@ use std::{
 };
 
 use crate::{
-    DispatchSettings, GpuContext, Indirect, PositionAndColliderBits, limit_time_step_per_particle,
+    DispatchSettings, GpuContext, Indirect, NodeIdAndColliderBits, PositionAndColliderBits,
+    limit_time_step_per_particle, node_id_and_collider_bits_to_murmur, node_id_to_murmur,
     time_step_limits::TimeStepLimits,
 };
 
@@ -2847,4 +2848,60 @@ pub fn check_iters_by_norm<'a>(
         "error={error}, tolerance={tolerance}, relative_error={}",
         error / scale.max(epsilon),
     );
+}
+
+pub const COLLIDER_BIT_PATTERNS: [u32; 4] = [0, 0x0001_0000, 0x0001_0001, 0x0003_0002];
+
+pub fn find_in_hash_table(
+    table: &[u32],
+    hash: u32,
+    is_match: impl Fn(usize) -> bool,
+) -> Option<usize> {
+    let mask = table.len() as u32 - 1;
+    let mut slot = hash & mask;
+    for _ in 0..table.len() {
+        let index = table[slot as usize].checked_sub(1)? as usize;
+        if is_match(index) {
+            return Some(index);
+        }
+        slot = (slot + 1) & mask;
+    }
+    None
+}
+
+pub fn find_in_hash_table_multi(
+    hash_table_multi: &[u32],
+    node_ids_and_collider_bits: &[NodeIdAndColliderBits],
+    node_id: &Vector3<i32>,
+) -> Option<usize> {
+    find_in_hash_table(hash_table_multi, node_id_to_murmur(node_id), |index| {
+        node_ids_and_collider_bits[index].node_id == *node_id
+    })
+}
+
+pub fn check_hash_table_lookups<'a>(
+    queries: impl IntoIterator<Item = &'a NodeIdAndColliderBits>,
+    node_ids_and_collider_bits: &[NodeIdAndColliderBits],
+    hash_table: &[u32],
+    hash_table_multi: &[u32],
+) {
+    assert_eq!(hash_table.len(), hash_table_multi.len());
+    assert!(hash_table.len().is_power_of_two());
+
+    for query in queries {
+        assert!(
+            find_in_hash_table(
+                hash_table,
+                node_id_and_collider_bits_to_murmur(query),
+                |index| node_ids_and_collider_bits[index] == *query,
+            )
+            .is_some(),
+            "hash table is missing {query:?}"
+        );
+        assert!(
+            find_in_hash_table_multi(hash_table_multi, node_ids_and_collider_bits, &query.node_id)
+                .is_some(),
+            "multi hash table is missing {query:?}"
+        );
+    }
 }

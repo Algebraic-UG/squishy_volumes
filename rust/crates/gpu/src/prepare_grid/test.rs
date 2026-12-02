@@ -42,53 +42,12 @@ fn check(settings: Settings, positions_and_collider_bits: &[PositionAndColliderB
         num_nodes
     );
 
-    assert_eq!(hash_table.len(), hash_table_multi.len());
-    assert!(hash_table.len().is_power_of_two());
-    let mask = hash_table.len() as u32 - 1;
-
-    println!("checking hash table");
-    for query in &nodes {
-        let hash = node_id_and_collider_bits_to_murmur(query);
-        let mut slot = hash & mask;
-
-        let mut found = false;
-        for _ in 0..hash_table.len() {
-            let index = hash_table[slot as usize] as usize;
-            if index == 0 {
-                panic!("didn't find {query:?}");
-            }
-            let index = index - 1;
-            if node_ids_and_collider_bits[index] == *query {
-                found = true;
-                break;
-            }
-            slot += 1;
-            slot &= mask;
-        }
-        assert!(found);
-    }
-
-    println!("checking hash table multi");
-    for query in &nodes {
-        let hash = node_id_to_murmur(&query.node_id);
-        let mut slot = hash & mask;
-
-        let mut found = false;
-        for _ in 0..hash_table_multi.len() {
-            let index = hash_table_multi[slot as usize] as usize;
-            if index == 0 {
-                panic!("didn't find {query:?}");
-            }
-            let index = index - 1;
-            if node_ids_and_collider_bits[index].node_id == query.node_id {
-                found = true;
-                break;
-            }
-            slot += 1;
-            slot &= mask;
-        }
-        assert!(found);
-    }
+    check_hash_table_lookups(
+        &nodes,
+        &node_ids_and_collider_bits,
+        &hash_table,
+        &hash_table_multi,
+    );
 
     println!("multi_offsets: {:?}", &multi_offsets[0..num_nodes]);
     println!("multi: {:?}", &multi[0..num_nodes]);
