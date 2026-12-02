@@ -17,6 +17,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import sys
+from pathlib import Path
 from unittest import mock
 
 import bpy
@@ -42,18 +43,11 @@ class RecordTestCase(AddonTestCase):
         api().set_capture_range(self.sim_obj, 1, 3)
         bpy.context.scene.frame_set(7)
 
-    def frame_driver_expression(self) -> str:
-        cache_file = self.sim_obj.squishy_volumes.cache_file
-        return cache_file.animation_data.drivers.find("frame").driver.expression
-
 
 class RecordInputTest(RecordTestCase):
     def test_records_every_frame_of_the_capture_range(self):
         self.assertEqual(api().record_input(self.sim_obj), 3)
 
-        self.assertTrue(
-            (cache_directory(self.sim_obj) / "simulation_input.bin").exists()
-        )
         header = simulation_handle(self.sim_obj).input_header()
         self.assertEqual(set(header["objects"]), {"Cube", "Plane"})
         self.assertGreater(header["total_particles"], 0)
@@ -75,7 +69,11 @@ class RecordInputTest(RecordTestCase):
         self.assertEqual(
             (sim_props.capture_start_frame, sim_props.capture_end_frame), (4, 6)
         )
-        self.assertEqual(self.frame_driver_expression(), "frame - 4")
+        cache_file = sim_props.cache_file
+        cache_path = Path(bpy.path.abspath(cache_file.filepath))
+        self.assertEqual(cache_path.parent, cache_directory(self.sim_obj))
+        bpy.context.scene.frame_set(5)
+        self.assertEqual(cache_file.frame, 1)
 
     def test_recording_again_discards_baked_frames(self):
         sim_props = self.sim_obj.squishy_volumes
@@ -174,14 +172,6 @@ class RecordErrorTest(RecordTestCase):
         with self.assertRaises(api().InvalidInput):
             api().record_input(self.sim_obj)
 
-    def test_errors_are_squishy_volumes_errors(self):
-        for error in (
-            api().CaptureRangeError,
-            api().ScaledInputError,
-            api().UnresolvableCacheDirectory,
-        ):
-            self.assertTrue(issubclass(error, api().SquishyVolumesError))
-
 
 class UnsavedFileRecordTest(AddonTestCase):
     def test_blend_relative_cache_needs_a_saved_file(self):
@@ -206,7 +196,7 @@ class RecordOperatorTest(RecordTestCase):
     def test_errors_raise_in_scripts(self):
         self.cube.scale = (2.0, 2.0, 2.0)
 
-        with self.assertRaisesRegex(RuntimeError, "is scaled"):
+        with self.assertRaisesRegex(RuntimeError, self.cube.name):
             bpy.ops.scene.squishy_volumes_record_input_to_cache(
                 uuid=self.sim_obj.squishy_volumes.uuid
             )

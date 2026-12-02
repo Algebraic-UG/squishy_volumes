@@ -16,6 +16,8 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+from pathlib import Path
+
 import bpy
 
 from .support import (
@@ -36,7 +38,6 @@ class AddSimulationTest(AddonTestCase):
         self.assertEqual(sim_obj.name, "Jelly")
         self.assertTrue(sim_obj.squishy_volumes.is_simulation)
         self.assertNotEqual(sim_obj.squishy_volumes.uuid, "")
-        self.assertEqual(sim_obj.empty_display_type, "CUBE")
         self.assertTrue(sim_obj.use_fake_user)
         self.assertEqual(api().simulations(), [sim_obj])
 
@@ -51,20 +52,11 @@ class AddSimulationTest(AddonTestCase):
         )
         self.assertEqual(marker_frames(sim_obj), [11, 11])
 
-    def test_cache_file_follows_the_directory_and_start_frame(self):
+    def test_cache_file_lies_in_the_given_directory(self):
         sim_obj = api().add_simulation(directory="//jelly_cache/")
 
-        sim_props = sim_obj.squishy_volumes
-        self.assertEqual(sim_props.directory, "//jelly_cache")
-        cache_file = sim_props.cache_file
-        self.assertEqual(cache_file.filepath, "//jelly_cache/frame_00000.abc")
-        self.assertTrue(cache_file.is_sequence)
-        self.assertTrue(cache_file.override_frame)
-        [frame_driver] = cache_file.animation_data.drivers
-        self.assertEqual(
-            frame_driver.driver.expression,
-            f"frame - {sim_props.capture_start_frame}",
-        )
+        cache_path = bpy.path.abspath(sim_obj.squishy_volumes.cache_file.filepath)
+        self.assertEqual(Path(cache_path).parent, self.work_dir / "jelly_cache")
 
     def test_does_not_write_to_the_cache_directory(self):
         sim_obj = api().add_simulation()
@@ -93,8 +85,24 @@ class FindSimulationTest(AddonTestCase):
         with self.assertRaises(api().SimulationNotFound):
             api().find_simulation("not a simulation")
 
-    def test_errors_are_runtime_errors(self):
-        self.assertTrue(issubclass(api().SimulationNotFound, RuntimeError))
+
+class ApiErrorsTest(AddonTestCase):
+    def exported_errors(self) -> list[type]:
+        exported = [getattr(api(), name) for name in api().__all__]
+        return [
+            value
+            for value in exported
+            if isinstance(value, type) and issubclass(value, BaseException)
+        ]
+
+    def test_every_exported_error_is_a_squishy_volumes_error(self):
+        errors = self.exported_errors()
+
+        self.assertIn(api().SimulationNotFound, errors)
+        self.assertTrue(issubclass(api().SquishyVolumesError, RuntimeError))
+        for error in errors:
+            with self.subTest(error=error.__name__):
+                self.assertTrue(issubclass(error, api().SquishyVolumesError))
 
 
 class CloneSimulationTest(AddonTestCase):

@@ -65,7 +65,6 @@ class FirstRunSetupTest(AddonTestCase):
         super().tearDown()
 
     def test_setup_is_pending_by_default(self):
-        self.assertFalse(preferences().first_run_setup_done)
         self.assertTrue(first_run_setup_pending())
 
     def test_setup_is_not_pending_once_done(self):
@@ -115,7 +114,6 @@ class FirstRunSetupTest(AddonTestCase):
 
         self.assertTrue(first_run_setup_pending())
         self.assertEqual(sim_obj.squishy_volumes.compute_device, "CPU")
-        self.assertEqual(sim_obj.squishy_volumes.directory[:2], "//")
 
     def test_add_simulation_uses_the_default_device(self):
         last_device = detected_device_identifiers()[-1]

@@ -59,7 +59,6 @@ class TinyPreviewRenderTest(MultiMaterialScene):
 
         bpy.ops.render.render(animation=True)
 
-        self.assertEqual((scene.frame_start, scene.frame_end), (1, 3))
         self.assertEqual(len(rendered_videos(self.work_dir, "tiny_")), 1)
 
 

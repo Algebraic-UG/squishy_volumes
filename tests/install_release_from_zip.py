@@ -21,15 +21,15 @@ import argparse
 import logging
 
 import bpy
-from test_util import (
+from release_util import (
     PKG_ID,
     addon_filename_and_url,
+    assert_factory_clean,
     download_from_git,
     fetch_available_versions,
     installed_addons,
     temp_dir_cleanup,
     temp_dir_create,
-    test_factory_clean,
 )
 
 
@@ -47,7 +47,7 @@ def test_uninstall():
         ),
         pkg_id=PKG_ID,
     )
-    test_factory_clean()
+    assert_factory_clean()
 
 
 if __name__ == "__main__":
@@ -83,7 +83,7 @@ if __name__ == "__main__":
     path_old = tmpdir / filename_old
 
     try:
-        test_factory_clean()
+        assert_factory_clean()
 
         # do this just once, we need to cleanup later
         if not args.local_zip:

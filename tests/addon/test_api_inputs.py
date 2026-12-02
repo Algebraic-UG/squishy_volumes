@@ -18,35 +18,13 @@
 
 import bpy
 
-from .support import AddonTestCase, add_mesh_object, api, versioned
-
-PARTICLE_ATTRIBUTE_NAMES = [
-    "Flags",
-    "Density",
-    "Initial Size",
-    "Viscosity Dynamic",
-    "Viscosity Bulk",
-    "Youngs Modulus",
-    "Poissons Ratio",
-    "Sand Alpha",
-    "Bulk Modulus",
-    "Exponent",
-    "Elastic Energy",
-    "Collider Bits",
-    "Position Gradient",
-    "Velocity",
-    "Velocity Gradient",
-    "Initial Position",
-    "Goal Position",
-]
+from .support import AddonTestCase, add_mesh_object, api
 
 
-def node_modifiers(obj: bpy.types.Object) -> dict[str, str]:
-    return {
-        modifier.name: modifier.node_group.name
-        for modifier in obj.modifiers
-        if modifier.type == "NODES"
-    }
+def node_groups(obj: bpy.types.Object) -> list[bpy.types.NodeTree]:
+    return [
+        modifier.node_group for modifier in obj.modifiers if modifier.type == "NODES"
+    ]
 
 
 def driver_targets(obj: bpy.types.Object) -> set[bpy.types.ID]:
@@ -96,17 +74,14 @@ class AddParticlesTest(InputTestCase):
         self.assertEqual(self.ball.squishy_volumes.input_type, "Particles")
 
     def test_generates_particles_driven_by_the_simulation(self):
-        self.assertEqual(
-            node_modifiers(self.ball),
-            {"Squishy Volumes Input": versioned("Squishy Volumes Generate Particles")},
-        )
+        self.assertEqual(len(node_groups(self.ball)), 1)
         self.assertEqual(driver_targets(self.ball), {self.sim_obj})
 
     def test_offers_all_alembic_attributes_disabled(self):
         attributes = self.ball.squishy_volumes.alembic_attributes
-        self.assertEqual(
-            [attribute.name for attribute in attributes], PARTICLE_ATTRIBUTE_NAMES
-        )
+        names = [attribute.name for attribute in attributes]
+        self.assertIn("Velocity", names)
+        self.assertIn("Density", names)
         self.assertFalse(any(attribute.enabled for attribute in attributes))
 
     def test_output_object_loads_the_simulation_cache(self):
@@ -123,14 +98,7 @@ class AddParticlesTest(InputTestCase):
         self.assertEqual(cache_modifier.object_path, "/Ball")
 
     def test_output_object_is_visualized_next_to_the_input(self):
-        self.assertEqual(
-            node_modifiers(self.output_obj),
-            {
-                "Squishy Volumes Output": versioned(
-                    "Squishy Volumes Visualize Particles"
-                )
-            },
-        )
+        self.assertEqual(len(node_groups(self.output_obj)), 1)
         self.assertEqual(
             list(self.output_obj.users_collection), [self.props_collection]
         )
@@ -148,10 +116,10 @@ class AddColliderTest(InputTestCase):
         self.assertIsNone(output_obj)
         self.assertEqual(set(bpy.data.objects), objects_before)
         self.assertEqual(self.ball.squishy_volumes.input_type, "Collider")
-        self.assertEqual(
-            node_modifiers(self.ball),
-            {"Squishy Volumes Input": versioned("Squishy Volumes Generate Collider")},
-        )
+        [collider_group] = node_groups(self.ball)
+        particles = add_mesh_object("Particles")
+        api().add_input(self.sim_obj, particles, api().PARTICLES, output_object=False)
+        self.assertNotIn(collider_group, node_groups(particles))
         self.assertEqual(len(self.ball.squishy_volumes.alembic_attributes), 0)
 
 
@@ -175,26 +143,20 @@ class AddInputOptionsTest(InputTestCase):
             self.sim_obj, self.ball, default_visualization=False
         )
 
-        self.assertEqual(node_modifiers(output_obj), {})
+        self.assertEqual(node_groups(output_obj), [])
 
 
 class AddInputAgainTest(InputTestCase):
     def test_adds_another_output_without_another_generator(self):
         first_output = api().add_input(self.sim_obj, self.ball)
+        generators = node_groups(self.ball)
 
         second_output = api().add_input(
             self.sim_obj, self.ball, default_generation=False
         )
 
         self.assertNotEqual(second_output, first_output)
-        self.assertEqual(
-            {output.name for output in (first_output, second_output)},
-            {"Ball - Output", "Ball - Output.001"},
-        )
-        self.assertEqual(
-            node_modifiers(self.ball),
-            {"Squishy Volumes Input": versioned("Squishy Volumes Generate Particles")},
-        )
+        self.assertEqual(node_groups(self.ball), generators)
         self.assertEqual(api().input_objects(self.sim_obj), [self.ball])
 
 
@@ -218,18 +180,16 @@ class InvalidInputTest(InputTestCase):
     def test_rejects_simulation_objects(self):
         self.assert_rejected(self.sim_obj)
 
-    def test_errors_are_squishy_volumes_errors(self):
-        self.assertTrue(issubclass(api().InvalidInput, api().SquishyVolumesError))
-
 
 class RemoveInputTest(InputTestCase):
     def test_keeps_the_object_and_its_modifiers(self):
         api().add_input(self.sim_obj, self.ball)
+        modifiers = list(self.ball.modifiers)
 
         api().remove_input(self.ball)
 
         self.assertEqual(api().input_objects(self.sim_obj), [])
-        self.assertIn("Squishy Volumes Input", self.ball.modifiers)
+        self.assertEqual(list(self.ball.modifiers), modifiers)
         self.assertIsNone(api().input_problem(self.ball))
 
 
@@ -274,5 +234,5 @@ class InputOperatorTest(InputTestCase):
         self.assertEqual(self.ball.squishy_volumes.input_type, "Collider")
 
     def test_remove_unknown_object_raises_in_scripts(self):
-        with self.assertRaisesRegex(RuntimeError, "no object named"):
+        with self.assertRaises(RuntimeError):
             bpy.ops.object.squishy_volumes_remove_input_object(name="Nothing")

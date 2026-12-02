@@ -165,5 +165,5 @@ def get_platform():
     raise RuntimeError(f"Unknown platform: {name}")
 
 
-def test_factory_clean():
+def assert_factory_clean():
     assert not installed_addons()
