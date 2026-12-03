@@ -19,7 +19,7 @@
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
 use squishy_volumes_util::{
     ParticleFlags, limit_time_step_by_isolated_particles, limit_time_step_by_speed_of_sound,
-    principal_stretches, profile,
+    limit_time_step_by_volume_change, principal_stretches, profile,
 };
 
 use super::*;
@@ -109,10 +109,13 @@ impl CpuState {
         self.particles
             .velocity_gradients
             .par_iter()
+            .zip(&self.particles.parameters)
             .zip(&self.particles.flags)
-            .filter_map(|(e, flags)| flags.contains(ParticleFlags::IS_ACTIVE).then_some(e))
-            .map(|velocity_gradient| {
-                squishy_volumes_util::limit_time_step_by_deformation(velocity_gradient)
+            .filter(|(_, flags)| flags.contains(ParticleFlags::IS_ACTIVE))
+            .map(|((velocity_gradient, parameters), flags)| {
+                squishy_volumes_util::limit_time_step_by_deformation(velocity_gradient).min(
+                    limit_time_step_by_volume_change(flags, parameters, velocity_gradient),
+                )
             })
             .min_by(f32::total_cmp)
     }
