@@ -19,22 +19,7 @@ Problems are reported by raising a subclass of `sv.SquishyVolumesError`.
 This script recreates the squishy cube from the [Example Setup](getting_started/example_setup.md), records the input and bakes ten frames:
 
 ```python
-import bpy
-import squishy_volumes as sv
-
-sim_obj = sv.add_simulation("Jelly")
-
-bpy.ops.mesh.primitive_cube_add(size=2)
-sv.add_input(sim_obj, bpy.context.active_object, sv.PARTICLES)
-
-bpy.ops.mesh.primitive_plane_add(size=10, location=(0, 0, -2))
-sv.add_input(sim_obj, bpy.context.active_object, sv.COLLIDER)
-
-sv.record_input(sim_obj)
-sv.bake(sim_obj, bake_frames=10)
-sv.wait_until_baked(sim_obj, timeout_sec=600)
-
-bpy.ops.wm.save_mainfile()
+{{#include scripting/jelly.py}}
 ```
 
 The default cache location is relative to the `.blend` file, so save the file before running the script,
