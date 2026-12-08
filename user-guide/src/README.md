@@ -2,7 +2,7 @@
 
 # Introduction
 
-This is the official Squishy Volumes 0.3.3 user guide.
+This is the official Squishy Volumes 0.4.0 user guide.
 
 You are likely looking for [Getting Started](./getting_started/index.html).
 
@@ -11,7 +11,7 @@ You are likely looking for [Getting Started](./getting_started/index.html).
 Squishy Volumes is an [open source](https://github.com/Algebraic-UG/squishy_volumes) implementation of the [Material Point Method (MPM)](https://en.wikipedia.org/wiki/Material_point_method), developed by [Algebraic](https://algebraic.games/), and available as a [Blender](https://www.blender.org/) extension.
 
 > [!IMPORTANT]
-> The Squishy Volumes extension currently requires Blender 5.0, 5.1, or 5.2.
+> The Squishy Volumes extension currently requires Blender 5.2 or later.
 
 Squishy Volumes is physically based and allows for realistic simulations of a wide range of materials.
 It is written in a combination of [Python](https://www.python.org/) for the Blender integration, [Rust](https://rust-lang.org/) for the core logic, and [WGSL](https://www.w3.org/TR/WGSL/) for the compute shaders.
