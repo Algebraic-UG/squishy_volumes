@@ -163,7 +163,7 @@ class ParameterVideoTestCase(AddonTestCase):
 class YoungsModulusVideoTest(ParameterVideoTestCase):
     example = "Young's Modulus"
     parameter = "youngs_modulus"
-    values = (0.0025, 0.01, 0.04)
+    values = (0.01, 0.04, 0.1)
 
     def test_stiffer_cubes_squash_less(self):
         shapes = self.render_sweep()

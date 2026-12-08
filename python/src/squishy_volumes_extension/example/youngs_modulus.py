@@ -31,8 +31,6 @@ def setup_example_youngs_modulus(context: bpy.types.Context, youngs_modulus: flo
     sim_props = sim_obj.squishy_volumes
 
     sim_props.grid_node_size = 0.2
-    sim_props.simulation_scale = 5
-    sim_props.time_step = 0.005
 
     bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 0))
     cube = context.active_object

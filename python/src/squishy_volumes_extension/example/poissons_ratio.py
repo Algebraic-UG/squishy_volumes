@@ -34,8 +34,6 @@ def setup_example_poissons_ratio(context: bpy.types.Context, poissons_ratio: flo
     sim_props = sim_obj.squishy_volumes
 
     sim_props.grid_node_size = 0.2
-    sim_props.simulation_scale = 5
-    sim_props.time_step = 0.005
     sim_props.gravity = (0.0, 0.0, 0.0)
 
     bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 0))
@@ -51,14 +49,14 @@ def setup_example_poissons_ratio(context: bpy.types.Context, poissons_ratio: flo
     sv.set_modifier_input(visualization, "Display As", "Deformed Cubes")
 
     for side in (1.0, -1.0):
-        bpy.ops.mesh.primitive_plane_add(
-            size=4, location=(1.5 * side, 0, 0), rotation=(0, math.pi / 2, 0)
+        bpy.ops.mesh.primitive_cube_add(
+            size=4, location=(4.0 * side, 0, 0), rotation=(0, math.pi / 2, 0)
         )
         wall = context.active_object
         sv.add_input(sim_obj, wall, sv.COLLIDER)
         sv.set_modifier_input(wall.modifiers["Squishy Volumes Input"], "Friction", 1.0)
         wall.keyframe_insert("location", index=0, frame=1)
-        wall.location.x = 0.5 * side
+        wall.location.x = 2.5 * side
         wall.keyframe_insert("location", index=0, frame=SQUEEZE_FRAMES)
     sv.set_capture_range(sim_obj, 1, SQUEEZE_FRAMES, scene=context.scene)
 
