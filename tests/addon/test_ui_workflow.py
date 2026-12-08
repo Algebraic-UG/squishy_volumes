@@ -20,7 +20,7 @@ from pathlib import Path
 
 import bpy
 
-from .support import AddonTestCase, api, marker_frames, simulation_objects
+from .support import AddonTestCase, api, device, marker_frames, simulation_objects
 from .test_failures_leave_no_changes import new_input_item
 
 BAKE_TIMEOUT_SEC = 300
@@ -48,7 +48,7 @@ def uuid_of(sim_obj: bpy.types.Object) -> str:
 def add_simulation(name: str) -> bpy.types.Object:
     bpy.ops.scene.squishy_volumes_add_simulation(sim_name=name)
     sim_obj = bpy.context.scene.squishy_volumes.selected_simulation
-    sim_obj.squishy_volumes.compute_device = "CPU"
+    sim_obj.squishy_volumes.compute_device = device()
     return sim_obj
 
 

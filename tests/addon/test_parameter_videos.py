@@ -23,7 +23,7 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-from .support import AddonTestCase, addon, api, video_dir, video_preset
+from .support import AddonTestCase, addon, api, device, video_dir, video_preset
 
 BAKE_TIMEOUT_SEC = 1800
 MAX_SIDE_BY_SIDE_WIDTH = 1920
@@ -123,7 +123,7 @@ class ParameterVideoTestCase(AddonTestCase):
         sim_obj = addon().example.setup_example_simulation(
             bpy.context, self.example, value
         )
-        sim_obj.squishy_volumes.compute_device = "CPU"
+        sim_obj.squishy_volumes.compute_device = device()
         api().record_input(sim_obj)
         frames = api().RENDER_PRESETS[video_preset()].max_frames
         api().bake(sim_obj, bake_frames=frames)

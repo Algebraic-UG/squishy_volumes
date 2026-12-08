@@ -31,6 +31,7 @@ from .support import (
     addon,
     api,
     cache_directory,
+    device,
     simulation_handle,
 )
 
@@ -47,7 +48,7 @@ class BakeTestCase(AddonTestCase):
     def setUp(self):
         super().setUp()
         self.sim_obj = api().add_simulation("Jelly")
-        self.sim_obj.squishy_volumes.compute_device = "CPU"
+        self.sim_obj.squishy_volumes.compute_device = device()
         self.sim_obj.squishy_volumes.max_giga_bytes_on_disk = 1.0
         cube = add_primitive(bpy.ops.mesh.primitive_cube_add, size=2)
         api().add_input(self.sim_obj, cube, api().PARTICLES)
@@ -251,7 +252,7 @@ class RebakeFromShownFrameTest(BakeTestCase):
         api().remove_simulation(self.sim_obj)
         reloaded = api().add_simulation("Reloaded")
         reloaded.squishy_volumes.directory = directory
-        reloaded.squishy_volumes.compute_device = "CPU"
+        reloaded.squishy_volumes.compute_device = device()
         reloaded.squishy_volumes.max_giga_bytes_on_disk = 1.0
         reloaded.squishy_volumes.bake_frames = 4
 
@@ -396,7 +397,7 @@ class ComputeFailureTest(AddonTestCase):
         self.allowed_scaled_input = self.preferences.allow_scaled_input
         self.preferences.allow_scaled_input = True
         self.sim_obj = api().add_simulation("Mirrored")
-        self.sim_obj.squishy_volumes.compute_device = "CPU"
+        self.sim_obj.squishy_volumes.compute_device = device()
         self.sim_obj.squishy_volumes.max_giga_bytes_on_disk = 1.0
         cube = add_primitive(bpy.ops.mesh.primitive_cube_add, size=2)
         cube.scale = (-1.0, 1.0, 1.0)

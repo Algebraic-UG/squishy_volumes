@@ -16,11 +16,11 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import os
 import shutil
 import sys
 import tempfile
 import unittest
+from dataclasses import dataclass
 from pathlib import Path
 
 import bpy
@@ -28,13 +28,26 @@ import bpy
 from .bootstrap import ADDON_MODULE, ensure_extension_installed
 
 
+@dataclass
+class RunOptions:
+    device: str = "CPU"
+    video_dir: Path | None = None
+    video_preset: str = "PREVIEW"
+
+
+RUN_OPTIONS = RunOptions()
+
+
+def device() -> str:
+    return RUN_OPTIONS.device
+
+
 def video_dir() -> Path | None:
-    directory = os.environ.get("SQUISHY_VOLUMES_VIDEO_DIR")
-    return None if directory is None else Path(directory)
+    return RUN_OPTIONS.video_dir
 
 
 def video_preset() -> str:
-    return os.environ.get("SQUISHY_VOLUMES_VIDEO_PRESET", "PREVIEW")
+    return RUN_OPTIONS.video_preset
 
 
 def addon():

@@ -52,6 +52,11 @@ def parse_arguments():
         help="Blender executable (default: $BLENDER or blender)",
     )
     parser.add_argument(
+        "--device",
+        default="CPU",
+        help="compute device identifier the baking tests simulate on (default: CPU)",
+    )
+    parser.add_argument(
         "--video-dir",
         type=Path,
         help="also render the video tests into this directory",
@@ -76,19 +81,14 @@ def parse_arguments():
     return parser.parse_args()
 
 
-def video_environment(video_dir: Path | None, video_preset: str) -> dict[str, str]:
+def video_arguments(video_dir: Path | None, video_preset: str) -> list[str]:
     if video_dir is None:
-        return {}
+        return []
     video_dir.mkdir(parents=True, exist_ok=True)
-    return {
-        "SQUISHY_VOLUMES_VIDEO_DIR": str(video_dir.resolve()),
-        "SQUISHY_VOLUMES_VIDEO_PRESET": video_preset.upper(),
-    }
+    return ["--video-dir", str(video_dir.resolve()), "--video-preset", video_preset]
 
 
-def run_in_blender(
-    blender: str, zip_path: Path, patterns: list[str], video: dict[str, str]
-) -> int:
+def run_in_blender(blender: str, test_arguments: list[str]) -> int:
     with tempfile.TemporaryDirectory(prefix="squishy_volumes_user_") as user_dir:
         command = [
             blender,
@@ -99,8 +99,7 @@ def run_in_blender(
             "--python",
             str(TESTS_DIR / "in_blender.py"),
             "--",
-            str(zip_path.resolve()),
-            *patterns,
+            *test_arguments,
         ]
         environment = {
             name: value
@@ -108,7 +107,6 @@ def run_in_blender(
             if not name.startswith("SQUISHY_VOLUMES_")
             and name != "LP_NATIVE_VECTOR_WIDTH"
         }
-        environment.update(video)
         environment["BLENDER_USER_RESOURCES"] = user_dir
         return subprocess.run(command, env=environment, check=False).returncode
 
@@ -120,10 +118,24 @@ def copy_into_guide(video_dir: Path):
         shutil.copyfile(video, GUIDE_VIDEO_DIR / f"{parameter}.mp4")
 
 
-def update_user_guide(blender: str, zip_path: Path, video_preset: str) -> int:
+def test_arguments(arguments, video_dir: Path | None, patterns: list[str]) -> list[str]:
+    zip_path = arguments.zip or newest_extension_zip()
+    return [
+        "--zip",
+        str(zip_path.resolve()),
+        "--device",
+        arguments.device,
+        *video_arguments(video_dir, arguments.video_preset),
+        *patterns,
+    ]
+
+
+def update_user_guide(arguments) -> int:
     with tempfile.TemporaryDirectory(prefix="squishy_volumes_videos_") as video_dir:
-        video = video_environment(Path(video_dir), video_preset)
-        exit_code = run_in_blender(blender, zip_path, ["test_parameter_videos"], video)
+        exit_code = run_in_blender(
+            arguments.blender,
+            test_arguments(arguments, Path(video_dir), ["test_parameter_videos"]),
+        )
         if exit_code == 0:
             copy_into_guide(Path(video_dir))
         return exit_code
@@ -131,13 +143,11 @@ def update_user_guide(blender: str, zip_path: Path, video_preset: str) -> int:
 
 if __name__ == "__main__":
     arguments = parse_arguments()
-    if arguments.zip is None:
-        arguments.zip = newest_extension_zip()
     if arguments.update_user_guide:
-        sys.exit(
-            update_user_guide(arguments.blender, arguments.zip, arguments.video_preset)
-        )
-    video = video_environment(arguments.video_dir, arguments.video_preset)
+        sys.exit(update_user_guide(arguments))
     sys.exit(
-        run_in_blender(arguments.blender, arguments.zip, arguments.patterns, video)
+        run_in_blender(
+            arguments.blender,
+            test_arguments(arguments, arguments.video_dir, arguments.patterns),
+        )
     )

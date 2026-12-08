@@ -29,6 +29,7 @@ from mathutils import Vector
 from .support import (
     AddonTestCase,
     addon,
+    device,
     input_objects,
     simulation_handle,
     simulation_objects,
@@ -82,7 +83,7 @@ class ExampleTestCase(AddonTestCase):
             time.sleep(0.01)
         api.pause_bake(self.sim_obj)
         api.wait_until_baked(self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
-        self.sim_obj.squishy_volumes.compute_device = "CPU"
+        self.sim_obj.squishy_volumes.compute_device = device()
         api.bake(self.sim_obj, from_frame=0, bake_frames=frames)
         return api.wait_until_baked(self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
 

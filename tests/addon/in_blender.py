@@ -16,6 +16,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import argparse
 import os
 import sys
 import unittest
@@ -25,8 +26,14 @@ TESTS_DIR = Path(__file__).resolve().parent.parent
 ADDON_TESTS_DIR = TESTS_DIR / "addon"
 
 
-def script_arguments() -> list[str]:
-    return sys.argv[sys.argv.index("--") + 1 :]
+def parse_arguments():
+    parser = argparse.ArgumentParser(prog="in_blender.py")
+    parser.add_argument("--zip", required=True)
+    parser.add_argument("--device", required=True)
+    parser.add_argument("--video-dir", type=Path)
+    parser.add_argument("--video-preset", choices=["preview", "showcase"])
+    parser.add_argument("patterns", nargs="*")
+    return parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
 
 
 def discover_tests(patterns: list[str]) -> unittest.TestSuite:
@@ -37,9 +44,18 @@ def discover_tests(patterns: list[str]) -> unittest.TestSuite:
 
 
 def main():
-    zip_path, *patterns = script_arguments()
-    os.environ["SQUISHY_VOLUMES_ZIP"] = zip_path
-    result = unittest.TextTestRunner(verbosity=2).run(discover_tests(patterns))
+    arguments = parse_arguments()
+    os.environ["SQUISHY_VOLUMES_ZIP"] = arguments.zip
+    sys.path.insert(0, str(TESTS_DIR))
+    from addon.support import RUN_OPTIONS
+
+    RUN_OPTIONS.device = arguments.device
+    RUN_OPTIONS.video_dir = arguments.video_dir
+    if arguments.video_preset:
+        RUN_OPTIONS.video_preset = arguments.video_preset.upper()
+    result = unittest.TextTestRunner(verbosity=2).run(
+        discover_tests(arguments.patterns)
+    )
     sys.exit(0 if result.wasSuccessful() else 1)
 
 
