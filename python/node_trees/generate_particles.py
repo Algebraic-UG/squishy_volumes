@@ -29,6 +29,7 @@ from ._shared.inside import is_inside_object
 
 DRIVEN_BY_SIMULATION = "This is driven by the simulation this input is assigned to."
 STIFFNESS = "Stiffness of the material in Pascal, i.e. kg/m/s^2"
+PASCAL_PER_MEGAPASCAL = 1e6
 
 
 class GenerateGrid(CustomGeometryGroup):
@@ -154,7 +155,7 @@ class ParticleParameters(CustomGeometryGroup):
                 geometry
                 >> g.StoreNamedAttribute.point.float(
                     name=names.inputs.PARTICLE_YOUNGS_MODULUS.name,
-                    value=youngs_modulus,
+                    value=youngs_modulus * PASCAL_PER_MEGAPASCAL,
                 )
                 >> g.StoreNamedAttribute.point.float(
                     name=names.inputs.PARTICLE_POISSONS_RATIO.name,
@@ -268,9 +269,9 @@ class GenerateParticles(CustomGeometryGroup):
             parameters["Young's Modulus"] = is_solid.switch.float(
                 true=tree.inputs.float(
                     "Young's Modulus",
-                    default_value=10000.0,
+                    default_value=0.01,
                     min_value=0.0,
-                    description=STIFFNESS,
+                    description="Stiffness of the material in Megapascal",
                 )
             )
             parameters["Poissons's Ratio"] = is_solid.switch.float(

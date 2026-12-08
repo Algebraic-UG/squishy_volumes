@@ -104,7 +104,7 @@ The UI will be blocked for a few seconds.""",
     )
     youngs_modulus: bpy.props.FloatProperty(
         name="Young's Modulus",
-        description="Stiffness of the cube in Pascal",
+        description="Stiffness of the cube in Megapascal",
         default=YOUNGS_MODULUS_DEFAULT,
         min=0.0,
         options=set(),

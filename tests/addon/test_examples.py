@@ -319,12 +319,26 @@ class BenchmarkExampleTest(StagingTests, ExampleTestCase):
 
 class YoungsModulusExampleTest(StagingTests, ExampleTestCase):
     example = "Young's Modulus"
-    parameters: ClassVar[dict[str, float]] = {"youngs_modulus": 2500.0}
+    parameters: ClassVar[dict[str, float]] = {"youngs_modulus": 0.0025}
 
     def test_cube_gets_the_chosen_youngs_modulus(self):
         self.assertAlmostEqual(
-            generator_input(bpy.data.objects["Cube"], "Young's Modulus"), 2500.0
+            generator_input(bpy.data.objects["Cube"], "Young's Modulus"), 0.0025
         )
+
+    def test_cube_particles_get_it_in_pascal(self):
+        cube = bpy.data.objects["Cube"]
+        attribute = (
+            cube.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            .data.attributes["sv_youngs_modulus"]
+            .data
+        )
+        values = [0.0] * len(attribute)
+        attribute.foreach_get("value", values)
+
+        self.assertTrue(values)
+        for value in values:
+            self.assertAlmostEqual(value, 2500.0, delta=0.01)
 
 
 class PoissonsRatioExampleTest(StagingTests, ExampleTestCase):
