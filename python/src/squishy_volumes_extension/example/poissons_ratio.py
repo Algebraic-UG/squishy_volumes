@@ -49,7 +49,6 @@ def setup_example_poissons_ratio(context: bpy.types.Context, poissons_ratio: flo
             attribute.enabled = True
     visualization = output_obj.modifiers["Squishy Volumes Output"]
     sv.set_modifier_input(visualization, "Display As", "Deformed Cubes")
-    sv.set_modifier_input(visualization, "Scale", 0.1)
 
     for side in (1.0, -1.0):
         bpy.ops.mesh.primitive_plane_add(

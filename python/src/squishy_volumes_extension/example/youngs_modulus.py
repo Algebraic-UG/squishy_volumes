@@ -45,7 +45,6 @@ def setup_example_youngs_modulus(context: bpy.types.Context, youngs_modulus: flo
             attribute.enabled = True
     visualization = output_obj.modifiers["Squishy Volumes Output"]
     sv.set_modifier_input(visualization, "Display As", "Deformed Cubes")
-    sv.set_modifier_input(visualization, "Scale", 0.1)
 
     bpy.ops.mesh.primitive_plane_add(size=10, location=(0, 0, -2))
     sv.add_input(sim_obj, context.active_object, sv.COLLIDER)
