@@ -22,7 +22,14 @@ from unittest import mock
 
 import bpy
 
-from .support import AddonTestCase, addon, api, cache_directory, simulation_handle
+from .support import (
+    AddonTestCase,
+    addon,
+    api,
+    cache_directory,
+    device,
+    simulation_handle,
+)
 
 
 def add_primitive(add_operator, **kwargs) -> bpy.types.Object:
@@ -78,7 +85,7 @@ class RecordInputTest(RecordTestCase):
     def test_recording_again_discards_baked_frames(self):
         sim_props = self.sim_obj.squishy_volumes
         sim_props.bake_frames = 2
-        sim_props.compute_device = "CPU"
+        sim_props.compute_device = device()
         bpy.ops.scene.squishy_volumes_record_input_to_cache(
             uuid=sim_props.uuid, start_baking=True
         )

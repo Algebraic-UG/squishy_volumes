@@ -36,9 +36,7 @@ def isolate_blender_user_resources():
     os.environ["BLENDER_USER_RESOURCES"] = user_dir
 
 
-def extension_zip() -> Path:
-    if ZIP_VARIABLE in os.environ:
-        return Path(os.environ[ZIP_VARIABLE])
+def newest_extension_zip() -> Path:
     zips = sorted(
         EXTENSION_DIR.glob("squishy_volumes_extension-*.zip"),
         key=lambda zip_path: zip_path.stat().st_mtime,
@@ -49,6 +47,12 @@ def extension_zip() -> Path:
             f"Build one (see README, 'Add-on Tests') or set {ZIP_VARIABLE}."
         )
     return zips[-1]
+
+
+def extension_zip() -> Path:
+    if ZIP_VARIABLE in os.environ:
+        return Path(os.environ[ZIP_VARIABLE])
+    return newest_extension_zip()
 
 
 def ensure_extension_installed():

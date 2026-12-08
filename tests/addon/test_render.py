@@ -22,7 +22,7 @@ from pathlib import Path
 
 import bpy
 
-from .support import AddonTestCase, addon, api, video_dir, video_preset
+from .support import AddonTestCase, addon, api, device, video_dir, video_preset
 
 BAKE_TIMEOUT_SEC = 1800
 
@@ -37,7 +37,7 @@ class MultiMaterialScene(AddonTestCase):
         self.sim_obj = addon().example.setup_example_simulation(
             bpy.context, "Multi Material"
         )
-        self.sim_obj.squishy_volumes.compute_device = "CPU"
+        self.sim_obj.squishy_volumes.compute_device = device()
         api().record_input(self.sim_obj)
         self.camera = bpy.data.objects[f"{self.sim_obj.name} Camera"]
 

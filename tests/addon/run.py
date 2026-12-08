@@ -23,12 +23,17 @@
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+from bootstrap import newest_extension_zip
+
 TESTS_DIR = Path(__file__).resolve().parent
+GUIDE_VIDEO_DIR = TESTS_DIR.parents[1] / "user-guide" / "src" / "parameters"
+GUIDE_PARAMETERS = ("youngs_modulus", "poissons_ratio")
 
 
 def parse_arguments():
@@ -38,14 +43,18 @@ def parse_arguments():
     )
     parser.add_argument(
         "--zip",
-        required=True,
         type=Path,
-        help="extension zip, for example built by scripts/rebuild_zip.sh",
+        help="extension zip (default: the newest one scripts/rebuild_zip.sh built)",
     )
     parser.add_argument(
         "--blender",
         default=os.environ.get("BLENDER", "blender"),
         help="Blender executable (default: $BLENDER or blender)",
+    )
+    parser.add_argument(
+        "--device",
+        default="CPU",
+        help="compute device identifier the baking tests simulate on (default: CPU)",
     )
     parser.add_argument(
         "--video-dir",
@@ -59,6 +68,12 @@ def parse_arguments():
         help="render preset of the video tests (default: preview)",
     )
     parser.add_argument(
+        "--update-user-guide",
+        action="store_true",
+        help="only render the parameter videos "
+        "and copy their side-by-side comparisons into the user guide",
+    )
+    parser.add_argument(
         "patterns",
         nargs="*",
         help="only run tests whose name contains one of these patterns",
@@ -66,19 +81,14 @@ def parse_arguments():
     return parser.parse_args()
 
 
-def video_environment(video_dir: Path | None, video_preset: str) -> dict[str, str]:
+def video_arguments(video_dir: Path | None, video_preset: str) -> list[str]:
     if video_dir is None:
-        return {}
+        return []
     video_dir.mkdir(parents=True, exist_ok=True)
-    return {
-        "SQUISHY_VOLUMES_VIDEO_DIR": str(video_dir.resolve()),
-        "SQUISHY_VOLUMES_VIDEO_PRESET": video_preset.upper(),
-    }
+    return ["--video-dir", str(video_dir.resolve()), "--video-preset", video_preset]
 
 
-def run_in_blender(
-    blender: str, zip_path: Path, patterns: list[str], video: dict[str, str]
-) -> int:
+def run_in_blender(blender: str, test_arguments: list[str]) -> int:
     with tempfile.TemporaryDirectory(prefix="squishy_volumes_user_") as user_dir:
         command = [
             blender,
@@ -89,8 +99,7 @@ def run_in_blender(
             "--python",
             str(TESTS_DIR / "in_blender.py"),
             "--",
-            str(zip_path.resolve()),
-            *patterns,
+            *test_arguments,
         ]
         environment = {
             name: value
@@ -98,14 +107,47 @@ def run_in_blender(
             if not name.startswith("SQUISHY_VOLUMES_")
             and name != "LP_NATIVE_VECTOR_WIDTH"
         }
-        environment.update(video)
         environment["BLENDER_USER_RESOURCES"] = user_dir
         return subprocess.run(command, env=environment, check=False).returncode
 
 
+def copy_into_guide(video_dir: Path):
+    GUIDE_VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+    for parameter in GUIDE_PARAMETERS:
+        [video] = (video_dir / "parameters").glob(f"{parameter}_*.mp4")
+        shutil.copyfile(video, GUIDE_VIDEO_DIR / f"{parameter}.mp4")
+
+
+def test_arguments(arguments, video_dir: Path | None, patterns: list[str]) -> list[str]:
+    zip_path = arguments.zip or newest_extension_zip()
+    return [
+        "--zip",
+        str(zip_path.resolve()),
+        "--device",
+        arguments.device,
+        *video_arguments(video_dir, arguments.video_preset),
+        *patterns,
+    ]
+
+
+def update_user_guide(arguments) -> int:
+    with tempfile.TemporaryDirectory(prefix="squishy_volumes_videos_") as video_dir:
+        exit_code = run_in_blender(
+            arguments.blender,
+            test_arguments(arguments, Path(video_dir), ["test_parameter_videos"]),
+        )
+        if exit_code == 0:
+            copy_into_guide(Path(video_dir))
+        return exit_code
+
+
 if __name__ == "__main__":
     arguments = parse_arguments()
-    video = video_environment(arguments.video_dir, arguments.video_preset)
+    if arguments.update_user_guide:
+        sys.exit(update_user_guide(arguments))
     sys.exit(
-        run_in_blender(arguments.blender, arguments.zip, arguments.patterns, video)
+        run_in_blender(
+            arguments.blender,
+            test_arguments(arguments, arguments.video_dir, arguments.patterns),
+        )
     )
