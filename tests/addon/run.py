@@ -32,7 +32,7 @@ from pathlib import Path
 from bootstrap import newest_extension_zip
 
 TESTS_DIR = Path(__file__).resolve().parent
-GUIDE_VIDEO_DIR = TESTS_DIR.parents[1] / "user-guide" / "src" / "parameters"
+GUIDE_VIDEO_DIR = TESTS_DIR.parents[1] / "user-guide" / "src" / "simulation_inputs"
 GUIDE_PARAMETERS = ("youngs_modulus", "poissons_ratio")
 
 
