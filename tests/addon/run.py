@@ -29,6 +29,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from bootstrap import newest_extension_zip
+
 TESTS_DIR = Path(__file__).resolve().parent
 GUIDE_VIDEO_DIR = TESTS_DIR.parents[1] / "user-guide" / "src" / "parameters"
 GUIDE_PARAMETERS = ("youngs_modulus", "poissons_ratio")
@@ -41,9 +43,8 @@ def parse_arguments():
     )
     parser.add_argument(
         "--zip",
-        required=True,
         type=Path,
-        help="extension zip, for example built by scripts/rebuild_zip.sh",
+        help="extension zip (default: the newest one scripts/rebuild_zip.sh built)",
     )
     parser.add_argument(
         "--blender",
@@ -130,6 +131,8 @@ def update_user_guide(blender: str, zip_path: Path, video_preset: str) -> int:
 
 if __name__ == "__main__":
     arguments = parse_arguments()
+    if arguments.zip is None:
+        arguments.zip = newest_extension_zip()
     if arguments.update_user_guide:
         sys.exit(
             update_user_guide(arguments.blender, arguments.zip, arguments.video_preset)
