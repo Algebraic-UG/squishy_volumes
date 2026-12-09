@@ -20,7 +20,7 @@ Some tweaking may still be necessary, but it should get you into the right ballp
 
 ### Density
 
-Use the [Density](https://en.wikipedia.org/wiki/Density) to control how "heavy" a solid or fluid particle is.
+Use the [density](https://en.wikipedia.org/wiki/Density) to control how "heavy" a solid or fluid particle is.
 This one is often relatively easy to get right.
 
 The value needs to be positive.
@@ -35,7 +35,7 @@ Here are some examples of 2x2x2 meter blocks with otherwise default parameters.
 | Water            |            1.00 |
 | Gold             |           19.30 |
 
-In certain scenes, it can be beneficial to "hack" the material behavior by using a "wrong" density. For example, less dense material can look stiffer on it's own!
+In certain scenes, it can be beneficial to "hack" the material behavior by using a "wrong" density. For example, less dense material can look stiffer on its own!
 
 The drawback is that the material will *interact differently with other materials*.
 
