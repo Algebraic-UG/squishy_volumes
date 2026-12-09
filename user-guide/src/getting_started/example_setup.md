@@ -12,7 +12,7 @@ If you're already curious, these are the automated steps:
 - Set the particle's output's modifier's scale to 0.1
 - Start baking
 
-This gives us the squishy cube falling onto the plane. 
+This gives us the squishy cube falling onto the plane.
 
 ## Choose Blender Save Location
 
@@ -20,9 +20,9 @@ This gives us the squishy cube falling onto the plane.
 
 We need to choose a save location for the .blend file so that Squishy Volumes can understand where the simulation files should go.
 
-Go File -> Save As... and select a location and filename in the browser that pops up.
+Go to File -> Save As... and select a location and filename in the browser that pops up.
 
-<img src="save_as.svg" alt="Example Setup">
+<img src="save_as.svg" alt="Save As">
 
 ## Select Example
 
@@ -46,11 +46,11 @@ This is indicated by the moving progress bar and it should look something like t
 
 <img src="setup_completed.svg" alt="Setup Completed">
 
-Now to view the simulation result, we can just press the hotkey 'space' or click the play button on the bottom.
+Now to view the simulation result, we can just press the hotkey 'space' or click the play button at the bottom.
 
 <img src="play_animation.svg" alt="Play Animation">
 
-Finally, the input object 'Cube.001' is blocking our view of the ouput object 'Cube.001 - Output' and we need to hide it.
+Finally, the input object 'Cube.001' is blocking our view of the output object 'Cube.001 - Output' and we need to hide it.
 
 You can do this either by selecting it and pressing the hotkey 'h', or by clicking the eye button over in the outliner.
 
@@ -63,7 +63,7 @@ That's it! 🎉🎉🎉
 <outlined-video src="result.mp4"></outlined-video>
 
 Of course, this is only the most basic thing you can do with Squishy Volumes.
-But, getting started is usually half the effort in learning something new!
+But getting started is usually half the effort in learning something new!
 
 Take your time, scroll through the panels.
 

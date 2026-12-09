@@ -14,7 +14,7 @@ In the end, we are going to have this (very) basic Squishy Volumes simulation of
 
 <outlined-video src="result.mp4"></outlined-video>
 
-If you're getting stuck *anywhere* please feel free to reach out for help!
+If you're getting stuck *anywhere*, please feel free to reach out for help!
 For example, via [Discord](https://discord.gg/nXWqTMZgTE).
 
 Let's start by [installing](installation.md) the software.

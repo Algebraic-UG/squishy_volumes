@@ -2,8 +2,8 @@
 
 Squishy Volumes allows for a bunch of inputs to be different *on each particle*.
 
-The default input-generating-modifier doesn't do that for the most part, though.
-For example, the [Young's modulus](#youngs-modulus) is just copied over each particle in the object.
+The default input-generating modifier doesn't do that for the most part, though.
+For example, the [Young's modulus](#youngs-modulus) is just copied to each particle in the object.
 
 See [Actually Different Per Particle](#actually-different-per-particle) for mixing it up.
 
@@ -23,7 +23,7 @@ Some tweaking may still be necessary, but it should get you into the right ballp
 Use the [Young's modulus](https://en.wikipedia.org/wiki/Young%27s_modulus) to control how stiff a solid particle is.
 This is arguably the most important value to get right for a solid.
 
-The value needs to be positive.
+The value must not be negative.
 
 Here are some examples of 2x2x2 meter blocks with otherwise default parameters.
 
@@ -45,11 +45,11 @@ Note that stiff materials can drive the performance *into the ground* and are ge
 
 ### Poisson's Ratio
 
-Use the [Poisson's Ratio](https://en.wikipedia.org/wiki/Poisson%27s_ratio) to control how well a solid particle conserves volume.
+Use the [Poisson's ratio](https://en.wikipedia.org/wiki/Poisson%27s_ratio) to control how well a solid particle conserves volume.
 
-The value needs to be in 0 to 0.5 (not inclusive).
+The value needs to be at least 0 and less than 0.5.
 
-Here are some examples of a 2x2x2 meter blocks with 4x sampling and otherwise default paramters.
+Here are some examples of 2x2x2 meter blocks with 4x sampling and otherwise default parameters.
 
 (Higher sampling avoids fracture in the elongation)
 
@@ -64,6 +64,6 @@ Here are some examples of a 2x2x2 meter blocks with 4x sampling and otherwise de
 ## Actually Different Per Particle
 
 It is possible to have an object half-half, soft and stiff, or even solid and fluid.
-It's just that you'll need to modify the default or setup your own Geometry Nodes to achieve this.
+It's just that you'll need to modify the default or set up your own Geometry Nodes to achieve this.
 
 TODO

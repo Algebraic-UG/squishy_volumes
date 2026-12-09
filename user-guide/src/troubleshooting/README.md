@@ -4,9 +4,9 @@ Here are solutions to some common problems.
 
 First, if you are not using the latest release of Squishy Volumes, please have a look at the [changelogs of newer releases](https://github.com/Algebraic-UG/squishy_volumes/releases). Your problem might already be solved in a newer release.
 
-If you can't find a solution to your problem here, please consider the [get-help Discord channel](https://discord.gg/nXWqTMZgTE) and opening an [issue on Github](https://github.com/Algebraic-UG/squishy_volumes/issues).
+If you can't find a solution to your problem here, please consider asking in the [get-help Discord channel](https://discord.gg/nXWqTMZgTE) or opening an [issue on GitHub](https://github.com/Algebraic-UG/squishy_volumes/issues).
 
-You can also just message me (Vollkornaffe) on Discord directly, I'm happy to help.
+You can also just message me (Vollkornaffe) on Discord directly; I'm happy to help.
 
 > It is never the user's fault.
 
@@ -40,7 +40,7 @@ If there are multiple installations of Squishy Volumes present, remove duplicate
 
 ### Orphan
 
-This can happen when 'extension.blender.org' was chosen during install.
+This can happen when 'extensions.blender.org' was chosen during install.
 
 <center><img src="extension_platform.png"></center>
 
@@ -59,11 +59,11 @@ You'll see this when you try to install Squishy Volumes in an unsupported Blende
 
 ## Headless Usage
 
-Using Squishy Volumes with headless Blender (see also [Scripting](../scripting.md)) you are more likely to run into the following issues.
+When using Squishy Volumes with headless Blender (see also [Scripting](../scripting.md)), you are more likely to run into the following issues.
 
 ### Cache Not Loaded
 
 Squishy Volumes' simulation caches are not loaded automatically when opening a .blend file.
 (Headless behaves the same as with UI)
 
-Make sure to call `sv.reload(...)` on any simulations that you have baked prior and that you would like to re-use.
+Make sure to call `sv.reload(...)` on any simulations that you have baked before and that you would like to re-use.

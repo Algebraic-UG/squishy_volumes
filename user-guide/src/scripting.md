@@ -37,4 +37,4 @@ Without `wait_until_baked`, the bake keeps running in the background, just like 
 The [example setups](https://github.com/Algebraic-UG/squishy_volumes/tree/main/python/src/squishy_volumes_extension/example) behind the 'Example Setup' button are written with the same API.
 They also show how to change simulation settings and the output visualization.
 
-Some of the code there is also concerned with setting up rendering for test purposes and for some of the example videos in this user-guide!
+Some of the code there is also concerned with setting up rendering for test purposes and for some of the example videos in this user guide!
