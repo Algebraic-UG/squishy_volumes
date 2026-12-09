@@ -53,7 +53,6 @@ def setup_example_boing_block(context: bpy.types.Context):
     sv.add_input(sim_obj, context.active_object, sv.COLLIDER)
 
     stage_example(
-        context.scene,
         sim_obj,
         camera_location=(8.0, -8.0, 2.5),
         camera_target=(0.0, 0.0, -0.5),

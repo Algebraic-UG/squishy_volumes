@@ -50,13 +50,6 @@ def setup_example_poissons_ratio(context: bpy.types.Context, poissons_ratio: flo
     visualization = output_obj.modifiers["Squishy Volumes Output"]
     sv.set_modifier_input(visualization, "Display As", "Deformed Cubes")
 
-    stage_example(
-        context.scene,
-        sim_obj,
-        camera_location=(0.0, -12.0, 0.0),
-        camera_target=(0.0, 0.0, 0.0),
-    )
-
     for side in (1.0, -1.0):
         bpy.ops.mesh.primitive_cube_add(size=2, location=(0.9 * side, 0, 0))
         chooser = context.active_object
@@ -64,14 +57,16 @@ def setup_example_poissons_ratio(context: bpy.types.Context, poissons_ratio: flo
         bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
         chooser.display_type = "WIRE"
         chooser.hide_render = True
-        for collection in list(chooser.users_collection):
-            collection.objects.unlink(chooser)
-        for collection in cube.users_collection:
-            collection.objects.link(chooser)
         _choose, move = sv.add_goals(cube, choose=chooser)
         move.keyframe_insert("location", index=0, frame=1)
         for frame, x in ((SQUEEZED_FRAME, 0.45 * side), (STRETCHED_FRAME, side)):
             move.location.x = x - chooser.location.x
             move.keyframe_insert("location", index=0, frame=frame)
     sv.set_capture_range(sim_obj, 1, BAKE_FRAMES, scene=context.scene)
+
+    stage_example(
+        sim_obj,
+        camera_location=(0.0, -12.0, 0.0),
+        camera_target=(0.0, 0.0, 0.0),
+    )
     return sim_obj

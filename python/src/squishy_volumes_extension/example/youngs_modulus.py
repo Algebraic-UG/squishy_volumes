@@ -48,7 +48,6 @@ def setup_example_youngs_modulus(context: bpy.types.Context, youngs_modulus: flo
     sv.add_input(sim_obj, context.active_object, sv.COLLIDER)
 
     stage_example(
-        context.scene,
         sim_obj,
         camera_location=(8.5, -8.5, 1.0),
         camera_target=(0.0, 0.0, -0.7),

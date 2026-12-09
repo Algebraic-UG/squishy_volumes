@@ -16,6 +16,8 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import bpy
+
 from .benchmark import EXAMPLE_BENCHMARK, setup_example_benchmark
 from .boing_block import EXAMPLE_BOING_BLOCK, setup_example_boing_block
 from .multi_material import EXAMPLE_MULTI_MATERIAL, setup_example_multi_material
@@ -30,6 +32,16 @@ PARAMETER_KEYWORDS = {
 
 
 def setup_example_simulation(context, choice, value=None):
+    collection = bpy.data.collections.new(choice)
+    context.scene.collection.children.link(collection)
+    view_layer = context.view_layer
+    view_layer.active_layer_collection = view_layer.layer_collection.children[
+        collection.name
+    ]
+    return _setup_example(context, choice, value)
+
+
+def _setup_example(context, choice, value):
     if choice == EXAMPLE_BOING_BLOCK:
         return setup_example_boing_block(context)
     if choice == EXAMPLE_BENCHMARK:
