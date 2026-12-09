@@ -112,8 +112,12 @@ def add_modifier_drivers(sim_obj: bpy.types.Object, modifier: bpy.types.Modifier
 
 
 def set_modifier_input(modifier: bpy.types.Modifier, socket_name: str, value):
-    identifier = modifier.node_group.interface.items_tree[socket_name].identifier
-    getattr(modifier.properties.inputs, identifier).value = value
+    [socket] = [
+        item
+        for item in modifier.node_group.interface.items_tree
+        if item.item_type == "SOCKET" and item.name == socket_name
+    ]
+    getattr(modifier.properties.inputs, socket.identifier).value = value
 
 
 def _drive_socket(
