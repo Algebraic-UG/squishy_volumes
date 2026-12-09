@@ -30,24 +30,6 @@ MAX_SIDE_BY_SIDE_WIDTH = 1920
 MIN_VISIBLE_DIFFERENCE = 0.2
 
 
-def extents(obj: bpy.types.Object) -> Vector:
-    evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
-    corners = [
-        evaluated.matrix_world @ Vector(corner) for corner in evaluated.bound_box
-    ]
-    return Vector(
-        [
-            max(corner[axis] for corner in corners)
-            - min(corner[axis] for corner in corners)
-            for axis in range(3)
-        ]
-    )
-
-
-def most_compressed(shapes: list[Vector], axis: int) -> Vector:
-    return min(shapes, key=lambda shape: shape[axis])
-
-
 def rendered_video(prefix: Path) -> Path:
     [video] = prefix.parent.glob(f"{prefix.name}*.mp4")
     return video
@@ -141,10 +123,6 @@ class ParameterVideoTestCase(AddonTestCase):
         labels = [f"{self.example} {value:g}" for value in self.values]
         compose_side_by_side(videos, labels, prefix)
         self.assertTrue(rendered_video(prefix).stat().st_size)
-
-    def assert_visibly_increasing(self, lengths: list[float]):
-        for smaller, larger in itertools.pairwise(lengths):
-            self.assertLess(smaller + MIN_VISIBLE_DIFFERENCE, larger, lengths)
 
 
 class YoungsModulusVideoTest(ParameterVideoTestCase):
