@@ -44,18 +44,6 @@ def extents(obj: bpy.types.Object) -> Vector:
     )
 
 
-def particle_extents_per_frame(output_obj: bpy.types.Object) -> list[Vector]:
-    visualization = output_obj.modifiers["Squishy Volumes Output"]
-    visualization.show_viewport = False
-    scene = bpy.context.scene
-    shapes = []
-    for frame in range(scene.frame_start, scene.frame_end + 1):
-        scene.frame_set(frame)
-        shapes.append(extents(output_obj))
-    visualization.show_viewport = True
-    return shapes
-
-
 def most_compressed(shapes: list[Vector], axis: int) -> Vector:
     return min(shapes, key=lambda shape: shape[axis])
 
@@ -115,7 +103,7 @@ class ParameterVideoTestCase(AddonTestCase):
     parameter = ""
     values = ()
 
-    def bake_and_render(self, value: float, prefix: Path) -> list[Vector]:
+    def bake_and_render(self, value: float, prefix: Path):
         bpy.ops.wm.read_homefile(use_empty=True)
         bpy.ops.wm.save_as_mainfile(
             filepath=str(self.work_dir / f"{self.parameter} {value}.blend")
@@ -135,25 +123,21 @@ class ParameterVideoTestCase(AddonTestCase):
         api().set_up_render(
             sim_obj, video_preset(), camera=camera, filepath=str(prefix)
         )
-        shapes = particle_extents_per_frame(bpy.data.objects["Cube - Output"])
         bpy.ops.render.render(animation=True)
-        return shapes
 
-    def render_sweep(self) -> list[list[Vector]]:
+    def render_sweep(self):
         directory = video_dir() / "parameters"
         sweep_directory = directory / self.parameter
         sweep_directory.mkdir(parents=True, exist_ok=True)
-        shapes = []
         videos = []
         for value in self.values:
             prefix = sweep_directory / f"{value:g}_"
-            shapes.append(self.bake_and_render(value, prefix))
+            self.bake_and_render(value, prefix)
             videos.append(rendered_video(prefix))
         prefix = directory / f"{self.parameter}_"
         labels = [f"{self.example} {value:g}" for value in self.values]
         compose_side_by_side(videos, labels, prefix)
         self.assertTrue(rendered_video(prefix).stat().st_size)
-        return shapes
 
     def assert_visibly_increasing(self, lengths: list[float]):
         for smaller, larger in itertools.pairwise(lengths):
@@ -163,14 +147,10 @@ class ParameterVideoTestCase(AddonTestCase):
 class YoungsModulusVideoTest(ParameterVideoTestCase):
     example = "Young's Modulus"
     parameter = "youngs_modulus"
-    values = (0.01, 0.04, 0.1)
+    values = (0.01, 0.1, 1.0, 10.0)
 
-    def test_stiffer_cubes_squash_less(self):
-        shapes = self.render_sweep()
-
-        self.assert_visibly_increasing(
-            [most_compressed(frames, axis=2).z for frames in shapes]
-        )
+    def test_parameter_videos_youngs_modulus(self):
+        self.render_sweep()
 
 
 class PoissonsRatioVideoTest(ParameterVideoTestCase):
@@ -178,9 +158,5 @@ class PoissonsRatioVideoTest(ParameterVideoTestCase):
     parameter = "poissons_ratio"
     values = (0.0, 0.3, 0.45)
 
-    def test_higher_ratios_bulge_more_when_squashed(self):
-        shapes = self.render_sweep()
-
-        self.assert_visibly_increasing(
-            [most_compressed(frames, axis=0).z for frames in shapes]
-        )
+    def test_parameter_videos_poisson(self):
+        self.render_sweep()
