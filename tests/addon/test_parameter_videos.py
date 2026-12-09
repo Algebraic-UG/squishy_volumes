@@ -113,7 +113,10 @@ class ParameterVideoTestCase(AddonTestCase):
         )
         sim_obj.squishy_volumes.compute_device = device()
         api().record_input(sim_obj)
-        frames = api().RENDER_PRESETS[video_preset()].max_frames
+        frames = min(
+            sim_obj.squishy_volumes.bake_frames,
+            api().RENDER_PRESETS[video_preset()].max_frames,
+        )
         api().bake(sim_obj, bake_frames=frames)
         self.assertEqual(
             api().wait_until_baked(sim_obj, timeout_sec=BAKE_TIMEOUT_SEC), frames
