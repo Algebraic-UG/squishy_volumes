@@ -24,10 +24,12 @@ from .multi_material import EXAMPLE_MULTI_MATERIAL, setup_example_multi_material
 from .poissons_ratio import EXAMPLE_POISSONS_RATIO, setup_example_poissons_ratio
 from .pull_apart import EXAMPLE_PULL_APART, setup_example_pull_apart
 from .youngs_modulus import EXAMPLE_YOUNGS_MODULUS, setup_example_youngs_modulus
+from .density import EXAMPLE_DENSITY, setup_example_density
 
 PARAMETER_KEYWORDS = {
     EXAMPLE_YOUNGS_MODULUS: "youngs_modulus",
     EXAMPLE_POISSONS_RATIO: "poissons_ratio",
+    EXAMPLE_DENSITY: "density",
 }
 
 
@@ -54,4 +56,6 @@ def _setup_example(context, choice, value):
         return setup_example_youngs_modulus(context, value)
     if choice == EXAMPLE_POISSONS_RATIO:
         return setup_example_poissons_ratio(context, value)
+    if choice == EXAMPLE_DENSITY:
+        return setup_example_density(context, value)
     raise RuntimeError(f"Unknown example simulation: {choice}")

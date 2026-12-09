@@ -163,3 +163,12 @@ class PoissonsRatioVideoTest(ParameterVideoTestCase):
 
     def test_parameter_videos_poisson(self):
         self.render_sweep()
+
+
+class DensityVideoTest(ParameterVideoTestCase):
+    example = "Density"
+    parameter = "density"
+    values = (0.01, 1.0, 10.0)
+
+    def test_parameter_videos_density(self):
+        self.render_sweep()

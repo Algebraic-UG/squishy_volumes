@@ -33,6 +33,7 @@ from ..example import (
 )
 from ..example.poissons_ratio import EXAMPLE_POISSONS_RATIO, POISSONS_RATIO_DEFAULT
 from ..example.youngs_modulus import EXAMPLE_YOUNGS_MODULUS, YOUNGS_MODULUS_DEFAULT
+from ..example.density import EXAMPLE_DENSITY, DENSITY_DEFAULT
 from ..get_preferences import (
     first_run_setup_pending,
     get_default_cache_location,
@@ -90,6 +91,11 @@ The UI will be blocked for a few seconds.""",
                 EXAMPLE_POISSONS_RATIO,
                 "An elastic cube with the chosen Poisson's ratio squeezed between two walls.",
             ),
+            (
+                EXAMPLE_DENSITY,
+                EXAMPLE_DENSITY,
+                "An elastic cube with the chosen density falling onto a plane.",
+            ),
         ],
         name="Choose Example Simulation",
         description="Choose one of the example simulations to set up.",
@@ -115,6 +121,13 @@ The UI will be blocked for a few seconds.""",
         default=POISSONS_RATIO_DEFAULT,
         min=0.0,
         max=0.49,
+        options=set(),
+    )
+    density: bpy.props.FloatProperty(
+        name="Density",
+        description="Density of the material in g/cm^3",
+        default=DENSITY_DEFAULT,
+        min=1e-6,
         options=set(),
     )
 
