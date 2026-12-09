@@ -21,7 +21,6 @@ import bpy
 from .staging import stage_example
 
 EXAMPLE_DENSITY = "Density"
-DENSITY_DEFAULT = 1000.0
 
 
 def setup_example_density(context: bpy.types.Context, density: float):

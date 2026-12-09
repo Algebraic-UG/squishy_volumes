@@ -21,7 +21,6 @@ import bpy
 from .staging import stage_example
 
 EXAMPLE_YOUNGS_MODULUS = "Young's Modulus"
-YOUNGS_MODULUS_DEFAULT = 0.01
 
 
 def setup_example_youngs_modulus(context: bpy.types.Context, youngs_modulus: float):

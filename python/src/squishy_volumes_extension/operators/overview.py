@@ -23,17 +23,13 @@ import bpy
 from .. import api
 from ..bridge import SimulationHandle, build_info
 from ..cache_paths import check_cache_directory
-from ..example import (
-    EXAMPLE_BENCHMARK,
-    EXAMPLE_BOING_BLOCK,
-    EXAMPLE_MULTI_MATERIAL,
-    EXAMPLE_PULL_APART,
-    PARAMETER_KEYWORDS,
-    setup_example_simulation,
+from ..example import EXAMPLES, EXAMPLES_BY_NAME, setup_example_simulation
+from ..generator_parameters import (
+    DENSITY,
+    POISSONS_RATIO,
+    YOUNGS_MODULUS,
+    GeneratorParameter,
 )
-from ..example.density import DENSITY_DEFAULT, EXAMPLE_DENSITY
-from ..example.poissons_ratio import EXAMPLE_POISSONS_RATIO, POISSONS_RATIO_DEFAULT
-from ..example.youngs_modulus import EXAMPLE_YOUNGS_MODULUS, YOUNGS_MODULUS_DEFAULT
 from ..get_preferences import (
     first_run_setup_pending,
     get_default_cache_location,
@@ -50,6 +46,18 @@ from .operator_base import (
 from .popup import popup
 
 
+def parameter_property(parameter: GeneratorParameter):
+    limits = {} if parameter.max is None else {"max": parameter.max}
+    return bpy.props.FloatProperty(
+        name=parameter.name,
+        description=parameter.description,
+        default=parameter.default,
+        min=parameter.min,
+        options=set(),
+        **limits,
+    )
+
+
 class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
     ReportingOperator, bpy.types.Operator
 ):
@@ -60,46 +68,11 @@ class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
 
     startup_choice: bpy.props.EnumProperty(
         items=[
-            (
-                EXAMPLE_BOING_BLOCK,
-                EXAMPLE_BOING_BLOCK,
-                "Just a simple elastic cube falling.",
-            ),
-            (
-                EXAMPLE_BENCHMARK,
-                EXAMPLE_BENCHMARK,
-                """This sets up a million particle scene to benchmark your hardware.
-The UI will be blocked for a few seconds.""",
-            ),
-            (
-                EXAMPLE_MULTI_MATERIAL,
-                EXAMPLE_MULTI_MATERIAL,
-                "An elastic cube and a fluid sphere falling onto a plane.",
-            ),
-            (
-                EXAMPLE_PULL_APART,
-                EXAMPLE_PULL_APART,
-                "Two goals pulling the halves of an elastic cube apart.",
-            ),
-            (
-                EXAMPLE_YOUNGS_MODULUS,
-                EXAMPLE_YOUNGS_MODULUS,
-                "An elastic cube with the chosen stiffness falling onto a plane.",
-            ),
-            (
-                EXAMPLE_POISSONS_RATIO,
-                EXAMPLE_POISSONS_RATIO,
-                "An elastic cube with the chosen Poisson's ratio squeezed between two walls.",
-            ),
-            (
-                EXAMPLE_DENSITY,
-                EXAMPLE_DENSITY,
-                "An elastic cube with the chosen density falling onto a plane.",
-            ),
+            (example.name, example.name, example.description) for example in EXAMPLES
         ],
         name="Choose Example Simulation",
         description="Choose one of the example simulations to set up.",
-        default=EXAMPLE_BOING_BLOCK,
+        default=EXAMPLES[0].name,
         options=set(),
     )
     new_scene: bpy.props.BoolProperty(
@@ -108,31 +81,13 @@ The UI will be blocked for a few seconds.""",
         default=False,
         options=set(),
     )
-    youngs_modulus: bpy.props.FloatProperty(
-        name="Young's Modulus",
-        description="Stiffness of the cube in Megapascal",
-        default=YOUNGS_MODULUS_DEFAULT,
-        min=0.0,
-        options=set(),
-    )
-    poissons_ratio: bpy.props.FloatProperty(
-        name="Poisson's Ratio",
-        description="How volume conserving the cube should be",
-        default=POISSONS_RATIO_DEFAULT,
-        min=0.0,
-        max=0.49,
-        options=set(),
-    )
-    density: bpy.props.FloatProperty(
-        name="Density",
-        description="Density of the material in g/cm^3",
-        default=DENSITY_DEFAULT,
-        min=1e-6,
-        options=set(),
-    )
+    youngs_modulus: parameter_property(YOUNGS_MODULUS)
+    poissons_ratio: parameter_property(POISSONS_RATIO)
+    density: parameter_property(DENSITY)
 
     def parameter_keyword(self) -> str | None:
-        return PARAMETER_KEYWORDS.get(self.startup_choice)
+        parameter = EXAMPLES_BY_NAME[self.startup_choice].parameter
+        return None if parameter is None else parameter.identifier
 
     def parameter_value(self) -> float | None:
         keyword = self.parameter_keyword()

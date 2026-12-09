@@ -21,7 +21,6 @@ import bpy
 from .staging import stage_example
 
 EXAMPLE_POISSONS_RATIO = "Poisson's Ratio"
-POISSONS_RATIO_DEFAULT = 0.3
 SQUEEZED_FRAME = 48
 STRETCHED_FRAME = 96
 BAKE_FRAMES = 100

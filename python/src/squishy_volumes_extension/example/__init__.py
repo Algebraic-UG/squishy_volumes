@@ -16,8 +16,17 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+from collections.abc import Callable
+from typing import NamedTuple
+
 import bpy
 
+from ..generator_parameters import (
+    DENSITY,
+    POISSONS_RATIO,
+    YOUNGS_MODULUS,
+    GeneratorParameter,
+)
 from .benchmark import EXAMPLE_BENCHMARK, setup_example_benchmark
 from .boing_block import EXAMPLE_BOING_BLOCK, setup_example_boing_block
 from .density import EXAMPLE_DENSITY, setup_example_density
@@ -26,11 +35,57 @@ from .poissons_ratio import EXAMPLE_POISSONS_RATIO, setup_example_poissons_ratio
 from .pull_apart import EXAMPLE_PULL_APART, setup_example_pull_apart
 from .youngs_modulus import EXAMPLE_YOUNGS_MODULUS, setup_example_youngs_modulus
 
-PARAMETER_KEYWORDS = {
-    EXAMPLE_YOUNGS_MODULUS: "youngs_modulus",
-    EXAMPLE_POISSONS_RATIO: "poissons_ratio",
-    EXAMPLE_DENSITY: "density",
-}
+
+class Example(NamedTuple):
+    name: str
+    description: str
+    setup: Callable
+    parameter: GeneratorParameter | None = None
+
+
+EXAMPLES = [
+    Example(
+        EXAMPLE_BOING_BLOCK,
+        "Just a simple elastic cube falling.",
+        setup_example_boing_block,
+    ),
+    Example(
+        EXAMPLE_BENCHMARK,
+        """This sets up a million particle scene to benchmark your hardware.
+The UI will be blocked for a few seconds.""",
+        setup_example_benchmark,
+    ),
+    Example(
+        EXAMPLE_MULTI_MATERIAL,
+        "An elastic cube and a fluid sphere falling onto a plane.",
+        setup_example_multi_material,
+    ),
+    Example(
+        EXAMPLE_PULL_APART,
+        "Two goals pulling the halves of an elastic cube apart.",
+        setup_example_pull_apart,
+    ),
+    Example(
+        EXAMPLE_YOUNGS_MODULUS,
+        "An elastic cube with the chosen stiffness falling onto a plane.",
+        setup_example_youngs_modulus,
+        YOUNGS_MODULUS,
+    ),
+    Example(
+        EXAMPLE_POISSONS_RATIO,
+        "An elastic cube with the chosen Poisson's ratio squeezed and stretched "
+        "by two goals.",
+        setup_example_poissons_ratio,
+        POISSONS_RATIO,
+    ),
+    Example(
+        EXAMPLE_DENSITY,
+        "An elastic cube with the chosen density falling onto a plane.",
+        setup_example_density,
+        DENSITY,
+    ),
+]
+EXAMPLES_BY_NAME = {example.name: example for example in EXAMPLES}
 
 
 def setup_example_simulation(context, choice, value=None):
@@ -44,18 +99,9 @@ def setup_example_simulation(context, choice, value=None):
 
 
 def _setup_example(context, choice, value):
-    if choice == EXAMPLE_BOING_BLOCK:
-        return setup_example_boing_block(context)
-    if choice == EXAMPLE_BENCHMARK:
-        return setup_example_benchmark(context)
-    if choice == EXAMPLE_MULTI_MATERIAL:
-        return setup_example_multi_material(context)
-    if choice == EXAMPLE_PULL_APART:
-        return setup_example_pull_apart(context)
-    if choice == EXAMPLE_YOUNGS_MODULUS:
-        return setup_example_youngs_modulus(context, value)
-    if choice == EXAMPLE_POISSONS_RATIO:
-        return setup_example_poissons_ratio(context, value)
-    if choice == EXAMPLE_DENSITY:
-        return setup_example_density(context, value)
-    raise RuntimeError(f"Unknown example simulation: {choice}")
+    example = EXAMPLES_BY_NAME.get(choice)
+    if example is None:
+        raise RuntimeError(f"Unknown example simulation: {choice}")
+    if example.parameter is None:
+        return example.setup(context)
+    return example.setup(context, value)

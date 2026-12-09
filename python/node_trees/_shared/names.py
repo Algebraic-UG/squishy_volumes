@@ -44,6 +44,7 @@ def _load_constants(stem: str) -> ModuleType:
 
 inputs = _load_constants("input_attributes")
 outputs = _load_constants("output_attributes")
+parameters = _load_constants("generator_parameters")
 
 
 def versioned(name: str) -> str:
