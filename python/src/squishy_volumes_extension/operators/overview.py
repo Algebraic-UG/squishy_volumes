@@ -31,9 +31,9 @@ from ..example import (
     PARAMETER_KEYWORDS,
     setup_example_simulation,
 )
+from ..example.density import DENSITY_DEFAULT, EXAMPLE_DENSITY
 from ..example.poissons_ratio import EXAMPLE_POISSONS_RATIO, POISSONS_RATIO_DEFAULT
 from ..example.youngs_modulus import EXAMPLE_YOUNGS_MODULUS, YOUNGS_MODULUS_DEFAULT
-from ..example.density import EXAMPLE_DENSITY, DENSITY_DEFAULT
 from ..get_preferences import (
     first_run_setup_pending,
     get_default_cache_location,

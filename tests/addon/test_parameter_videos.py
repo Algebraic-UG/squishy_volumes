@@ -16,12 +16,10 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import itertools
 import unittest
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
 
 from .support import AddonTestCase, addon, api, device, video_dir, video_preset
 
