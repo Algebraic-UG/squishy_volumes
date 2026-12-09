@@ -59,14 +59,14 @@ def setup_example_poissons_ratio(context: bpy.types.Context, poissons_ratio: flo
         chooser.hide_render = True
         _choose, move = sv.add_goals(cube, choose=chooser)
         move.keyframe_insert("location", index=0, frame=1)
-        for frame, x in ((SQUEEZED_FRAME, 0.45 * side), (STRETCHED_FRAME, side)):
+        for frame, x in ((SQUEEZED_FRAME, 0.45 * side), (STRETCHED_FRAME, 2.0 * side)):
             move.location.x = x - chooser.location.x
             move.keyframe_insert("location", index=0, frame=frame)
     sv.set_capture_range(sim_obj, 1, BAKE_FRAMES, scene=context.scene)
 
     stage_example(
         sim_obj,
-        camera_location=(0.0, -12.0, 0.0),
+        camera_location=(4.0, -12.0, 4.0),
         camera_target=(0.0, 0.0, 0.0),
     )
     return sim_obj
