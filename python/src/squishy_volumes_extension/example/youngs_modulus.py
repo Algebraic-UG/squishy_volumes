@@ -21,7 +21,6 @@ import bpy
 from .staging import stage_example
 
 EXAMPLE_YOUNGS_MODULUS = "Young's Modulus"
-YOUNGS_MODULUS_DEFAULT = 0.01
 
 
 def setup_example_youngs_modulus(context: bpy.types.Context, youngs_modulus: float):
@@ -31,8 +30,6 @@ def setup_example_youngs_modulus(context: bpy.types.Context, youngs_modulus: flo
     sim_props = sim_obj.squishy_volumes
 
     sim_props.grid_node_size = 0.2
-    sim_props.simulation_scale = 5
-    sim_props.time_step = 0.005
 
     bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 0))
     cube = context.active_object
@@ -50,7 +47,6 @@ def setup_example_youngs_modulus(context: bpy.types.Context, youngs_modulus: flo
     sv.add_input(sim_obj, context.active_object, sv.COLLIDER)
 
     stage_example(
-        context.scene,
         sim_obj,
         camera_location=(8.5, -8.5, 1.0),
         camera_target=(0.0, 0.0, -0.7),

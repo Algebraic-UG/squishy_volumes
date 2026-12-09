@@ -41,13 +41,6 @@ def setup_example_pull_apart(context: bpy.types.Context):
     output_obj = sv.add_input(sim_obj, cube, sv.PARTICLES)
     sv.set_modifier_input(output_obj.modifiers["Squishy Volumes Output"], "Scale", 0.1)
 
-    stage_example(
-        context.scene,
-        sim_obj,
-        camera_location=(0.0, -12.0, 4.0),
-        camera_target=(0.0, 0.0, 0.0),
-    )
-
     for side in (1.0, -1.0):
         choose, move = sv.add_goals(cube, location=Vector((2.0 * side, 0.0, 0.0)))
         choose.scale = (2.0, 2.0, 2.0)
@@ -56,4 +49,10 @@ def setup_example_pull_apart(context: bpy.types.Context):
         move.keyframe_insert("location", frame=PULL_FRAMES)
 
     sv.set_capture_range(sim_obj, 1, PULL_FRAMES, scene=context.scene)
+
+    stage_example(
+        sim_obj,
+        camera_location=(0.0, -12.0, 4.0),
+        camera_target=(0.0, 0.0, 0.0),
+    )
     return sim_obj

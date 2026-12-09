@@ -3,3 +3,4 @@ test_blends/
 */**/*.blend1
 __pycache__/
 *.blend.stamp
+user-guide/src/simulation_inputs/*.mp4

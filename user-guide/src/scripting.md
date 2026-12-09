@@ -16,7 +16,7 @@ Problems are reported by raising a subclass of `sv.SquishyVolumesError`.
 
 ## Minimal Script
 
-This script recreates the squishy cube from the [Example Setup](getting_started/example_setup.md), records the input and bakes ten frames:
+This script recreates a squishy cube (similar to the [Example Setup](getting_started/example_setup.md)), records the input and bakes ten frames:
 
 ```python
 {{#include scripting/jelly.py}}
@@ -36,3 +36,5 @@ Without `wait_until_baked`, the bake keeps running in the background, just like 
 
 The [example setups](https://github.com/Algebraic-UG/squishy_volumes/tree/main/python/src/squishy_volumes_extension/example) behind the 'Example Setup' button are written with the same API.
 They also show how to change simulation settings and the output visualization.
+
+Some of the code there is also concerned with setting up rendering for test purposes and for some of the example videos in this user guide!

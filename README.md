@@ -20,7 +20,7 @@ The Material Point Method (MPM) in Blender!
 
 Here you can download ready-to-use releases, report bugs, and get the source code.
 
-Works in Blender 5.0, 5.1, and 5.2.
+Works in Blender 5.2 or later.
 
 ## Where to Get the Extension
 
@@ -54,6 +54,10 @@ For commercial licensing under different terms, please contact Algebraic UG (haf
 Third-party licenses can be found in the binary artifacts (Python wheels) included in the extension ZIP files.
 
 ## Building
+
+> [!WARNING]
+> Almost everything below is *stale*.
+> Please hang tight while we setup a proper development guide.
 
 > [!WARNING]
 > Building is only documented to a certain extent.

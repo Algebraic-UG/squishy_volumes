@@ -108,6 +108,16 @@ class AddGoalsTest(ToolTestCase):
 
         self.assertEqual(set(bpy.data.objects), objects_before)
 
+    def test_uses_a_given_choose_object_unchanged(self):
+        chooser = add_cube(location=(4.0, 0.0, 0.0))
+
+        choose, move = api().add_goals(self.ball, choose=chooser)
+
+        self.assertEqual(choose, chooser)
+        self.assertEqual(move.parent, chooser)
+        self.assertEqual(tuple(chooser.location), (4.0, 0.0, 0.0))
+        self.assertFalse(chooser.hide_render)
+
 
 class RestrictViewTest(ToolTestCase):
     def test_fits_a_box_around_the_vertices(self):

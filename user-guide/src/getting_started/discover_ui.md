@@ -1,6 +1,6 @@
 # Discover UI
 
-With everything installed, we have to find the UI.
+With everything installed, we have to find the UI and do a first-run setup.
 
 ## Sidebar
 
@@ -18,8 +18,21 @@ Click on that.
 
 We have discovered the Squishy Volumes UI!
 
-Now there is only this one panel 'Overview' with two buttons to start with, but this space will soon be populated with all the knobs and buttons that are relevant to Squishy Volumes.
+Now there is only this one panel 'Overview' and it's asking us to set up some defaults.
 
 <img src="discovered_ui.svg" alt="Discovered UI">
+
+It's a good idea to choose a GPU for the 'Device' if you have one installed!
+
+'Cache' is the place where the simulation files go to, I recommend leaving the default.
+The `//` tells Squishy Volumes to use a path *relative* to the .blend file.
+
+(That means we need a .blend file to begin with; more on this soon)
+
+Click 'Done'.
+
+Now we only have two buttons to start with, but this space will soon be populated with all the knobs and buttons that are relevant to Squishy Volumes.
+
+<img src="ready_ui.svg" alt="Ready UI">
 
 Kick in the next gear, we're about to simulate an [example setup](example_setup.md).

@@ -26,11 +26,9 @@ from .palette import assign_material, collider_material, particle_material
 
 
 def stage_example(
-    scene: bpy.types.Scene, sim_obj: bpy.types.Object, *, camera_location, camera_target
+    sim_obj: bpy.types.Object, *, camera_location, camera_target
 ) -> bpy.types.Object:
-    collection = bpy.data.collections.new(sim_obj.name)
-    scene.collection.children.link(collection)
-
+    collection = bpy.context.collection
     inputs = api.input_objects(sim_obj)
     particles = [
         obj for obj in inputs if obj.squishy_volumes.input_type == api.PARTICLES
@@ -39,9 +37,8 @@ def stage_example(
         obj for obj in inputs if obj.squishy_volumes.input_type == api.COLLIDER
     ]
     for index, input_obj in enumerate(particles):
-        _stage_particles(sim_obj, input_obj, collection, particle_material(index))
+        _stage_particles(sim_obj, input_obj, particle_material(index))
     for index, input_obj in enumerate(colliders):
-        _move_to_collection(input_obj, collection)
         assign_material(input_obj, collider_material(index))
 
     camera = _add_camera(
@@ -52,15 +49,10 @@ def stage_example(
 
 
 def _stage_particles(
-    sim_obj: bpy.types.Object,
-    input_obj: bpy.types.Object,
-    collection: bpy.types.Collection,
-    material: bpy.types.Material,
+    sim_obj: bpy.types.Object, input_obj: bpy.types.Object, material: bpy.types.Material
 ):
-    _move_to_collection(input_obj, collection)
     assign_material(input_obj, material)
     for output_obj in _outputs_of(sim_obj, input_obj):
-        _move_to_collection(output_obj, collection)
         assign_material(output_obj, material)
         visualization = output_obj.modifiers.get("Squishy Volumes Output")
         if visualization is not None:
@@ -80,12 +72,6 @@ def _outputs_of(
             for modifier in obj.modifiers
         )
     ]
-
-
-def _move_to_collection(obj: bpy.types.Object, collection: bpy.types.Collection):
-    for other in list(obj.users_collection):
-        other.objects.unlink(obj)
-    collection.objects.link(obj)
 
 
 def _add_camera(

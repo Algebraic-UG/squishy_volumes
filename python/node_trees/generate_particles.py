@@ -33,6 +33,18 @@ PASCAL_PER_MEGAPASCAL = 1e6
 KG_PER_M3_PER_G_PER_CM3 = 1e3
 
 
+def parameter_socket(tree: TreeBuilder[GeometryNodeTree], parameter, **options):
+    if parameter.max is not None:
+        options["max_value"] = parameter.max
+    return tree.inputs.float(
+        parameter.name,
+        default_value=parameter.default,
+        min_value=parameter.min,
+        description=parameter.description,
+        **options,
+    )
+
+
 class GenerateGrid(CustomGeometryGroup):
     _name = names.versioned("Generate Grid")
 
@@ -249,12 +261,7 @@ class GenerateParticles(CustomGeometryGroup):
                 "Start Frame", default_value=1, description=DRIVEN_BY_SIMULATION
             )
 
-            parameters["Density"] = tree.inputs.float(
-                "Density",
-                default_value=1.0,
-                min_value=1e-6,
-                description="Density of the material in g/cm^3",
-            )
+            parameters["Density"] = parameter_socket(tree, names.parameters.DENSITY)
             type_switch = (
                 tree.inputs.menu(
                     name="Type",
@@ -269,21 +276,11 @@ class GenerateParticles(CustomGeometryGroup):
 
             parameters["Type"] = type_switch.o.output
             parameters["Young's Modulus"] = is_solid.switch.float(
-                true=tree.inputs.float(
-                    "Young's Modulus",
-                    default_value=0.01,
-                    min_value=0.0,
-                    description="Stiffness of the material in Megapascal",
-                )
+                true=parameter_socket(tree, names.parameters.YOUNGS_MODULUS)
             )
             parameters["Poissons's Ratio"] = is_solid.switch.float(
-                true=tree.inputs.float(
-                    "Poisson's Ratio",
-                    default_value=0.3,
-                    min_value=0.0,
-                    max_value=0.49,
-                    subtype="FACTOR",
-                    description="How volume conserving the material should be.",
+                true=parameter_socket(
+                    tree, names.parameters.POISSONS_RATIO, subtype="FACTOR"
                 )
             )
             parameters["Bulk Modulus"] = is_fluid.switch.float(

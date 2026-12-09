@@ -32,8 +32,7 @@ from pathlib import Path
 from bootstrap import newest_extension_zip
 
 TESTS_DIR = Path(__file__).resolve().parent
-GUIDE_VIDEO_DIR = TESTS_DIR.parents[1] / "user-guide" / "src" / "parameters"
-GUIDE_PARAMETERS = ("youngs_modulus", "poissons_ratio")
+GUIDE_VIDEO_DIR = TESTS_DIR.parents[1] / "user-guide" / "src" / "simulation_inputs"
 
 
 def parse_arguments():
@@ -113,8 +112,8 @@ def run_in_blender(blender: str, test_arguments: list[str]) -> int:
 
 def copy_into_guide(video_dir: Path):
     GUIDE_VIDEO_DIR.mkdir(parents=True, exist_ok=True)
-    for parameter in GUIDE_PARAMETERS:
-        [video] = (video_dir / "parameters").glob(f"{parameter}_*.mp4")
+    for video in video_dir.glob("*.mp4"):
+        parameter, _frames = video.stem.rsplit("_", 1)
         shutil.copyfile(video, GUIDE_VIDEO_DIR / f"{parameter}.mp4")
 
 

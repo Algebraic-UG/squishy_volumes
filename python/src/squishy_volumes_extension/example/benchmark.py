@@ -115,7 +115,6 @@ def setup_example_benchmark(context: bpy.types.Context):
     sv.add_input(sim_obj, context.active_object, sv.COLLIDER)
 
     camera = stage_example(
-        context.scene,
         sim_obj,
         camera_location=(24.0, -24.0, 12.0),
         camera_target=(0.0, 0.0, 1.0),
