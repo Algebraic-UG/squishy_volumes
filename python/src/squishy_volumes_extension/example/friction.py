@@ -25,7 +25,6 @@ from .staging import stage_example
 
 EXAMPLE_FRICTION = "Friction"
 SLOPE_ANGLE = math.radians(20)
-BAKE_FRAMES = 72
 
 
 def setup_example_friction(context: bpy.types.Context, friction: float):
@@ -35,14 +34,15 @@ def setup_example_friction(context: bpy.types.Context, friction: float):
     sim_props = sim_obj.squishy_volumes
 
     sim_props.grid_node_size = 0.2
-    sim_props.bake_frames = BAKE_FRAMES
+    sim_props.bake_frames = 100
 
     slope = Matrix.Rotation(SLOPE_ANGLE, 3, "X")
     bpy.ops.mesh.primitive_cube_add(
         size=2,
-        location=slope @ Vector((0.0, -2.5, 1.1)),
-        rotation=(SLOPE_ANGLE, 0, 0),
+        scale=Vector((1.0, 1.0, 0.5)),
+        location=slope @ Vector((0.0, -1.0, 1.5)),
     )
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     cube = context.active_object
     output_obj = sv.add_input(sim_obj, cube, sv.PARTICLES)
     generator = cube.modifiers["Squishy Volumes Input"]
