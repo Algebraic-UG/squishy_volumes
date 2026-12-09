@@ -23,6 +23,7 @@ import bpy
 
 from ..generator_parameters import (
     DENSITY,
+    FRICTION,
     POISSONS_RATIO,
     YOUNGS_MODULUS,
     GeneratorParameter,
@@ -30,6 +31,7 @@ from ..generator_parameters import (
 from .benchmark import EXAMPLE_BENCHMARK, setup_example_benchmark
 from .boing_block import EXAMPLE_BOING_BLOCK, setup_example_boing_block
 from .density import EXAMPLE_DENSITY, setup_example_density
+from .friction import EXAMPLE_FRICTION, setup_example_friction
 from .multi_material import EXAMPLE_MULTI_MATERIAL, setup_example_multi_material
 from .poissons_ratio import EXAMPLE_POISSONS_RATIO, setup_example_poissons_ratio
 from .pull_apart import EXAMPLE_PULL_APART, setup_example_pull_apart
@@ -83,6 +85,12 @@ The UI will be blocked for a few seconds.""",
         "An elastic cube with the chosen density falling onto a plane.",
         setup_example_density,
         DENSITY,
+    ),
+    Example(
+        EXAMPLE_FRICTION,
+        "A soft cube with the chosen friction sliding up a tilted plane.",
+        setup_example_friction,
+        FRICTION,
     ),
 ]
 EXAMPLES_BY_NAME = {example.name: example for example in EXAMPLES}

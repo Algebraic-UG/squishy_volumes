@@ -148,3 +148,12 @@ class DensityVideoTest(ParameterVideoTestCase):
 
     def test_parameter_videos_density(self):
         self.render_sweep()
+
+
+class FrictionVideoTest(ParameterVideoTestCase):
+    example = "Friction"
+    parameter = "friction"
+    values = (0.0, 0.3, 1.0)
+
+    def test_parameter_videos_friction(self):
+        self.render_sweep()

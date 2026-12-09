@@ -19,6 +19,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from bpy.types import GeometryNodeTree
 from nodebpy import TreeBuilder
 
 
@@ -31,3 +32,15 @@ class Input:
 
     def add(self, tree: TreeBuilder) -> Any:
         return getattr(tree.inputs, self.kind)(self.name, self.default, **self.options)
+
+
+def parameter_socket(tree: TreeBuilder[GeometryNodeTree], parameter, **options):
+    if parameter.max is not None:
+        options["max_value"] = parameter.max
+    return tree.inputs.float(
+        parameter.name,
+        default_value=parameter.default,
+        min_value=parameter.min,
+        description=parameter.description,
+        **options,
+    )

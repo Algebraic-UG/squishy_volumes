@@ -25,24 +25,13 @@ from nodebpy.builder import CustomGeometryGroup
 
 from ._shared import names
 from ._shared.flags import StoreFlag
+from ._shared.inputs import parameter_socket
 from ._shared.inside import is_inside_object
 
 DRIVEN_BY_SIMULATION = "This is driven by the simulation this input is assigned to."
 STIFFNESS = "Stiffness of the material in Pascal, i.e. kg/m/s^2"
 PASCAL_PER_MEGAPASCAL = 1e6
 KG_PER_M3_PER_G_PER_CM3 = 1e3
-
-
-def parameter_socket(tree: TreeBuilder[GeometryNodeTree], parameter, **options):
-    if parameter.max is not None:
-        options["max_value"] = parameter.max
-    return tree.inputs.float(
-        parameter.name,
-        default_value=parameter.default,
-        min_value=parameter.min,
-        description=parameter.description,
-        **options,
-    )
 
 
 class GenerateGrid(CustomGeometryGroup):

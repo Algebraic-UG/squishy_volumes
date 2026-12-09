@@ -50,3 +50,11 @@ POISSONS_RATIO = GeneratorParameter(
     min=0.0,
     max=0.49,
 )
+FRICTION = GeneratorParameter(
+    identifier="friction",
+    name="Friction",
+    description="Coulomb friction factor, also damps the normal bounce.",
+    default=0.3,
+    min=0.0,
+    max=1.0,
+)

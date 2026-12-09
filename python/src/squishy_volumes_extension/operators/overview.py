@@ -26,6 +26,7 @@ from ..cache_paths import check_cache_directory
 from ..example import EXAMPLES, EXAMPLES_BY_NAME, setup_example_simulation
 from ..generator_parameters import (
     DENSITY,
+    FRICTION,
     POISSONS_RATIO,
     YOUNGS_MODULUS,
     GeneratorParameter,
@@ -84,6 +85,7 @@ class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
     youngs_modulus: parameter_property(YOUNGS_MODULUS)
     poissons_ratio: parameter_property(POISSONS_RATIO)
     density: parameter_property(DENSITY)
+    friction: parameter_property(FRICTION)
 
     def parameter_keyword(self) -> str | None:
         parameter = EXAMPLES_BY_NAME[self.startup_choice].parameter

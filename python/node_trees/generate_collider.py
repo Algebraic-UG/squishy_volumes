@@ -24,6 +24,7 @@ from nodebpy import geometry as g
 from nodebpy.builder import CustomGeometryGroup
 
 from ._shared import names
+from ._shared.inputs import parameter_socket
 from ._shared.matrix import self_matrix
 
 
@@ -33,14 +34,7 @@ class GenerateCollider(CustomGeometryGroup):
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):
         geometry = tree.inputs.geometry()
-        friction = tree.inputs.float(
-            "Friction",
-            0.3,
-            description="Coulomb friction factor, also damps the normal bounce.",
-            min_value=0.0,
-            max_value=1.0,
-            subtype="FACTOR",
-        )
+        friction = parameter_socket(tree, names.parameters.FRICTION, subtype="FACTOR")
 
         (
             geometry
