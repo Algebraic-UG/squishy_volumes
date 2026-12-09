@@ -30,6 +30,7 @@ from ._shared.inside import is_inside_object
 DRIVEN_BY_SIMULATION = "This is driven by the simulation this input is assigned to."
 STIFFNESS = "Stiffness of the material in Pascal, i.e. kg/m/s^2"
 PASCAL_PER_MEGAPASCAL = 1e6
+KG_PER_M3_PER_G_PER_CM3 = 1e3
 
 
 class GenerateGrid(CustomGeometryGroup):
@@ -139,7 +140,8 @@ class ParticleParameters(CustomGeometryGroup):
                     name=names.inputs.PARTICLE_SIZE.name, value=size
                 )
                 >> g.StoreNamedAttribute.point.float(
-                    name=names.inputs.PARTICLE_DENSITY.name, value=density
+                    name=names.inputs.PARTICLE_DENSITY.name,
+                    value=density * KG_PER_M3_PER_G_PER_CM3,
                 )
                 >> g.StoreNamedAttribute.point.float(
                     name=names.inputs.PARTICLE_VISCOSITY_DYNAMIC.name,
@@ -249,9 +251,9 @@ class GenerateParticles(CustomGeometryGroup):
 
             parameters["Density"] = tree.inputs.float(
                 "Density",
-                default_value=1000.0,
-                min_value=0.001,
-                description="Density of the material in kg/m^3",
+                default_value=1.0,
+                min_value=1e-6,
+                description="Density of the material in g/cm^3",
             )
             type_switch = (
                 tree.inputs.menu(
