@@ -36,7 +36,7 @@ from ..get_preferences import (
     get_default_cache_location,
     get_preferences,
 )
-from ..properties import unloaded_simulations
+from ..properties import Squishy_Volumes_Properties_Simulation, unloaded_simulations
 from ..registration import class_registration
 from ..util import force_ui_redraw
 from .operator_base import (
@@ -57,6 +57,14 @@ def parameter_property(parameter: GeneratorParameter):
         options=set(),
         **limits,
     )
+
+
+def simulation_property(identifier: str):
+    definition = Squishy_Volumes_Properties_Simulation.__annotations__[identifier]
+    keywords = {
+        key: value for key, value in definition.keywords.items() if key != "update"
+    }
+    return definition.function(**keywords)
 
 
 class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
@@ -86,10 +94,10 @@ class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
     poissons_ratio: parameter_property(POISSONS_RATIO)
     density: parameter_property(DENSITY)
     friction: parameter_property(FRICTION)
+    grid_node_size: simulation_property("grid_node_size")
 
     def parameter_keyword(self) -> str | None:
-        parameter = EXAMPLES_BY_NAME[self.startup_choice].parameter
-        return None if parameter is None else parameter.identifier
+        return EXAMPLES_BY_NAME[self.startup_choice].parameter
 
     def parameter_value(self) -> float | None:
         keyword = self.parameter_keyword()
