@@ -35,20 +35,22 @@ MODIFIER_PREFIX = "Squishy Volumes"
 
 
 def add_goals(
-    obj: bpy.types.Object, *, location: mathutils.Vector | None = None
+    obj: bpy.types.Object,
+    *,
+    location: mathutils.Vector | None = None,
+    choose: bpy.types.Object | None = None,
 ) -> tuple[bpy.types.Object, bpy.types.Object]:
     _require_mesh(obj)
     require_editable(obj)
+    if choose is not None and location is not None:
+        raise InvalidInput("give either a location or a choose object, not both")
     node_group = create_geometry_nodes_generate_goal_positions()
 
-    choose = bpy.data.objects.new(f"{obj.name} - Choose", _icosphere_mesh(obj.name))
-    choose.location = obj.matrix_world.translation if location is None else location
-    choose.display_type = "WIRE"
-    choose.hide_render = True
+    if choose is None:
+        choose = _add_choose_object(obj, location)
     move = bpy.data.objects.new(f"{obj.name} - Move", None)
     move.parent = choose
     for collection in obj.users_collection:
-        collection.objects.link(choose)
         collection.objects.link(move)
 
     modifier = obj.modifiers.new(f"{MODIFIER_PREFIX} Goals", type="NODES")
@@ -151,6 +153,18 @@ def _simulation_of(obj: bpy.types.Object) -> bpy.types.Object:
         if uuid and sim_obj.squishy_volumes.uuid == uuid and sim_obj != obj:
             return sim_obj
     raise InvalidInput(f"{obj.name} is not an input of a simulation")
+
+
+def _add_choose_object(
+    obj: bpy.types.Object, location: mathutils.Vector | None
+) -> bpy.types.Object:
+    choose = bpy.data.objects.new(f"{obj.name} - Choose", _icosphere_mesh(obj.name))
+    choose.location = obj.matrix_world.translation if location is None else location
+    choose.display_type = "WIRE"
+    choose.hide_render = True
+    for collection in obj.users_collection:
+        collection.objects.link(choose)
+    return choose
 
 
 def _icosphere_mesh(name: str) -> bpy.types.Mesh:
