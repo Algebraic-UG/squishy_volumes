@@ -109,7 +109,7 @@ class ParameterVideoTestCase(AddonTestCase):
         bpy.ops.render.render(animation=True)
 
     def render_sweep(self):
-        directory = video_dir() / "parameters"
+        directory = video_dir()
         sweep_directory = directory / self.parameter
         sweep_directory.mkdir(parents=True, exist_ok=True)
         videos = []
