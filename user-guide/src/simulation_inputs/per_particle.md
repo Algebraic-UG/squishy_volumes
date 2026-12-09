@@ -18,9 +18,30 @@ The values are typically determined through controlled experiments.
 This means you can simply look up the values for the material you're trying to simulate.
 Some tweaking may still be necessary, but it should get you into the right ballpark.
 
+### Density
+
+Use the [Density](https://en.wikipedia.org/wiki/Density) to control how "heavy" a solid or fluid particle is.
+This one is often relatively easy to get right.
+
+The value needs to be positive.
+
+Here are some examples of 2x2x2 meter blocks with otherwise default parameters.
+
+<outlined-video src="density.mp4"></outlined-video>
+
+| Material         | Density (g/cm³) |
+|------------------|----------------:|
+| Cork             |       0.12–0.24 |
+| Water            |            1.00 |
+| Gold             |           19.30 |
+
+In certain scenes, it can be beneficial to "hack" the material behavior by using a "wrong" density. For example, less dense material can look stiffer on it's own!
+
+The drawback is that the material will *interact differently with other materials*.
+
 ### Young's Modulus
 
-Use the [Young's modulus](https://en.wikipedia.org/wiki/Young%27s_modulus) to control how stiff a solid particle is.
+Use the [Young's modulus](https://en.wikipedia.org/wiki/Young%27s_modulus) to control how "stiff" a solid particle is.
 This is arguably the most important value to get right for a solid.
 
 The value must not be negative.
@@ -45,7 +66,7 @@ Note that stiff materials can drive the performance *into the ground* and are ge
 
 ### Poisson's Ratio
 
-Use the [Poisson's ratio](https://en.wikipedia.org/wiki/Poisson%27s_ratio) to control how well a solid particle conserves volume.
+Use the [Poisson's ratio](https://en.wikipedia.org/wiki/Poisson%27s_ratio) to control how well a solid particle "conserves volume".
 
 The value needs to be at least 0 and less than 0.5.
 
