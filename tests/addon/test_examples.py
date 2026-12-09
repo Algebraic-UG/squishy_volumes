@@ -371,6 +371,14 @@ class FrictionExampleTest(StagingTests, ExampleTestCase):
         )
 
 
+class GridNodeSizeExampleTest(StagingTests, ExampleTestCase):
+    example = "Grid Node Size"
+    parameters: ClassVar[dict[str, float]] = {"grid_node_size": 0.2}
+
+    def test_simulation_gets_the_chosen_grid_node_size(self):
+        self.assertAlmostEqual(self.sim_obj.squishy_volumes.grid_node_size, 0.2)
+
+
 class ExampleInNewSceneTest(AddonTestCase):
     def setUp(self):
         super().setUp()

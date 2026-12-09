@@ -157,3 +157,12 @@ class FrictionVideoTest(ParameterVideoTestCase):
 
     def test_parameter_videos_friction(self):
         self.render_sweep()
+
+
+class GridNodeSizeVideoTest(ParameterVideoTestCase):
+    example = "Grid Node Size"
+    parameter = "grid_node_size"
+    values = (0.5, 0.2, 0.1)
+
+    def test_parameter_videos_grid_node_size(self):
+        self.render_sweep()
