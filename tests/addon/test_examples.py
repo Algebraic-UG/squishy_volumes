@@ -361,6 +361,16 @@ class PoissonsRatioExampleTest(StagingTests, ExampleTestCase):
         )
 
 
+class FrictionExampleTest(StagingTests, ExampleTestCase):
+    example = "Friction"
+    parameters: ClassVar[dict[str, float]] = {"friction": 0.7}
+
+    def test_plane_gets_the_chosen_friction(self):
+        self.assertAlmostEqual(
+            generator_input(bpy.data.objects["Plane"], "Friction"), 0.7, places=6
+        )
+
+
 class ExampleInNewSceneTest(AddonTestCase):
     def setUp(self):
         super().setUp()
