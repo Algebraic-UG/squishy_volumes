@@ -47,6 +47,14 @@ def modifiers_with_input(obj: bpy.types.Object, socket_name: str):
     ]
 
 
+def particle_values(obj: bpy.types.Object, name: str) -> list[float]:
+    evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    attribute = evaluated.data.attributes[name].data
+    values = [0.0] * len(attribute)
+    attribute.foreach_get("value", values)
+    return values
+
+
 def generator_input(obj: bpy.types.Object, socket_name: str):
     [generator] = modifiers_with_input(obj, socket_name)
     identifier = generator.node_group.interface.items_tree[socket_name].identifier
@@ -319,12 +327,26 @@ class BenchmarkExampleTest(StagingTests, ExampleTestCase):
 
 class YoungsModulusExampleTest(StagingTests, ExampleTestCase):
     example = "Young's Modulus"
-    parameters: ClassVar[dict[str, float]] = {"youngs_modulus": 2500.0}
+    parameters: ClassVar[dict[str, float]] = {"youngs_modulus": 0.0025}
 
     def test_cube_gets_the_chosen_youngs_modulus(self):
         self.assertAlmostEqual(
-            generator_input(bpy.data.objects["Cube"], "Young's Modulus"), 2500.0
+            generator_input(bpy.data.objects["Cube"], "Young's Modulus"), 0.0025
         )
+
+    def test_cube_particles_get_it_in_pascal(self):
+        values = particle_values(bpy.data.objects["Cube"], "sv_youngs_modulus")
+
+        self.assertTrue(values)
+        for value in values:
+            self.assertAlmostEqual(value, 2500.0, delta=0.01)
+
+    def test_cube_particles_get_the_default_density_in_kg_per_cubic_metre(self):
+        values = particle_values(bpy.data.objects["Cube"], "sv_density")
+
+        self.assertTrue(values)
+        for value in values:
+            self.assertAlmostEqual(value, 1000.0, delta=0.001)
 
 
 class PoissonsRatioExampleTest(StagingTests, ExampleTestCase):
