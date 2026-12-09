@@ -12,6 +12,7 @@
   - [Per Object](simulation_inputs/per_object.md)
   - [Per Primitive](simulation_inputs/per_primitive.md)
       - [Per Particle](simulation_inputs/per_particle.md)
+      - [Per Triangle](simulation_inputs/per_triangle.md)
 
 - [Scripting](scripting.md)
 
