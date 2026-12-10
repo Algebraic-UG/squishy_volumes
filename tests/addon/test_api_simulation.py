@@ -162,6 +162,27 @@ class CloneSimulationTest(AddonTestCase):
         )
         self.assertEqual(api().input_objects(self.source), [self.source_input])
 
+    def test_copies_the_outputs_to_read_the_clone_cache(self):
+        source_output = api().add_input(self.source, self.source_input)
+
+        clone = api().clone_simulation(self.source)
+
+        [clone_input] = api().input_objects(clone)
+        [clone_output] = [
+            obj
+            for obj in bpy.data.objects
+            if any(
+                modifier.type == "MESH_SEQUENCE_CACHE"
+                and modifier.cache_file == clone.squishy_volumes.cache_file
+                for modifier in obj.modifiers
+            )
+        ]
+        self.assertNotEqual(clone_output, source_output)
+        load_output = clone_output.modifiers["Squishy Volumes Load Output"]
+        self.assertEqual(load_output.object_path, f"/{clone_input.name}")
+        source_load = source_output.modifiers["Squishy Volumes Load Output"]
+        self.assertEqual(source_load.cache_file, self.source.squishy_volumes.cache_file)
+
 
 class RemoveSimulationTest(AddonTestCase):
     def test_releases_the_inputs_and_markers(self):
