@@ -168,7 +168,7 @@ def update_frame_driver(sim_props, capture_start_frame: int):
 
 def _new_simulation_object(name: str) -> bpy.types.Object:
     sim_obj = bpy.data.objects.new(name=name, object_data=None)
-    sim_obj.empty_display_type = "CUBE"
+    sim_obj.empty_display_type = "PLAIN_AXES"
     sim_obj.lock_location = (True,) * 3
     sim_obj.lock_rotation = (True,) * 3
     sim_obj.lock_scale = (True,) * 3
