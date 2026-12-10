@@ -95,11 +95,12 @@ class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
     density: parameter_property(DENSITY)
     friction: parameter_property(FRICTION)
     grid_node_size: simulation_property("grid_node_size")
+    frames_per_second: simulation_property("frames_per_second")
 
     def parameter_keyword(self) -> str | None:
         return EXAMPLES_BY_NAME[self.startup_choice].parameter
 
-    def parameter_value(self) -> float | None:
+    def parameter_value(self) -> float | int | None:
         keyword = self.parameter_keyword()
         return None if keyword is None else getattr(self, keyword)
 

@@ -25,6 +25,10 @@ from ..generator_parameters import DENSITY, FRICTION, POISSONS_RATIO, YOUNGS_MOD
 from .benchmark import EXAMPLE_BENCHMARK, setup_example_benchmark
 from .boing_block import EXAMPLE_BOING_BLOCK, setup_example_boing_block
 from .density import EXAMPLE_DENSITY, setup_example_density
+from .frames_per_second import (
+    EXAMPLE_FRAMES_PER_SECOND,
+    setup_example_frames_per_second,
+)
 from .friction import EXAMPLE_FRICTION, setup_example_friction
 from .grid_node_size import EXAMPLE_GRID_NODE_SIZE, setup_example_grid_node_size
 from .multi_material import EXAMPLE_MULTI_MATERIAL, setup_example_multi_material
@@ -92,6 +96,13 @@ The UI will be blocked for a few seconds.""",
         "A ball shot through a torus, which only fits with a fine enough grid.",
         setup_example_grid_node_size,
         "grid_node_size",
+    ),
+    Example(
+        EXAMPLE_FRAMES_PER_SECOND,
+        "A ball sweeping through Suzanne, slowed down or sped up by the chosen "
+        "simulation frame rate.",
+        setup_example_frames_per_second,
+        "frames_per_second",
     ),
 ]
 EXAMPLES_BY_NAME = {example.name: example for example in EXAMPLES}
