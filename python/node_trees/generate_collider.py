@@ -21,11 +21,38 @@ from typing import Any, ClassVar
 from bpy.types import GeometryNodeTree
 from nodebpy import TreeBuilder
 from nodebpy import geometry as g
-from nodebpy.builder import CustomGeometryGroup
+from nodebpy.builder import (
+    CustomGeometryGroup,
+    FloatSocket,
+    GeometrySocket,
+)
 
 from ._shared import names
 from ._shared.inputs import parameter_socket
 from ._shared.matrix import self_matrix
+
+REJECTED_TRIANGLE_AREA = 5e-6
+MIN_TRIANGLE_AREA = 2 * REJECTED_TRIANGLE_AREA
+
+
+def world_face_area(geometry: GeometrySocket) -> FloatSocket:
+    world = g.TransformGeometry(geometry, mode="Matrix", transform=self_matrix())
+    return g.SampleIndex.face.float(world, g.FaceArea(), g.Index()).o.value
+
+
+def remove_degenerate_triangles(geometry: GeometrySocket) -> GeometrySocket:
+    degenerate = world_face_area(geometry) < MIN_TRIANGLE_AREA
+    any_degenerate = (
+        g.AttributeStatistic.face.float(geometry, attribute=degenerate).o.max > 0.0
+    )
+    warned = g.Warning.warning(
+        any_degenerate,
+        "Removed degenerate triangles that Squishy Volumes would reject",
+    ).o.show
+    return (
+        g.DeleteGeometry.only_faces(geometry, degenerate & warned, domain="FACE")
+        >> g.MergeByDistance()
+    ).o.geometry
 
 
 class GenerateCollider(CustomGeometryGroup):
@@ -35,10 +62,18 @@ class GenerateCollider(CustomGeometryGroup):
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):
         geometry = tree.inputs.geometry()
         friction = parameter_socket(tree, names.parameters.FRICTION, subtype="FACTOR")
+        remove_degenerate = tree.inputs.boolean(
+            "Remove Degenerate Triangles",
+            True,
+            description="Delete triangles with (almost) no area and merge close "
+            "vertices, since Squishy Volumes rejects degenerate triangles",
+        )
 
+        triangulated = g.Triangulate(geometry).o.mesh
         (
-            geometry
-            >> g.Triangulate()
+            remove_degenerate.switch.geometry(
+                triangulated, remove_degenerate_triangles(triangulated)
+            )
             >> g.StoreNamedAttribute.point.vector(
                 name=names.inputs.COLLIDER_POSITION.name,
                 value=g.Position().o.position.transform(self_matrix()),
