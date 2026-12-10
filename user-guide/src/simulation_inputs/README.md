@@ -8,5 +8,3 @@ There are different kinds of inputs. They can be divided into
 - [Per Primitive](per_primitive.md)
 
 Squishy Volumes *records all input upfront* and [stores it on disk](../cache_files.html#input).
-
-

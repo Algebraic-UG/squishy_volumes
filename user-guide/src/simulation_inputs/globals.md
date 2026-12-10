@@ -37,7 +37,20 @@ A blunt but effective counter is to introduce some [damping](#damping).
 
 ### Frames Per Second
 
-TODO
+This one might be a bit counter-intuive, but it can be used to get some cool effects!
+
+The value needs to be a positive integer.
+
+The 'Frames Per Second' sets how many Blender frames are in a Squishy Volumes simulation second.
+While Blender's own FPS determines how many frames of animation go into a second of rendered video.
+
+If both agree, everything behaves "normal". But if Squishy Volumes' FPS is lower, we get a speed-up effect and vice-versa.
+Let's have a look at some examples (Blender's FPS is fixed at 24).
+
+<outlined-video src="frames_per_second.mp4"></outlined-video>
+
+Note that input animations are slower and faster in simulation time, respectively.
+The icosphere is seen like a cannonball by the simulation at 10x the FPS.
 
 ### Simulation Scale
 
