@@ -18,7 +18,7 @@
 
 import bpy
 
-from ..bridge import SimulationHandle
+from ..bridge import SimulationHandle, versioned_panel_label
 from ..capture_markers import capture_markers, capture_markers_error
 from ..get_preferences import (
     first_run_setup_pending,
@@ -85,7 +85,7 @@ def draw_capture_markers(
 
 
 class SCENE_PT_Squishy_Volumes_Simulate(bpy.types.Panel):
-    bl_label = "Simulate"
+    bl_label = versioned_panel_label("Simulate")
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "Squishy Volumes"

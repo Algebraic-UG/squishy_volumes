@@ -20,7 +20,7 @@ import datetime
 
 import bpy
 
-from ..bridge import SimulationHandle, build_info
+from ..bridge import SimulationHandle, versioned_panel_label
 from ..cache_paths import simulation_input_exists
 from ..get_preferences import first_run_setup_pending, get_preferences
 from ..operators.overview import (
@@ -62,7 +62,7 @@ def draw_first_run_setup(layout: bpy.types.UILayout, context):
 
 
 class SCENE_PT_Squishy_Volumes_Overview(bpy.types.Panel):
-    bl_label = f"Overview  -  v{build_info()['wrapper']['crate_info']['version']}"
+    bl_label = versioned_panel_label("Overview")
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "Squishy Volumes"

@@ -46,6 +46,10 @@ def short_commit_id(crate_build_info: dict[str, Any]) -> str:
     return f"{git['commit_short_id']}{dirty_marker}"
 
 
+def versioned_panel_label(label: str) -> str:
+    return f"{label}  -  v{build_info()['wrapper']['crate_info']['version']}"
+
+
 def build_summary() -> str:
     info = build_info()
     wrapper_commit = short_commit_id(info["wrapper"])
