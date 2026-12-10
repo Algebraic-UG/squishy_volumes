@@ -1,28 +1,28 @@
 # Globals
 
-Global inputs are parameters that are the same across all object and particles.
+Global inputs are parameters that are the same across all objects and particles.
 Some are even constant for the entire duration of the simulation.
 
 We set (almost) all the global inputs in the Squishy Volumes 'Input / Output' panel.
 
-<outlined-img src="globals.png"></outlined-img>
+<outlined-img src="globals.png" alt="Global inputs in the Input / Output panel"></outlined-img>
 
 ## Constants
 
-The constants are setup for each run of a simulation and stay, well, constant.
+The constants are set up for each run of a simulation and stay, well, constant.
 All of them can be set in the 'Input / Output' panel, except for the 'Domain'.
 
 ### Grid Node Size
 
 This is the main resolution knob of a simulation!
-The background grid allows for interations between the particles to happen.
+The background grid allows for interactions between the particles to happen.
 If we want to resolve interactions on a smaller scale, we need smaller nodes.
 
 The value needs to be positive.
 
 We need to min-max between fidelity and performance, see also this [related section](../performance/index.html#grid-node-size).
 
-Because the particle-grid-particle interaction is "fuzzy" the grid node size can radically change collision behavior as seen below.
+Because the particle-grid-particle interaction is "fuzzy", the grid node size can radically change collision behavior as seen below.
 
 <outlined-video src="grid_node_size.mp4"></outlined-video>
 

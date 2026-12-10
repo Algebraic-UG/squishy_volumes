@@ -10,7 +10,7 @@ TODO
 
 TODO
 
-## Prefernces
+## Preferences
 
 TODO
 

@@ -10,7 +10,7 @@ You are likely looking for [Getting Started](./getting_started/index.html).
 
 Squishy Volumes is an [open source](https://github.com/Algebraic-UG/squishy_volumes) implementation of the [Material Point Method (MPM)](https://en.wikipedia.org/wiki/Material_point_method), developed by [Algebraic](https://algebraic.games/), and available as a [Blender](https://www.blender.org/) extension.
 
-It's a bit dated now, but still a good starter: My Talk at the BCON 25.
+It's a bit dated now, but still a good starter: my talk at the BCON 25.
 <iframe
   align="middle"
   width="100%"

@@ -1,6 +1,6 @@
 # Per Object
 
-There are actually not that many things that are truely per-object inputs. Squishy Volumes allows for most things to be different [per-primitve](./per_primitive.html) (particles or triangles). However, it's often enough to have all the primitives share the same value for an input.
+There are actually not that many things that are truly per-object inputs. Squishy Volumes allows for most things to be different [per-primitive](./per_primitive.html) (particles or triangles). However, it's often enough to have all the primitives share the same value for an input.
 
 For example, we often want material that has the same stiffness everywhere.
 
@@ -15,8 +15,8 @@ There are currently two types of input objects
 
 In both cases, only mesh objects are supported.
 
-<outlined-img src="generate_particles.png"></outlined-img>
-<outlined-img src="generate_collider.png"></outlined-img>
+<outlined-img src="generate_particles.png" alt="Generate Particles input modifier"></outlined-img>
+<outlined-img src="generate_collider.png" alt="Generate Collider input modifier"></outlined-img>
 
 TODO
 
