@@ -18,6 +18,7 @@
 
 import bpy
 
+from ..bridge import versioned_panel_label
 from ..get_preferences import first_run_setup_pending, get_preferences
 from ..operators.input_output import (
     OBJECT_OT_Squishy_Volumes_Copy_Alembic_Attributes,
@@ -89,7 +90,7 @@ class SCENE_UL_Squishy_Volumes_Alembic_Attribute_List(bpy.types.UIList):
 
 
 class SCENE_PT_Squishy_Volumes_Input_Output(bpy.types.Panel):
-    bl_label = "Input / Output"
+    bl_label = versioned_panel_label("Input / Output")
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "Squishy Volumes"
