@@ -24,6 +24,7 @@ import bpy
 
 from .support import (
     AddonTestCase,
+    add_mesh_object,
     addon,
     api,
     cache_directory,
@@ -35,6 +36,19 @@ from .support import (
 def add_primitive(add_operator, **kwargs) -> bpy.types.Object:
     add_operator(**kwargs)
     return bpy.context.active_object
+
+
+REJECTED_TRIANGLE_AREA = 5e-6
+
+
+def stored_triangle_areas(obj: bpy.types.Object) -> list[float]:
+    mesh = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    positions = [entry.vector for entry in mesh.attributes["sv_position"].data]
+    areas = []
+    for polygon in mesh.polygons:
+        a, b, c = (positions[index] for index in polygon.vertices)
+        areas.append((b - a).cross(c - a).length / 2)
+    return areas
 
 
 class RecordTestCase(AddonTestCase):
@@ -178,6 +192,26 @@ class RecordErrorTest(RecordTestCase):
 
         with self.assertRaises(api().InvalidInput):
             api().record_input(self.sim_obj)
+
+
+class DegenerateColliderTest(RecordTestCase):
+    def test_removes_degenerate_triangles_unless_disabled(self):
+        hourglass = add_mesh_object("Hourglass")
+        pinch = (0.5, 0.5, -3)
+        corners = [(0, 0, -3), (1, 0, -3), pinch, (1, 1, -3), (0, 1, -3), pinch]
+        hourglass.data.from_pydata(corners, [], [range(6)])
+        api().add_input(self.sim_obj, hourglass, api().COLLIDER)
+
+        self.assertEqual(api().record_input(self.sim_obj), 3)
+        self.assertGreaterEqual(
+            min(stored_triangle_areas(hourglass)), REJECTED_TRIANGLE_AREA
+        )
+
+        [generator] = hourglass.modifiers
+        api().set_modifier_input(generator, "Remove Degenerate Triangles", False)
+        # setting modifier inputs from Python doesn't tag the object for re-evaluation
+        hourglass.update_tag()
+        self.assertLess(min(stored_triangle_areas(hourglass)), REJECTED_TRIANGLE_AREA)
 
 
 class UnsavedFileRecordTest(AddonTestCase):
