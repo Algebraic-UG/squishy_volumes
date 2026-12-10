@@ -21,17 +21,12 @@ from typing import NamedTuple
 
 import bpy
 
-from ..generator_parameters import (
-    DENSITY,
-    FRICTION,
-    POISSONS_RATIO,
-    YOUNGS_MODULUS,
-    GeneratorParameter,
-)
+from ..generator_parameters import DENSITY, FRICTION, POISSONS_RATIO, YOUNGS_MODULUS
 from .benchmark import EXAMPLE_BENCHMARK, setup_example_benchmark
 from .boing_block import EXAMPLE_BOING_BLOCK, setup_example_boing_block
 from .density import EXAMPLE_DENSITY, setup_example_density
 from .friction import EXAMPLE_FRICTION, setup_example_friction
+from .grid_node_size import EXAMPLE_GRID_NODE_SIZE, setup_example_grid_node_size
 from .multi_material import EXAMPLE_MULTI_MATERIAL, setup_example_multi_material
 from .poissons_ratio import EXAMPLE_POISSONS_RATIO, setup_example_poissons_ratio
 from .pull_apart import EXAMPLE_PULL_APART, setup_example_pull_apart
@@ -42,7 +37,7 @@ class Example(NamedTuple):
     name: str
     description: str
     setup: Callable
-    parameter: GeneratorParameter | None = None
+    parameter: str | None = None
 
 
 EXAMPLES = [
@@ -71,26 +66,32 @@ The UI will be blocked for a few seconds.""",
         EXAMPLE_YOUNGS_MODULUS,
         "An elastic cube with the chosen stiffness falling onto a plane.",
         setup_example_youngs_modulus,
-        YOUNGS_MODULUS,
+        YOUNGS_MODULUS.identifier,
     ),
     Example(
         EXAMPLE_POISSONS_RATIO,
         "An elastic cube with the chosen Poisson's ratio squeezed and stretched "
         "by two goals.",
         setup_example_poissons_ratio,
-        POISSONS_RATIO,
+        POISSONS_RATIO.identifier,
     ),
     Example(
         EXAMPLE_DENSITY,
         "An elastic cube with the chosen density falling onto a plane.",
         setup_example_density,
-        DENSITY,
+        DENSITY.identifier,
     ),
     Example(
         EXAMPLE_FRICTION,
         "A soft cube with the chosen friction sliding up a tilted plane.",
         setup_example_friction,
-        FRICTION,
+        FRICTION.identifier,
+    ),
+    Example(
+        EXAMPLE_GRID_NODE_SIZE,
+        "A ball shot through a torus, which only fits with a fine enough grid.",
+        setup_example_grid_node_size,
+        "grid_node_size",
     ),
 ]
 EXAMPLES_BY_NAME = {example.name: example for example in EXAMPLES}

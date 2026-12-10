@@ -10,6 +10,16 @@ You are likely looking for [Getting Started](./getting_started/index.html).
 
 Squishy Volumes is an [open source](https://github.com/Algebraic-UG/squishy_volumes) implementation of the [Material Point Method (MPM)](https://en.wikipedia.org/wiki/Material_point_method), developed by [Algebraic](https://algebraic.games/), and available as a [Blender](https://www.blender.org/) extension.
 
+It's a bit dated now, but still a good starter: my talk at the BCON 25.
+<iframe
+  align="middle"
+  width="100%"
+  height="420"
+  allowfullscreen
+  style="display:block;margin:auto;"
+  src="https://www.youtube.com/embed/hokCoVUSqAI">
+</iframe>
+
 > [!IMPORTANT]
 > The Squishy Volumes extension currently requires Blender 5.2 or later.
 

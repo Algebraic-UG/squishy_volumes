@@ -120,7 +120,7 @@ class SCENE_OT_Squishy_Volumes_Add_Input_Objects(
             new_input.add_default_visualization = (
                 obj.squishy_volumes.add_default_visualization
             )
-        return context.window_manager.invoke_props_dialog(self, width=600)
+        return context.window_manager.invoke_props_dialog(self, width=1000)
 
     def draw(self, context):
         assert isinstance(self.layout, bpy.types.UILayout)
