@@ -46,6 +46,7 @@ from .inputs import (
     copy_alembic_attributes,
     input_problem,
     is_input,
+    output_objects,
     remove_input,
 )
 from .record import (
@@ -114,6 +115,7 @@ __all__ = [
     "is_baking",
     "is_input",
     "iter_record_input",
+    "output_objects",
     "pause_bake",
     "record_input",
     "reload",

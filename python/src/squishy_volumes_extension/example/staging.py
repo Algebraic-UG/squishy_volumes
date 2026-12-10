@@ -52,26 +52,11 @@ def _stage_particles(
     sim_obj: bpy.types.Object, input_obj: bpy.types.Object, material: bpy.types.Material
 ):
     assign_material(input_obj, material)
-    for output_obj in _outputs_of(sim_obj, input_obj):
+    for output_obj in api.output_objects(sim_obj, input_obj):
         assign_material(output_obj, material)
         visualization = output_obj.modifiers.get("Squishy Volumes Output")
         if visualization is not None:
             api.set_modifier_input(visualization, "Material", material)
-
-
-def _outputs_of(
-    sim_obj: bpy.types.Object, input_obj: bpy.types.Object
-) -> list[bpy.types.Object]:
-    return [
-        obj
-        for obj in bpy.data.objects
-        if any(
-            modifier.type == "MESH_SEQUENCE_CACHE"
-            and modifier.cache_file == sim_obj.squishy_volumes.cache_file
-            and modifier.object_path == f"/{input_obj.name}"
-            for modifier in obj.modifiers
-        )
-    ]
 
 
 def _add_camera(
