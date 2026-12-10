@@ -21,6 +21,7 @@ import bpy
 import mathutils
 
 from ..assets import (
+    create_geometry_nodes_backface_culling,
     create_geometry_nodes_generate_goal_positions,
     create_geometry_nodes_restrict_view,
 )
@@ -82,6 +83,16 @@ def restrict_view(
     set_modifier_input(modifier, "Object", empty)
     obj.modifiers.move(len(obj.modifiers) - 1, index)
     return empty
+
+
+def backface_culling(
+    obj: bpy.types.Object, *, shadows: bool = False
+) -> bpy.types.Modifier:
+    require_editable(obj)
+    modifier = obj.modifiers.new(f"{MODIFIER_PREFIX} Backface Culling", "NODES")
+    modifier.node_group = create_geometry_nodes_backface_culling()
+    obj.visible_shadow = shadows
+    return modifier
 
 
 def add_drivers(obj: bpy.types.Object) -> list[bpy.types.Modifier]:
