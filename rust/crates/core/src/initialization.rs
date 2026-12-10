@@ -491,6 +491,12 @@ mod tests {
     }
 
     #[test]
+    fn simulation_without_particle_objects_is_rejected() {
+        let error = initialization_error([]);
+        assert!(matches!(error, InitializationError::NoParticleObjects));
+    }
+
+    #[test]
     fn particle_bulk_error_names_the_object() {
         let bulk: OwnedFrameBulk = FrameBulk {
             meta: FrameBulkMeta {
