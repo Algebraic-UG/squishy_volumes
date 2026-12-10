@@ -41,10 +41,12 @@ def setup_example_frames_per_second(context: bpy.types.Context, frames_per_secon
         location=(0, 0, 0), rotation=(math.radians(-45), 0, 0)
     )
     suzanne = context.active_object
-    sv.add_input(sim_obj, suzanne, sv.PARTICLES)
+    output_obj = sv.add_input(sim_obj, suzanne, sv.PARTICLES)
     for attribute in suzanne.squishy_volumes.alembic_attributes:
         if attribute.name in ("Initial Size", "Position Gradient"):
             attribute.enabled = True
+    visualization = output_obj.modifiers["Squishy Volumes Output"]
+    sv.set_modifier_input(visualization, "Display As", "Deformed Cubes")
 
     bpy.ops.mesh.primitive_plane_add(location=(0, 0, -0.6))
     sv.add_input(sim_obj, context.active_object, sv.COLLIDER)
