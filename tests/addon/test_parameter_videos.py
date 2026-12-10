@@ -166,3 +166,12 @@ class GridNodeSizeVideoTest(ParameterVideoTestCase):
 
     def test_parameter_videos_grid_node_size(self):
         self.render_sweep()
+
+
+class FramesPerSecondVideoTest(ParameterVideoTestCase):
+    example = "Frames per Second"
+    parameter = "frames_per_second"
+    values = (6, 24, 240)
+
+    def test_parameter_videos_frames_per_second(self):
+        self.render_sweep()

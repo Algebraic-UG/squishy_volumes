@@ -379,6 +379,14 @@ class GridNodeSizeExampleTest(StagingTests, ExampleTestCase):
         self.assertAlmostEqual(self.sim_obj.squishy_volumes.grid_node_size, 0.2)
 
 
+class FramesPerSecondExampleTest(StagingTests, ExampleTestCase):
+    example = "Frames per Second"
+    parameters: ClassVar[dict[str, float]] = {"frames_per_second": 240}
+
+    def test_simulation_gets_the_chosen_frames_per_second(self):
+        self.assertEqual(self.sim_obj.squishy_volumes.frames_per_second, 240)
+
+
 class ExampleInNewSceneTest(AddonTestCase):
     def setUp(self):
         super().setUp()
