@@ -6,5 +6,7 @@ There are different kinds of inputs. They can be divided into
 - [Globals](globals.md)
 - [Per Object](per_object.md)
 - [Per Primitive](per_primitive.md)
-    - [Per Particle](per_particle.md)
-    - [Per Triangle](per_triangle.md)
+
+Squishy Volumes *records all input upfront* and [stores it on disk](../cache_files.html#input).
+
+
