@@ -94,10 +94,6 @@ Here we just flipped the direction half-way through the scene.
 
 TODO
 
-### Goal Damping
-
-TODO
-
 ### Damping
 
 TODO
