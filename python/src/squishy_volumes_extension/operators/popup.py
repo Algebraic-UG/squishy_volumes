@@ -19,8 +19,13 @@
 import bpy
 
 from ..bridge import SimulationHandle
-from ..errors import InsufficientDiskSpace, ScaledInputError
+from ..errors import ColliderTopologyChanged, InsufficientDiskSpace, ScaledInputError
 from ..get_preferences import get_preferences
+from ..input_capture import (
+    REMOVE_DEGENERATE_TRIANGLES,
+    degenerate_triangle_hint,
+    remove_degenerate_triangles_toggles,
+)
 from ..properties import get_simulation_objects
 from ..registration import class_registration
 
@@ -46,6 +51,22 @@ def fixing_preference(errors: list[RuntimeError]) -> str:
     )
 
 
+def degenerate_triangle_collider(error: RuntimeError) -> str:
+    if isinstance(error, ColliderTopologyChanged):
+        return error.removing_degenerate_triangles or ""
+    return ""
+
+
+def draw_degenerate_triangle_fix(layout: bpy.types.UILayout, collider_name: str):
+    collider = bpy.data.objects.get(collider_name)
+    if collider is None:
+        return
+    for line in degenerate_triangle_hint(collider_name).splitlines():
+        layout.label(text=line)
+    for toggle in remove_degenerate_triangles_toggles(collider):
+        layout.prop(toggle, "value", text=REMOVE_DEGENERATE_TRIANGLES)
+
+
 def popup_title(uuid: str) -> str:
     sim_objs = [
         obj
@@ -64,6 +85,7 @@ class SCENE_OT_Squishy_Volumes_Popup(bpy.types.Operator):
     uuid: bpy.props.StringProperty()
     message: bpy.props.StringProperty()
     fixing_preference: bpy.props.StringProperty(options={"SKIP_SAVE"})
+    degenerate_triangle_collider: bpy.props.StringProperty(options={"SKIP_SAVE"})
 
     def execute(self, context):
         sim = SimulationHandle.get(uuid=self.uuid)
@@ -92,6 +114,9 @@ class SCENE_OT_Squishy_Volumes_Popup(bpy.types.Operator):
         assert self.layout is not None
         for line in self.message.splitlines():
             self.layout.label(text=line)
+        if self.degenerate_triangle_collider:
+            self.layout.separator()
+            draw_degenerate_triangle_fix(self.layout, self.degenerate_triangle_collider)
         if self.fixing_preference:
             self.layout.separator()
             disabling_label = DISABLING_LABELS.get(self.fixing_preference)
@@ -114,7 +139,12 @@ classes = [
 register_popup, unregister_popup = class_registration(classes)
 
 
-def popup(uuid: str, message: str, fixing_preference: str = ""):
+def popup(
+    uuid: str,
+    message: str,
+    fixing_preference: str = "",
+    degenerate_triangle_collider: str = "",
+):
     if bpy.app.background or not bpy.context.window:
         return
     bpy.ops.scene.squishy_volumes_popup(
@@ -122,6 +152,7 @@ def popup(uuid: str, message: str, fixing_preference: str = ""):
         uuid=uuid,
         message=message,
         fixing_preference=fixing_preference,
+        degenerate_triangle_collider=degenerate_triangle_collider,
     )
 
 

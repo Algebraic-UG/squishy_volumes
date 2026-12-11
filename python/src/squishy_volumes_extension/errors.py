@@ -33,6 +33,10 @@ class ScaledInputError(InvalidInput):
     pass
 
 
+class ColliderTopologyChanged(InvalidInput):
+    removing_degenerate_triangles: str | None = None
+
+
 class CaptureRangeError(SquishyVolumesError):
     pass
 
@@ -67,6 +71,7 @@ class InvalidRenderSetup(SquishyVolumesError):
 
 ERROR_CODES: dict[str, type[SquishyVolumesError]] = {
     "insufficient_disk_space": InsufficientDiskSpace,
+    "collider_topology_changed": ColliderTopologyChanged,
 }
 
 

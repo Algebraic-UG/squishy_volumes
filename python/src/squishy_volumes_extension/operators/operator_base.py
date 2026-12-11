@@ -20,11 +20,21 @@ import bpy
 
 from ..api import find_simulation
 from ..cache_paths import cache_directory_is_resolvable
-from .popup import fixing_preference, popup, show_message
+from .popup import (
+    degenerate_triangle_collider,
+    fixing_preference,
+    popup,
+    show_message,
+)
 
 
 def report_error(operator, uuid: str, error: RuntimeError):
-    popup(uuid, str(error), fixing_preference([error]))
+    popup(
+        uuid,
+        str(error),
+        fixing_preference([error]),
+        degenerate_triangle_collider(error),
+    )
     operator.report({"ERROR"}, str(error))
 
 
