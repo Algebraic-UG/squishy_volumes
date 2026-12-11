@@ -79,6 +79,7 @@ from .tools import (
     backface_culling,
     restrict_view,
     set_modifier_input,
+    show_backface_culling,
 )
 
 __all__ = [
@@ -130,6 +131,7 @@ __all__ = [
     "set_capture_range",
     "set_modifier_input",
     "set_up_render",
+    "show_backface_culling",
     "simulations",
     "wait_until_baked",
 ]

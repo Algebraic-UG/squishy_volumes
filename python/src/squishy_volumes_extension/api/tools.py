@@ -97,6 +97,15 @@ def backface_culling(
     return modifier
 
 
+def show_backface_culling(
+    *, scene: bpy.types.Scene | None = None, space: bpy.types.Space | None = None
+):
+    if scene is not None:
+        scene.display.shading.show_backface_culling = True
+    if isinstance(space, bpy.types.SpaceView3D):
+        space.shading.show_backface_culling = True
+
+
 def add_drivers(obj: bpy.types.Object) -> list[bpy.types.Modifier]:
     sim_obj = _simulation_of(obj)
     require_editable(obj)
