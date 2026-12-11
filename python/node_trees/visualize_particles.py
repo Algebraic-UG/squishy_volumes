@@ -48,9 +48,7 @@ class VisualizeParticles(CustomGeometryGroup):
                 display_as,
                 {
                     "Points": PointVisualization(geometry, scale, failed_scale),
-                    "Deformed Cubes": DeformedCubesVisualization(
-                        geometry, scale, material
-                    ),
+                    "Deformed Cubes": DeformedCubesVisualization(geometry, scale),
                     "Reconstructed": ReconstructedSurfaceVisualization(
                         geometry, *reconstruction_inputs
                     ),
