@@ -107,6 +107,16 @@ class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
     render_culling: copied_property(
         OBJECT_OT_Squishy_Volumes_Backface_Culling, "render_culling"
     )
+    simulation_scale: copied_property(
+        Squishy_Volumes_Properties_Simulation, "simulation_scale"
+    )
+    geometric: bpy.props.BoolProperty(
+        name="Scale Geometry Instead",
+        description="""Keep the simulation scale at 1 and divide the geometry and grid node size
+by the chosen value instead. The physics are the same either way.""",
+        default=False,
+        options=set(),
+    )
 
     def parameter_keyword(self) -> str | None:
         return EXAMPLES_BY_NAME[self.startup_choice].parameter

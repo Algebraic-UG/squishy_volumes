@@ -35,6 +35,10 @@ from .grid_node_size import EXAMPLE_GRID_NODE_SIZE, setup_example_grid_node_size
 from .multi_material import EXAMPLE_MULTI_MATERIAL, setup_example_multi_material
 from .poissons_ratio import EXAMPLE_POISSONS_RATIO, setup_example_poissons_ratio
 from .pull_apart import EXAMPLE_PULL_APART, setup_example_pull_apart
+from .simulation_scale import (
+    EXAMPLE_SIMULATION_SCALE,
+    setup_example_simulation_scale,
+)
 from .youngs_modulus import EXAMPLE_YOUNGS_MODULUS, setup_example_youngs_modulus
 
 
@@ -112,6 +116,14 @@ The UI will be blocked for a few seconds.""",
         "when the animated gravity flips.",
         setup_example_gravity,
         options=("viewport_culling", "render_culling"),
+    ),
+    Example(
+        EXAMPLE_SIMULATION_SCALE,
+        "An elastic cube falling onto a plane, behaving as if it were smaller or "
+        "larger by the chosen simulation scale.",
+        setup_example_simulation_scale,
+        "simulation_scale",
+        ("geometric",),
     ),
 ]
 EXAMPLES_BY_NAME = {example.name: example for example in EXAMPLES}
