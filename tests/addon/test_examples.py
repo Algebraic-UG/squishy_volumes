@@ -410,6 +410,9 @@ class GravityExampleTest(StagingTests, ExampleTestCase):
         self.assertLess(self.gravity_z(flip_frame - 1), 0.0)
         self.assertGreater(self.gravity_z(flip_frame), 0.0)
 
+    def test_workbench_renders_cull_back_faces(self):
+        self.assertTrue(bpy.context.scene.display.shading.show_backface_culling)
+
     def test_fluid_passes_the_neck_both_ways(self):
         flip_frame = addon().example.gravity.FLIP_FRAME
         frames = self.sim_obj.squishy_volumes.bake_frames
