@@ -444,6 +444,71 @@ class GravityWithoutRenderCullingExampleTest(ExampleTestCase):
         self.assertFalse(bpy.context.scene.display.shading.show_backface_culling)
 
 
+class SimulationScaleExampleTest(StagingTests, ExampleTestCase):
+    example = "Simulation Scale"
+    parameters: ClassVar[dict[str, float]] = {"simulation_scale": 2.0}
+
+    def test_simulation_gets_the_chosen_simulation_scale(self):
+        self.assertAlmostEqual(self.sim_obj.squishy_volumes.simulation_scale, 2.0)
+        self.assertAlmostEqual(self.sim_obj.squishy_volumes.grid_node_size, 0.2)
+
+
+class SimulationScaleGeometricExampleTest(StagingTests, ExampleTestCase):
+    example = "Simulation Scale"
+    parameters: ClassVar[dict[str, float]] = {
+        "simulation_scale": 0.5,
+        "geometric": True,
+    }
+
+    def test_scales_geometry_and_grid_node_size_instead(self):
+        self.assertAlmostEqual(self.sim_obj.squishy_volumes.simulation_scale, 1.0)
+        self.assertAlmostEqual(self.sim_obj.squishy_volumes.grid_node_size, 0.4)
+        heights = [vertex.co.z for vertex in bpy.data.objects["Cube"].data.vertices]
+        self.assertAlmostEqual(max(heights) - min(heights), 4.0)
+
+
+class SimulationScaleEquivalenceTest(AddonTestCase):
+    simulation_scale = 2.0
+    baked_frames = 20
+
+    def baked_positions(self, *, geometric: bool) -> list[Vector]:
+        api = addon().api
+        sim_obj = addon().example.setup_example_simulation(
+            bpy.context, "Simulation Scale", self.simulation_scale, geometric=geometric
+        )
+        sim_obj.squishy_volumes.compute_device = device()
+        api.record_input(sim_obj)
+        api.bake(sim_obj, bake_frames=self.baked_frames)
+        self.assertEqual(
+            api.wait_until_baked(sim_obj, timeout_sec=BAKE_TIMEOUT_SEC),
+            self.baked_frames,
+        )
+        self.assertEqual(api.bake_errors(sim_obj), [])
+        [cube] = [
+            obj
+            for obj in input_objects(sim_obj)
+            if obj.squishy_volumes.input_type == "Particles"
+        ]
+        [output_obj] = api.output_objects(sim_obj, cube)
+        output_obj.modifiers["Squishy Volumes Output"].show_viewport = False
+        scene = bpy.context.scene
+        scene.frame_set(scene.frame_start + self.baked_frames - 1)
+        evaluated = output_obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        return [output_obj.matrix_world @ point.co for point in evaluated.data.points]
+
+    def test_scaling_the_geometry_matches_the_simulation_scale(self):
+        by_parameter = self.baked_positions(geometric=False)
+        by_geometry = self.baked_positions(geometric=True)
+
+        self.assertEqual(len(by_geometry), len(by_parameter))
+        self.assertGreater(len(by_parameter), 0)
+        lowest = min(position.z for position in by_parameter)
+        self.assertTrue(-2.0 < lowest < -1.5, lowest)
+        for geometric, parametric in zip(by_geometry, by_parameter, strict=True):
+            scaled = geometric * self.simulation_scale
+            self.assertLess((scaled - parametric).length, 1e-4)
+
+
 class ExampleInNewSceneTest(AddonTestCase):
     def setUp(self):
         super().setUp()
