@@ -269,12 +269,24 @@ class PullApartExampleTest(StagingTests, ExampleTestCase):
 class BoingBlockVisualizationTest(ExampleTestCase):
     example = "Boing Block"
 
-    def evaluated_materials(self, output_obj: bpy.types.Object) -> set:
+    def geometry_materials(self, geometry: bpy.types.GeometrySet) -> set:
+        components = (geometry.mesh, geometry.pointcloud, geometry.curves)
+        materials = {
+            material
+            for component in components
+            if component is not None
+            for material in component.materials
+        }
+        for reference in geometry.instance_references():
+            materials |= self.geometry_materials(reference)
+        return materials
+
+    def evaluated_geometry(self, output_obj: bpy.types.Object) -> bpy.types.GeometrySet:
         evaluated = output_obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        materials = list(evaluated.data.materials)
-        for reference in evaluated.evaluated_geometry().instance_references():
-            data = getattr(reference, "data", reference)
-            materials.extend(getattr(data, "materials", []))
+        return evaluated.evaluated_geometry()
+
+    def original_materials(self, geometry: bpy.types.GeometrySet) -> set:
+        materials = self.geometry_materials(geometry)
         return {material.original for material in materials if material is not None}
 
     def test_output_carries_its_material_in_every_display_mode(self):
@@ -293,7 +305,9 @@ class BoingBlockVisualizationTest(ExampleTestCase):
         for mode in ("Points", "Deformed Cubes", "Reconstructed"):
             with self.subTest(mode=mode):
                 api.set_modifier_input(modifier, "Display As", mode)
-                self.assertEqual(self.evaluated_materials(output_obj), {material})
+                geometry = self.evaluated_geometry(output_obj)
+                self.assertEqual(geometry.pointcloud is not None, mode == "Points")
+                self.assertEqual(self.original_materials(geometry), {material})
         self.assertEqual(
             getattr(modifier.properties.inputs, sockets["Material"].identifier).value,
             material,
