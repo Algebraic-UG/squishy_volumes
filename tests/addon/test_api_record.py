@@ -217,8 +217,6 @@ class DegenerateColliderTest(RecordTestCase):
 
         [generator] = hourglass.modifiers
         api().set_modifier_input(generator, "Remove Degenerate Triangles", False)
-        # setting modifier inputs from Python doesn't tag the object for re-evaluation
-        hourglass.update_tag()
         self.assertLess(min(stored_triangle_areas(hourglass)), REJECTED_TRIANGLE_AREA)
 
     def test_a_triangle_collapsing_during_the_capture_changes_the_topology(self):
