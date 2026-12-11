@@ -83,7 +83,7 @@ impl InputWriter {
             return Err(Error::NoFrameStarted);
         }
         let frame = self.frame_offsets.len() - 1;
-        bulk.verify(&self.header)
+        bulk.verify(&self.header, frame)
             .map_err(|source| Error::FrameVerification { frame, source })?;
         serialize_into(&mut self.writer, bulk)
             .and_then(|_| stream_position(&mut self.writer))

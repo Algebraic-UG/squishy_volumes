@@ -132,6 +132,15 @@ impl FrameBulkCollider {
             FrameBulkCollider::Friction => 1,
         }
     }
+
+    fn topology_changed(&self) -> Option<crate::ObjectError> {
+        let changed = match self {
+            FrameBulkCollider::Position => "number of vertices",
+            FrameBulkCollider::Friction => "number of triangles",
+            FrameBulkCollider::Triangles => return None,
+        };
+        Some(crate::ObjectError::ColliderTopologyChanged { changed })
+    }
 }
 
 #[cfg(test)]
@@ -198,7 +207,17 @@ pub struct InputFrame {
 }
 
 impl FrameBulk<'_> {
-    pub fn verify(&self, header: &crate::Header) -> Result<(), crate::FrameVerificationError> {
+    pub fn verify(
+        &self,
+        header: &crate::Header,
+        frame: usize,
+    ) -> Result<(), crate::FrameVerificationError> {
+        if frame > 0
+            && self.meta.captured_attribute == BulkAttribute::Collider(FrameBulkCollider::Triangles)
+        {
+            return Err(crate::ObjectError::TrianglesAfterFirstFrame
+                .attach_name(self.meta.object_name.clone()));
+        }
         let num = match &self.meta.captured_attribute {
             BulkAttribute::Particles(_) => header
                 .get_particle_object(&self.meta.object_name)?
@@ -216,8 +235,15 @@ impl FrameBulk<'_> {
         };
 
         self.verify_data(num).map_err(|error| {
-            error
-                .attach_attr(self.meta.captured_attribute)
+            let attribute = self.meta.captured_attribute;
+            let topology_changed = match (attribute, &error) {
+                (BulkAttribute::Collider(attribute), BulkAttributeError::LengthMismatch { .. }) => {
+                    attribute.topology_changed()
+                }
+                _ => None,
+            };
+            topology_changed
+                .unwrap_or_else(|| error.attach_attr(attribute))
                 .attach_name(self.meta.object_name.clone())
         })
     }

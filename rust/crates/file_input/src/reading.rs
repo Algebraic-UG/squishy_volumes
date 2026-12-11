@@ -109,7 +109,7 @@ impl InputReader {
         let bulk = raw_bulk
             .into_iter()
             .map(|bulk| {
-                bulk.verify(&self.header)
+                bulk.verify(&self.header, frame)
                     .map_err(|source| Error::FrameVerification { frame, source })?;
                 Ok(bulk.into())
             })

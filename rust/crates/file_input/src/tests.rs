@@ -75,11 +75,14 @@ fn test_frames(
     num_vertices: u32,
     num_triangles: u32,
 ) -> Vec<(AnimatedGlobals, Vec<FrameBulk<'static>>)> {
-    vec![
-        InputFrame::test_input_0(num_particles, num_vertices, num_triangles),
-        InputFrame::test_input_0(num_particles, num_vertices, num_triangles),
-        InputFrame::test_input_0(num_particles, num_vertices, num_triangles),
-    ]
+    let first_frame = InputFrame::test_input_0(num_particles, num_vertices, num_triangles);
+    let (animated_globals, mut bulk) = first_frame.clone();
+    bulk.retain(|bulk| {
+        bulk.meta.captured_attribute
+            != crate::BulkAttribute::Collider(crate::FrameBulkCollider::Triangles)
+    });
+    let later_frame = (animated_globals, bulk);
+    vec![first_frame, later_frame.clone(), later_frame]
 }
 
 fn write_full<P: AsRef<Path> + fmt::Debug>(
@@ -352,6 +355,71 @@ fn test_length_mismatch() {
             },
             ..
         }),
+    ));
+}
+
+#[test]
+fn test_collider_vertex_count_changes_after_the_first_frame() {
+    let (path, _guard) = test_file();
+    let mut writer = InputWriter::new(path, test_header(10, 9, 3)).unwrap();
+    let (animated_globals, first_frame) = InputFrame::test_input_0(10, 9, 3);
+    writer.start_frame(&animated_globals).unwrap();
+    for bulk in &first_frame {
+        writer.record_bulk(bulk).unwrap();
+    }
+
+    let (animated_globals, second_frame) = InputFrame::test_input_0(10, 8, 3);
+    let [collider_positions] = second_frame
+        .iter()
+        .filter(|bulk| {
+            bulk.meta.captured_attribute
+                == crate::BulkAttribute::Collider(crate::FrameBulkCollider::Position)
+        })
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("expected one collider position bulk");
+    };
+    writer.start_frame(&animated_globals).unwrap();
+    assert!(matches!(
+        writer.record_bulk(collider_positions),
+        Err(Error::FrameVerification {
+            frame: 1,
+            source: crate::FrameVerificationError::Object {
+                name,
+                source: crate::ObjectError::ColliderTopologyChanged { .. },
+            },
+        }) if name == "car"
+    ));
+}
+
+#[test]
+fn test_collider_triangles_after_the_first_frame() {
+    let (path, _guard) = test_file();
+    let mut writer = InputWriter::new(path, test_header(10, 9, 3)).unwrap();
+    let (animated_globals, frame) = InputFrame::test_input_0(10, 9, 3);
+    let [collider_triangles] = frame
+        .iter()
+        .filter(|bulk| {
+            bulk.meta.captured_attribute
+                == crate::BulkAttribute::Collider(crate::FrameBulkCollider::Triangles)
+        })
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("expected one collider triangle bulk");
+    };
+    writer.start_frame(&animated_globals).unwrap();
+    writer.record_bulk(collider_triangles).unwrap();
+
+    writer.start_frame(&animated_globals).unwrap();
+    assert!(matches!(
+        writer.record_bulk(collider_triangles),
+        Err(Error::FrameVerification {
+            frame: 1,
+            source: crate::FrameVerificationError::Object {
+                source: crate::ObjectError::TrianglesAfterFirstFrame,
+                ..
+            },
+        })
     ));
 }
 
