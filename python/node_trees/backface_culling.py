@@ -34,11 +34,11 @@ class BackfaceCulling(CustomGeometryGroup):
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):
         output = tree.outputs.geometry()
-        (
-            tree.inputs.geometry()
-            >> g.SetMaterial(material=bpy.data.materials[MATERIAL_NAME])
-            >> output
+        geometry = tree.inputs.geometry()
+        material = tree.inputs.material(
+            "Material", default_value=bpy.data.materials[MATERIAL_NAME]
         )
+        geometry >> g.SetMaterial(material=material) >> output
 
 
 ASSET = BackfaceCulling

@@ -86,15 +86,32 @@ def restrict_view(
 
 
 def backface_culling(
-    obj: bpy.types.Object, *, shadows: bool = False
+    obj: bpy.types.Object, *, shadows: bool = False, color=None
 ) -> bpy.types.Modifier:
     require_editable(obj)
     modifier = obj.modifiers.new(f"{MODIFIER_PREFIX} Backface Culling", "NODES")
     if modifier is None:
         raise InvalidInput(f"{obj.name} can't take modifiers")
     modifier.node_group = create_geometry_nodes_backface_culling()
+    if color is not None:
+        set_modifier_input(modifier, "Material", _colored_culling(modifier, color))
     obj.visible_shadow = shadows
     return modifier
+
+
+def _colored_culling(modifier: bpy.types.Modifier, color) -> bpy.types.Material:
+    rgba = (*color[:3], 1.0)
+    default = modifier.node_group.interface.items_tree["Material"].default_value
+    name = f"{default.name} #{''.join(f'{round(c * 255):02X}' for c in rgba[:3])}"
+    material = bpy.data.materials.get(name)
+    if material is None:
+        material = default.copy()
+        material.name = name
+        material.diffuse_color = rgba
+        material.node_tree.nodes["Principled BSDF"].inputs[
+            "Base Color"
+        ].default_value = rgba
+    return material
 
 
 def show_backface_culling(
