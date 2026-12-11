@@ -217,16 +217,6 @@ This is mass-normalized, so the unit is 1/s^2""",
         options={"ANIMATABLE"},
     )
 
-    goal_damping: bpy.props.FloatProperty(
-        name="Goal Damping",
-        description="""The particles's velocity towards their
-goal positions is damped with this.
-This is mass-normalized, so the unit is 1/s""",
-        default=1.0,
-        min=0.0,
-        options={"ANIMATABLE"},
-    )
-
     damping: bpy.props.FloatProperty(
         name="Damping",
         description="""The particles's velocity is damped with this.

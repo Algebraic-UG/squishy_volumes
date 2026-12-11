@@ -21,14 +21,14 @@ mod test;
 
 use nalgebra::Vector3;
 
-use crate::{AnimatedGlobals, NORMALIZATION_EPS, T};
+use crate::{AnimatedGlobals, T};
 
 /// The velocity after gravity, global damping and the goal spring acted for `time_step`.
 ///
 /// `to_goal` is the offset to the particle's goal, if it has one. Damping and the goal
 /// spring are integrated implicitly (backward Euler, with the spring evaluated where the
-/// particle will be after the step), so neither can make the velocity grow or overshoot,
-/// however stiff or damped they are. Goal damping only acts towards the goal.
+/// particle will be after the step), so they never add energy, however stiff or damped
+/// they are. The spring can still overshoot the goal and oscillate around it.
 /// Negative stiffness or damping is treated as zero.
 #[inline]
 pub fn apply_external_force(
@@ -49,14 +49,5 @@ pub fn apply_external_force(
     let pulled = pushed + to_goal * (time_step * goal_stiffness);
     let spring_factor = damping_factor + time_step * time_step * goal_stiffness;
 
-    let distance = to_goal.norm();
-    if distance <= NORMALIZATION_EPS {
-        return pulled / spring_factor;
-    }
-    let to_goal_direction = to_goal / distance;
-    let towards_goal = to_goal_direction.dot(&pulled);
-    let across = pulled - to_goal_direction * towards_goal;
-    let goal_damping_factor = spring_factor + time_step * (globals.goal_damping as T).max(0.);
-
-    across / spring_factor + to_goal_direction * (towards_goal / goal_damping_factor)
+    pulled / spring_factor
 }

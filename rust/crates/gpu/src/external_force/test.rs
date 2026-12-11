@@ -97,7 +97,6 @@ fn simple() {
         gravity_y: 0.,
         gravity_z: -9.8,
         goal_stiffness: 1000.,
-        goal_damping: 0.5,
         damping: 0.,
     };
 
@@ -153,12 +152,7 @@ fn stiff_and_damped() {
         Vector4::new(-1., 2., 0., 0.),
     ];
 
-    for (goal_stiffness, goal_damping, damping) in [
-        (1e7, 0., 0.),
-        (1e4, 1e3, 0.),
-        (1e3, 0.5, 50.),
-        (-1e4, -1e3, -100.),
-    ] {
+    for (goal_stiffness, damping) in [(1e7, 0.), (1e4, 0.), (1e3, 50.), (-1e4, -100.)] {
         check(
             Settings {
                 workgroup_size: 64.try_into().unwrap(),
@@ -171,7 +165,6 @@ fn stiff_and_damped() {
                     gravity_y: 0.,
                     gravity_z: -9.8,
                     goal_stiffness,
-                    goal_damping,
                     damping,
                 },
                 particle_flags: &particle_flags,

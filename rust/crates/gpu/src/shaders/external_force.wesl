@@ -17,7 +17,6 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import package::util::dispatch::get_global_index;
-import package::util::consts::NORMALIZATION_EPS;
 import package::util::particle_flags::{HAS_GOAL, IS_ACTIVE};
 import package::util::animated_globals::AnimatedGlobals;
 import package::util::grid::PositionAndColliderBits;
@@ -82,17 +81,7 @@ fn main(
     let pulled = pushed + to_goal * (time_step * goal_stiffness);
     let spring_factor = damping_factor + time_step * time_step * goal_stiffness;
 
-    let distance = length(to_goal);
-    if distance <= NORMALIZATION_EPS {
-        particle_velocities[global_index] = pulled / spring_factor;
-        return;
-    }
-    let to_goal_direction = to_goal / distance;
-    let towards_goal = dot(to_goal_direction, pulled);
-    let across = pulled - to_goal_direction * towards_goal;
-    let goal_damping_factor = spring_factor + time_step * max(globals.goal_damping, 0.);
-
-    particle_velocities[global_index] = across / spring_factor + to_goal_direction * (towards_goal / goal_damping_factor);
+    particle_velocities[global_index] = pulled / spring_factor;
 }
 fn is_error() -> bool {
     return (atomicLoad(&status) & 0x0000FFFFu) != 0;

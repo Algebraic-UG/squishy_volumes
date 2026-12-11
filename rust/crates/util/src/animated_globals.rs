@@ -32,7 +32,6 @@ pub struct AnimatedGlobals {
     pub gravity_y: f32,
     pub gravity_z: f32,
     pub goal_stiffness: f32,
-    pub goal_damping: f32,
     pub damping: f32,
 }
 
@@ -43,7 +42,6 @@ impl Default for AnimatedGlobals {
             gravity_y: 0.,
             gravity_z: -9.8,
             goal_stiffness: 1000.,
-            goal_damping: 0.5,
             damping: 0.,
         }
     }
@@ -56,7 +54,6 @@ impl AnimatedGlobals {
             gravity_y: (1. - factor) * self.gravity_y + factor * other.gravity_y,
             gravity_z: (1. - factor) * self.gravity_z + factor * other.gravity_z,
             goal_stiffness: (1. - factor) * self.goal_stiffness + factor * other.goal_stiffness,
-            goal_damping: (1. - factor) * self.goal_damping + factor * other.goal_damping,
             damping: (1. - factor) * self.damping + factor * other.damping,
         }
     }
