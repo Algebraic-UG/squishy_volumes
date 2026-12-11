@@ -83,6 +83,7 @@ def add_simulation(
     cache_file = _new_cache_file(directory, scene.frame_start)
 
     sim_obj = _new_simulation_object(name)
+    _collection_for_new_objects(scene).objects.link(sim_obj)
     sim_props = sim_obj.squishy_volumes
     sim_props.is_simulation = True
     sim_props.uuid = str(uuid.uuid4())
@@ -170,14 +171,18 @@ def update_frame_driver(sim_props, capture_start_frame: int):
 
 def _new_simulation_object(name: str) -> bpy.types.Object:
     sim_obj = bpy.data.objects.new(name=name, object_data=None)
-    sim_obj.empty_display_type = "CUBE"
+    sim_obj.empty_display_type = "PLAIN_AXES"
     sim_obj.lock_location = (True,) * 3
     sim_obj.lock_rotation = (True,) * 3
     sim_obj.lock_scale = (True,) * 3
-    # It won't persist otherwise.
-    # https://github.com/Algebraic-UG/squishy_volumes/issues/247
-    sim_obj.use_fake_user = True
     return sim_obj
+
+
+def _collection_for_new_objects(scene: bpy.types.Scene) -> bpy.types.Collection:
+    if scene != bpy.context.scene:
+        return scene.collection
+    active = bpy.context.view_layer.active_layer_collection.collection
+    return active if active.is_editable else scene.collection
 
 
 def _unused_directory(directory: str) -> str:
