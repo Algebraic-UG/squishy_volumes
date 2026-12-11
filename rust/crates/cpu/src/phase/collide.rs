@@ -61,8 +61,9 @@ impl CpuState {
             .zip(&self.particles.flags)
             .filter_map(|(e, flags)| flags.contains(ParticleFlags::IS_ACTIVE).then_some(e))
             .for_each(|((p, velocity), collider_bits)| {
-                let leaf =
-                    p.map(|c| (c / self.frame_input.header().consts.leaf_size).floor() as i32);
+                let leaf = p.map(|c| {
+                    (c / self.frame_input.header().consts.scaled_leaf_size()).floor() as i32
+                });
                 let triangles_to_check = self.frame_input.bvh().query(&leaf);
                 if triangles_to_check.is_empty() {
                     *collider_bits = 0;

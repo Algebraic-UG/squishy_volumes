@@ -23,7 +23,7 @@ use squishy_volumes_util::attribute;
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct InputConsts {
     grid_node_size: f32,
-    pub leaf_size: f32,
+    leaf_size: f32,
     pub leaf_threshold: u32,
     pub simulation_scale: f32,
     pub frames_per_second: u32,
@@ -51,6 +51,10 @@ impl InputConsts {
 impl InputConsts {
     pub fn scaled_grid_node_size(&self) -> f32 {
         self.grid_node_size / self.simulation_scale
+    }
+
+    pub fn scaled_leaf_size(&self) -> f32 {
+        self.leaf_size / self.simulation_scale
     }
 
     pub fn unscaled_grid_node_size(&self) -> f32 {
