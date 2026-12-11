@@ -97,12 +97,11 @@ Change the material's color to taste."""
 
     def run(self, context):
         for obj in context.selected_objects:
-            if not obj.is_editable:
-                self.report(
-                    {"WARNING"}, f"Skipping {obj.name}, it is linked from a library"
-                )
+            try:
+                api.backface_culling(obj, shadows=self.shadows)
+            except api.InvalidInput as error:
+                self.report({"WARNING"}, f"Skipping: {error}")
                 continue
-            api.backface_culling(obj, shadows=self.shadows)
             self.report({"INFO"}, f"Culling back faces of {obj.name}")
         if self.viewport_culling and isinstance(
             context.space_data, bpy.types.SpaceView3D

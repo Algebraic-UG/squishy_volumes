@@ -90,6 +90,8 @@ def backface_culling(
 ) -> bpy.types.Modifier:
     require_editable(obj)
     modifier = obj.modifiers.new(f"{MODIFIER_PREFIX} Backface Culling", "NODES")
+    if modifier is None:
+        raise InvalidInput(f"{obj.name} can't take modifiers")
     modifier.node_group = create_geometry_nodes_backface_culling()
     obj.visible_shadow = shadows
     return modifier
