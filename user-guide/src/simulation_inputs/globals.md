@@ -54,16 +54,16 @@ The icosphere is seen like a cannonball by the simulation at 10x the FPS.
 
 ### Simulation Scale
 
-Another parameter that takes some getting-used to.
+Another parameter that takes some getting used to.
 The simulation scale allows us to simulate the scene as if it were bigger or smaller.
 
 The value needs to be positive.
 
 For physics it matters a lot how big something is.
 Big things generally move slower and seem softer and the opposite is true for smaller things.
-We can either get the scale right from the get-go or we can fix it afterwards by using this paramter.
+We can either get the scale right from the get-go or we can fix it afterwards by using this parameter.
 
-Here we can see some examples where we achieve the same scaling effect either by modelling the input geometry so that it's 4, 2, and 1 meter to begin with (Geometry), or by changing the simulation scale to the same effect (Parameter).
+Here we can see some examples where we achieve the same scaling effect either by modelling the input geometry so that it's 4, 2, and 1 meters to begin with (Geometry), or by changing the simulation scale to the same effect (Parameter).
 The material is the same!
 
 <outlined-video src="simulation_scale.mp4"></outlined-video>
