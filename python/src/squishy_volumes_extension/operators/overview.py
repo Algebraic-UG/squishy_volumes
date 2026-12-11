@@ -104,9 +104,15 @@ class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
     viewport_culling: copied_property(
         OBJECT_OT_Squishy_Volumes_Backface_Culling, "viewport_culling"
     )
+    render_culling: copied_property(
+        OBJECT_OT_Squishy_Volumes_Backface_Culling, "render_culling"
+    )
 
     def parameter_keyword(self) -> str | None:
         return EXAMPLES_BY_NAME[self.startup_choice].parameter
+
+    def option_keywords(self) -> tuple[str, ...]:
+        return EXAMPLES_BY_NAME[self.startup_choice].options
 
     def parameter_value(self) -> float | int | None:
         keyword = self.parameter_keyword()
@@ -118,6 +124,8 @@ class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
         keyword = self.parameter_keyword()
         if keyword is not None:
             layout.prop(self, keyword)
+        for option in self.option_keywords():
+            layout.prop(self, option)
         layout.prop(self, "new_scene")
 
     def run(self, context):
@@ -128,7 +136,10 @@ class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
             context.window.scene = bpy.data.scenes.new(self.startup_choice)
         try:
             sim_obj = setup_example_simulation(
-                context, self.startup_choice, self.parameter_value()
+                context,
+                self.startup_choice,
+                self.parameter_value(),
+                **{option: getattr(self, option) for option in self.option_keywords()},
             )
         except RuntimeError as error:
             return self.finish_with_warning(

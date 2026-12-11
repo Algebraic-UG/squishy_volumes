@@ -43,6 +43,7 @@ class Example(NamedTuple):
     description: str
     setup: Callable
     parameter: str | None = None
+    options: tuple[str, ...] = ()
 
 
 EXAMPLES = [
@@ -110,26 +111,26 @@ The UI will be blocked for a few seconds.""",
         "A fluid in a closed hourglass, sent back through the neck "
         "when the animated gravity flips.",
         setup_example_gravity,
-        "viewport_culling",
+        options=("viewport_culling", "render_culling"),
     ),
 ]
 EXAMPLES_BY_NAME = {example.name: example for example in EXAMPLES}
 
 
-def setup_example_simulation(context, choice, value=None):
+def setup_example_simulation(context, choice, value=None, **options):
     collection = bpy.data.collections.new(choice)
     context.scene.collection.children.link(collection)
     view_layer = context.view_layer
     view_layer.active_layer_collection = view_layer.layer_collection.children[
         collection.name
     ]
-    return _setup_example(context, choice, value)
+    return _setup_example(context, choice, value, options)
 
 
-def _setup_example(context, choice, value):
+def _setup_example(context, choice, value, options):
     example = EXAMPLES_BY_NAME.get(choice)
     if example is None:
         raise RuntimeError(f"Unknown example simulation: {choice}")
     if example.parameter is None:
-        return example.setup(context)
-    return example.setup(context, value)
+        return example.setup(context, **options)
+    return example.setup(context, value, **options)
