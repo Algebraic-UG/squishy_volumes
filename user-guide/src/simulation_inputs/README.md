@@ -10,4 +10,4 @@ There are different kinds of inputs. They can be divided into
 Squishy Volumes *records all input upfront* and [stores it on disk](../cache_files.html#input).
 
 > [!IMPORTANT]
-> *Animated* inputs must be within the *recording range*, see [recording](/simulation_baking/index.html#recording).
+> *Animated* inputs must be within the *recording range*, see [recording](../simulation_baking/index.html#recording).

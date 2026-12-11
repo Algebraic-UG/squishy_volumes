@@ -65,11 +65,11 @@ TODO
 There are also some globals that can be animated!
 
 > [!IMPORTANT]
-> *Animated* inputs must be within the *recording range*, see [recording](/simulation_baking/index.html#recording).
+> *Animated* inputs must be within the *recording range*, see [recording](../simulation_baking/index.html#recording).
 
 ### Gravity
 
-[Gravity](https://en.wikipedia.org/wiki/Gravity) is simplified act the same on all particles.
+[Gravity](https://en.wikipedia.org/wiki/Gravity) is simplified to act the same on all particles.
 By animating it we can add an interesting twist to our scene!
 
 <outlined-video src="gravity.mp4"></outlined-video>
