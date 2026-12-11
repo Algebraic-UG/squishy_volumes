@@ -22,7 +22,7 @@ import numpy as np
 
 from . import input_attributes
 from .bridge import SimulationInputHandle
-from .errors import InvalidInput, ScaledInputError
+from .errors import ColliderTopologyChanged, InvalidInput, ScaledInputError
 from .get_preferences import get_allow_scaled_input, get_domain_max, get_domain_min
 from .properties import (
     INPUT_TYPE_COLLIDER,
@@ -30,6 +30,8 @@ from .properties import (
     PARTICLE_ATTRIBUTE_MAPPING,
     get_input_objects_with_uuid,
 )
+
+REMOVE_DEGENERATE_TRIANGLES = "Remove Degenerate Triangles"
 
 
 def create_input_header(sim_props):
@@ -284,11 +286,41 @@ Or apply the object scale."""
                     bulk=triangles_to_numpy_array(mesh=mesh),
                 )
 
-            _record_attributes(
-                sim_input_handle=sim_input_handle,
-                obj=evaluated_obj,
-                input_type=input_type,
-                attributes=input_attributes.COLLIDER_ATTRIBUTES,
-            )
+            try:
+                _record_attributes(
+                    sim_input_handle=sim_input_handle,
+                    obj=evaluated_obj,
+                    input_type=input_type,
+                    attributes=input_attributes.COLLIDER_ATTRIBUTES,
+                )
+            except ColliderTopologyChanged as error:
+                _hint_at_degenerate_triangle_removal(error, input_obj)
+                raise
 
     return True
+
+
+def remove_degenerate_triangles_toggles(obj: bpy.types.Object) -> list:
+    toggles = []
+    for modifier in obj.modifiers:
+        node_group = getattr(modifier, "node_group", None)
+        if node_group is None:
+            continue
+        socket = node_group.interface.items_tree.get(REMOVE_DEGENERATE_TRIANGLES)
+        if socket is not None:
+            toggles.append(getattr(modifier.properties.inputs, socket.identifier))
+    return toggles
+
+
+def degenerate_triangle_hint(collider_name: str) -> str:
+    return f"""'{REMOVE_DEGENERATE_TRIANGLES}' is enabled on {collider_name}.
+It deletes triangles that collapse during the animation.
+Turn it off to see the degenerate triangle instead."""
+
+
+def _hint_at_degenerate_triangle_removal(
+    error: ColliderTopologyChanged, collider: bpy.types.Object
+):
+    if any(toggle.value for toggle in remove_degenerate_triangles_toggles(collider)):
+        error.removing_degenerate_triangles = collider.name
+        error.add_note(degenerate_triangle_hint(collider.name))

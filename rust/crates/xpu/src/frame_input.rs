@@ -333,7 +333,6 @@ fn update_collider(
 
             match attr {
                 FrameBulkCollider::Position => {
-                    // TODO: clean error for length mismatch
                     collider.vertex_positions[vertex_range.clone()]
                         .copy_from_slice(bulk.assume_floats()?);
                     collider.vertex_positions[vertex_range.clone()]
@@ -349,8 +348,7 @@ fn update_collider(
                         .copy_from_slice(bulk.assume_floats()?);
                 }
                 FrameBulkCollider::Triangles => {
-                    // TODO:
-                    tracing::error!("Updating the topology after frame 0 is not supported (yet?)");
+                    unreachable!("verification rejects triangles after the first frame")
                 }
             }
         }

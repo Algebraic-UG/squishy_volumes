@@ -20,24 +20,30 @@ use std::error::Error;
 
 use squishy_volumes_api::CodedError;
 use squishy_volumes_cache::WriteError;
+use squishy_volumes_file_input::ObjectError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorCode {
     InsufficientDiskSpace,
+    ColliderTopologyChanged,
 }
 
 impl ErrorCode {
     fn name(self) -> &'static str {
         match self {
             Self::InsufficientDiskSpace => "insufficient_disk_space",
+            Self::ColliderTopologyChanged => "collider_topology_changed",
         }
     }
 
     fn of_cause(cause: &(dyn Error + 'static)) -> Option<Self> {
-        match cause.downcast_ref::<WriteError>()? {
-            WriteError::InsufficientDiskSpace { .. } => Some(Self::InsufficientDiskSpace),
-            _ => None,
+        if let Some(WriteError::InsufficientDiskSpace { .. }) = cause.downcast_ref() {
+            return Some(Self::InsufficientDiskSpace);
         }
+        if let Some(ObjectError::ColliderTopologyChanged { .. }) = cause.downcast_ref() {
+            return Some(Self::ColliderTopologyChanged);
+        }
+        None
     }
 
     pub fn of(error: &(dyn Error + 'static)) -> Option<Self> {

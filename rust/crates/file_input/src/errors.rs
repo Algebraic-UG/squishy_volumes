@@ -98,6 +98,13 @@ pub enum ObjectError {
     ChangedType,
     #[error("object was not declared in the input header")]
     NotInHeader,
+    #[error(
+        "the {changed} of this collider changed after the first captured frame, \
+         but colliders need a constant topology"
+    )]
+    ColliderTopologyChanged { changed: &'static str },
+    #[error("collider triangles can only be recorded on the first frame")]
+    TrianglesAfterFirstFrame,
     #[error("failed to verify attribute '{attr:?}'")]
     Attribute {
         attr: BulkAttribute,
