@@ -87,6 +87,12 @@ Change the material's color to taste."""
         "which hides back faces in Solid mode.",
         default=True,
     )
+    render_culling: bpy.props.BoolProperty(
+        name="Render Backface Culling",
+        description="Also enable backface culling in the scene's Workbench "
+        "render settings, which hides back faces in Workbench renders.",
+        default=True,
+    )
 
     @classmethod
     def poll(cls, context):
@@ -103,10 +109,10 @@ Change the material's color to taste."""
                 self.report({"WARNING"}, f"Skipping: {error}")
                 continue
             self.report({"INFO"}, f"Culling back faces of {obj.name}")
-        if self.viewport_culling and isinstance(
-            context.space_data, bpy.types.SpaceView3D
-        ):
-            context.space_data.shading.show_backface_culling = True
+        api.show_backface_culling(
+            scene=context.scene if self.render_culling else None,
+            space=context.space_data if self.viewport_culling else None,
+        )
         return {"FINISHED"}
 
 

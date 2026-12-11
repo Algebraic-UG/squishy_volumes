@@ -30,6 +30,7 @@ from .frames_per_second import (
     setup_example_frames_per_second,
 )
 from .friction import EXAMPLE_FRICTION, setup_example_friction
+from .gravity import EXAMPLE_GRAVITY, setup_example_gravity
 from .grid_node_size import EXAMPLE_GRID_NODE_SIZE, setup_example_grid_node_size
 from .multi_material import EXAMPLE_MULTI_MATERIAL, setup_example_multi_material
 from .poissons_ratio import EXAMPLE_POISSONS_RATIO, setup_example_poissons_ratio
@@ -42,6 +43,7 @@ class Example(NamedTuple):
     description: str
     setup: Callable
     parameter: str | None = None
+    options: tuple[str, ...] = ()
 
 
 EXAMPLES = [
@@ -104,24 +106,31 @@ The UI will be blocked for a few seconds.""",
         setup_example_frames_per_second,
         "frames_per_second",
     ),
+    Example(
+        EXAMPLE_GRAVITY,
+        "A fluid in a closed hourglass, sent back through the neck "
+        "when the animated gravity flips.",
+        setup_example_gravity,
+        options=("viewport_culling", "render_culling"),
+    ),
 ]
 EXAMPLES_BY_NAME = {example.name: example for example in EXAMPLES}
 
 
-def setup_example_simulation(context, choice, value=None):
+def setup_example_simulation(context, choice, value=None, **options):
     collection = bpy.data.collections.new(choice)
     context.scene.collection.children.link(collection)
     view_layer = context.view_layer
     view_layer.active_layer_collection = view_layer.layer_collection.children[
         collection.name
     ]
-    return _setup_example(context, choice, value)
+    return _setup_example(context, choice, value, options)
 
 
-def _setup_example(context, choice, value):
+def _setup_example(context, choice, value, options):
     example = EXAMPLES_BY_NAME.get(choice)
     if example is None:
         raise RuntimeError(f"Unknown example simulation: {choice}")
     if example.parameter is None:
-        return example.setup(context)
-    return example.setup(context, value)
+        return example.setup(context, **options)
+    return example.setup(context, value, **options)

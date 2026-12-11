@@ -387,6 +387,63 @@ class FramesPerSecondExampleTest(StagingTests, ExampleTestCase):
         self.assertEqual(self.sim_obj.squishy_volumes.frames_per_second, 240)
 
 
+class GravityExampleTest(StagingTests, ExampleTestCase):
+    example = "Gravity"
+
+    def gravity_z(self, frame: int) -> float:
+        bpy.context.scene.frame_set(frame)
+        return self.sim_obj.squishy_volumes.gravity[2]
+
+    def share_above_neck(self, frame: int) -> float:
+        output_obj = bpy.data.objects["Sphere - Output"]
+        output_obj.modifiers["Squishy Volumes Output"].show_viewport = False
+        bpy.context.scene.frame_set(frame)
+        evaluated = output_obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        heights = [
+            (output_obj.matrix_world @ point.co).z for point in evaluated.data.points
+        ]
+        return sum(height > 0.0 for height in heights) / len(heights)
+
+    def test_gravity_flips_from_down_to_up(self):
+        flip_frame = addon().example.gravity.FLIP_FRAME
+
+        self.assertLess(self.gravity_z(flip_frame - 1), 0.0)
+        self.assertGreater(self.gravity_z(flip_frame), 0.0)
+
+    def test_workbench_renders_cull_back_faces(self):
+        self.assertTrue(bpy.context.scene.display.shading.show_backface_culling)
+
+    def test_hourglass_is_see_through_in_its_palette_color(self):
+        hourglass = bpy.data.objects["Hourglass"]
+        evaluated = hourglass.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        mesh = evaluated.data
+        [material] = {mesh.materials[face.material_index] for face in mesh.polygons}
+
+        self.assertTrue(material.use_backface_culling)
+        self.assertEqual(
+            tuple(material.diffuse_color),
+            tuple(hourglass.material_slots[0].material.diffuse_color),
+        )
+
+    def test_fluid_passes_the_neck_both_ways(self):
+        flip_frame = addon().example.gravity.FLIP_FRAME
+        frames = self.sim_obj.squishy_volumes.bake_frames
+        self.assertEqual(self.rebake_on_cpu(frames), frames)
+        self.assertEqual(addon().api.bake_errors(self.sim_obj), [])
+
+        self.assertEqual(self.share_above_neck(1), 1.0)
+        self.assertEqual(self.share_above_neck(flip_frame), 0.0)
+        self.assertGreater(self.share_above_neck(frames), 0.8)
+
+
+class GravityWithoutRenderCullingExampleTest(ExampleTestCase):
+    example = "Gravity"
+    parameters: ClassVar[dict[str, bool]] = {"render_culling": False}
+
+    def test_leaves_workbench_renders_alone(self):
+        self.assertFalse(bpy.context.scene.display.shading.show_backface_culling)
+
+
 class ExampleInNewSceneTest(AddonTestCase):
     def setUp(self):
         super().setUp()
