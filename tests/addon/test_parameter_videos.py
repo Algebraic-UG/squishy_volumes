@@ -175,3 +175,13 @@ class FramesPerSecondVideoTest(ParameterVideoTestCase):
 
     def test_parameter_videos_frames_per_second(self):
         self.render_sweep()
+
+
+class GravityVideoTest(ParameterVideoTestCase):
+    example = "Gravity"
+    parameter = "gravity"
+
+    def test_parameter_videos_gravity(self):
+        prefix = video_dir() / f"{self.parameter}_"
+        self.bake_and_render(None, prefix)
+        self.assertTrue(rendered_video(prefix).stat().st_size)
