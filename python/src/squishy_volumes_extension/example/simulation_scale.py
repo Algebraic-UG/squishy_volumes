@@ -22,7 +22,6 @@ from .staging import stage_example
 
 EXAMPLE_SIMULATION_SCALE = "Simulation Scale"
 YOUNGS_MODULUS_MPA = 0.1
-LARGEST_GEOMETRY_SCALE = 2.0
 
 
 def setup_example_simulation_scale(
@@ -54,10 +53,9 @@ def setup_example_simulation_scale(
     )
     sv.add_input(sim_obj, context.active_object, sv.COLLIDER)
 
-    camera_scale = LARGEST_GEOMETRY_SCALE if geometric else 1.0
     stage_example(
         sim_obj,
-        camera_location=(8.5 * camera_scale, -8.5 * camera_scale, camera_scale),
-        camera_target=(0.0, 0.0, -0.7 * camera_scale),
+        camera_location=(17.0, -17.0, 2.0),
+        camera_target=(0.0, 0.0, -1.4),
     )
     return sim_obj
