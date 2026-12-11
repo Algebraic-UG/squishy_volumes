@@ -81,6 +81,12 @@ Change the material's color to taste."""
         "shadow ray visibility, which EEVEE and Cycles both use.",
         default=False,
     )
+    viewport_culling: bpy.props.BoolProperty(
+        name="Viewport Backface Culling",
+        description="Also enable backface culling in this viewport's shading, "
+        "which hides back faces in Solid mode.",
+        default=True,
+    )
 
     @classmethod
     def poll(cls, context):
@@ -91,8 +97,17 @@ Change the material's color to taste."""
 
     def run(self, context):
         for obj in context.selected_objects:
+            if not obj.is_editable:
+                self.report(
+                    {"WARNING"}, f"Skipping {obj.name}, it is linked from a library"
+                )
+                continue
             api.backface_culling(obj, shadows=self.shadows)
             self.report({"INFO"}, f"Culling back faces of {obj.name}")
+        if self.viewport_culling and isinstance(
+            context.space_data, bpy.types.SpaceView3D
+        ):
+            context.space_data.shading.show_backface_culling = True
         return {"FINISHED"}
 
 
