@@ -61,6 +61,9 @@ pub enum InitializationError {
 
     #[error("particle object '{name}' has no particles")]
     EmptyParticleObject { name: String },
+
+    #[error("the simulation has no particle inputs")]
+    NoParticleObjects,
 }
 
 impl From<FrameVerificationError> for InitializationError {
@@ -88,6 +91,7 @@ pub fn initialize_io_state(
     harness: &Harness,
     input_reader: &mut InputReader,
 ) -> Result<IoState, InitializationError> {
+    reject_missing_particle_objects(input_reader)?;
     reject_empty_particle_objects(input_reader)?;
 
     let input_frame = {
@@ -261,6 +265,19 @@ pub fn initialize_io_state(
     */
 
     Ok(io_state)
+}
+
+fn reject_missing_particle_objects(input_reader: &InputReader) -> Result<(), InitializationError> {
+    let has_particle_object = input_reader
+        .header()
+        .objects
+        .values()
+        .any(|object| matches!(object, Object::Particles(_)));
+    if has_particle_object {
+        Ok(())
+    } else {
+        Err(InitializationError::NoParticleObjects)
+    }
 }
 
 fn reject_empty_particle_objects(input_reader: &InputReader) -> Result<(), InitializationError> {
@@ -471,6 +488,12 @@ mod tests {
             error,
             InitializationError::EmptyParticleObject { name } if name == "empty"
         ));
+    }
+
+    #[test]
+    fn simulation_without_particle_objects_is_rejected() {
+        let error = initialization_error([]);
+        assert!(matches!(error, InitializationError::NoParticleObjects));
     }
 
     #[test]
