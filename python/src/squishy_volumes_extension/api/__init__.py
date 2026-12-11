@@ -75,6 +75,7 @@ from .simulation import (
 from .tools import (
     add_drivers,
     add_goals,
+    backface_culling,
     restrict_view,
     set_modifier_input,
 )
@@ -101,6 +102,7 @@ __all__ = [
     "add_goals",
     "add_input",
     "add_simulation",
+    "backface_culling",
     "bake",
     "bake_errors",
     "baked_frames",

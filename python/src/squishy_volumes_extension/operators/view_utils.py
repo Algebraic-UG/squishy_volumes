@@ -65,8 +65,54 @@ On a simulation output it comes right after loading the output."""
         return {"FINISHED"}
 
 
+class OBJECT_OT_Squishy_Volumes_Backface_Culling(ReportingOperator, bpy.types.Operator):
+    bl_idname = "object.squishy_volumes_backface_culling"
+    bl_label = "Squishy Volumes Backface Culling"
+    bl_description = """Hide the back faces of the selected objects.
+
+A geometry nodes modifier sets a material that culls back faces in EEVEE
+and makes them transparent in Cycles.
+Change the material's color to taste."""
+    bl_options = {"REGISTER", "UNDO"}  # noqa: RUF012
+
+    shadows: bpy.props.BoolProperty(
+        name="Cast Shadows",
+        description="Let the objects cast shadows. This sets the object's "
+        "shadow ray visibility, which EEVEE and Cycles both use.",
+        default=False,
+    )
+    viewport_culling: bpy.props.BoolProperty(
+        name="Viewport Backface Culling",
+        description="Also enable backface culling in this viewport's shading, "
+        "which hides back faces in Solid mode.",
+        default=True,
+    )
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.selected_objects)
+
+    def invoke(self, context, _):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def run(self, context):
+        for obj in context.selected_objects:
+            try:
+                api.backface_culling(obj, shadows=self.shadows)
+            except api.InvalidInput as error:
+                self.report({"WARNING"}, f"Skipping: {error}")
+                continue
+            self.report({"INFO"}, f"Culling back faces of {obj.name}")
+        if self.viewport_culling and isinstance(
+            context.space_data, bpy.types.SpaceView3D
+        ):
+            context.space_data.shading.show_backface_culling = True
+        return {"FINISHED"}
+
+
 classes = [
     OBJECT_OT_Squishy_Volumes_Restrict_View,
+    OBJECT_OT_Squishy_Volumes_Backface_Culling,
 ]
 
 
@@ -77,7 +123,14 @@ def menu_func_restrict_view(self, _context):
     )
 
 
-menu_funcs = [menu_func_restrict_view]
+def menu_func_backface_culling(self, _context):
+    self.layout.operator(
+        OBJECT_OT_Squishy_Volumes_Backface_Culling.bl_idname,
+        icon="MODIFIER",
+    )
+
+
+menu_funcs = [menu_func_restrict_view, menu_func_backface_culling]
 
 
 register_view_utils, unregister_view_utils = class_registration(classes, menu_funcs)
