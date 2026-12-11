@@ -490,7 +490,7 @@ fn get_collider_input(
     tracing::info!(num_bvh_levels, num_bvh_nodes, "creating bvh allocations");
     let bvh = BoundingVolumeHierarchyAllocations::new(
         device,
-        frame_input.header().consts.leaf_size,
+        frame_input.header().consts.scaled_leaf_size(),
         frame_input.bvh(),
     )?;
 

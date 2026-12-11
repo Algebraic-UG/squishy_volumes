@@ -276,10 +276,10 @@ fn update_bvh(
             Aabb {
                 min: aabb
                     .min
-                    .map(|c| ((c - margin) / consts.leaf_size).floor() as i32),
+                    .map(|c| ((c - margin) / consts.scaled_leaf_size()).floor() as i32),
                 max: aabb
                     .max
-                    .map(|c| ((c + margin) / consts.leaf_size).ceil() as i32),
+                    .map(|c| ((c + margin) / consts.scaled_leaf_size()).ceil() as i32),
             }
         })
         .collect();
