@@ -413,6 +413,18 @@ class GravityExampleTest(StagingTests, ExampleTestCase):
     def test_workbench_renders_cull_back_faces(self):
         self.assertTrue(bpy.context.scene.display.shading.show_backface_culling)
 
+    def test_hourglass_is_see_through_in_its_palette_color(self):
+        hourglass = bpy.data.objects["Hourglass"]
+        evaluated = hourglass.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        mesh = evaluated.data
+        [material] = {mesh.materials[face.material_index] for face in mesh.polygons}
+
+        self.assertTrue(material.use_backface_culling)
+        self.assertEqual(
+            tuple(material.diffuse_color),
+            tuple(hourglass.material_slots[0].material.diffuse_color),
+        )
+
     def test_fluid_passes_the_neck_both_ways(self):
         flip_frame = addon().example.gravity.FLIP_FRAME
         frames = self.sim_obj.squishy_volumes.bake_frames
@@ -422,6 +434,14 @@ class GravityExampleTest(StagingTests, ExampleTestCase):
         self.assertEqual(self.share_above_neck(1), 1.0)
         self.assertEqual(self.share_above_neck(flip_frame), 0.0)
         self.assertGreater(self.share_above_neck(frames), 0.8)
+
+
+class GravityWithoutRenderCullingExampleTest(ExampleTestCase):
+    example = "Gravity"
+    parameters: ClassVar[dict[str, bool]] = {"render_culling": False}
+
+    def test_leaves_workbench_renders_alone(self):
+        self.assertFalse(bpy.context.scene.display.shading.show_backface_culling)
 
 
 class ExampleInNewSceneTest(AddonTestCase):
