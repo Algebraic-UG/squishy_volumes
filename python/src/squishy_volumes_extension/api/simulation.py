@@ -173,9 +173,6 @@ def _new_simulation_object(name: str) -> bpy.types.Object:
     sim_obj.lock_location = (True,) * 3
     sim_obj.lock_rotation = (True,) * 3
     sim_obj.lock_scale = (True,) * 3
-    # It won't persist otherwise.
-    # https://github.com/Algebraic-UG/squishy_volumes/issues/247
-    sim_obj.use_fake_user = True
     return sim_obj
 
 

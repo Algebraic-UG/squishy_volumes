@@ -38,8 +38,13 @@ class AddSimulationTest(AddonTestCase):
         self.assertEqual(sim_obj.name, "Jelly")
         self.assertTrue(sim_obj.squishy_volumes.is_simulation)
         self.assertNotEqual(sim_obj.squishy_volumes.uuid, "")
-        self.assertTrue(sim_obj.use_fake_user)
         self.assertEqual(api().simulations(), [sim_obj])
+
+    def test_survives_saving_and_reopening(self):
+        api().add_simulation("Jelly")
+        bpy.ops.wm.save_mainfile()
+        bpy.ops.wm.open_mainfile(filepath=bpy.data.filepath)
+        self.assertEqual([obj.name for obj in api().simulations()], ["Jelly"])
 
     def test_starts_recording_at_the_scene_start(self):
         bpy.context.scene.frame_start = 11
