@@ -110,6 +110,7 @@ The UI will be blocked for a few seconds.""",
         "A fluid in a closed hourglass, sent back through the neck "
         "when the animated gravity flips.",
         setup_example_gravity,
+        "viewport_culling",
     ),
 ]
 EXAMPLES_BY_NAME = {example.name: example for example in EXAMPLES}

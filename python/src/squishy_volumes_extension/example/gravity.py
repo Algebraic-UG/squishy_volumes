@@ -24,7 +24,7 @@ from .staging import stage_example
 
 EXAMPLE_GRAVITY = "Gravity"
 FRAMES = 100
-FLIP_FRAME = 40
+FLIP_FRAME = 48
 GRAVITY = 9.8
 SEGMENTS = 32
 HALF_HEIGHT = 3.2
@@ -32,13 +32,13 @@ RADIUS = 2.0
 NECK_RADIUS = 0.4
 
 
-def setup_example_gravity(context: bpy.types.Context):
+def setup_example_gravity(context: bpy.types.Context, viewport_culling: bool):
     import squishy_volumes as sv
 
     sim_obj = sv.add_simulation(EXAMPLE_GRAVITY, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 
-    sim_props.grid_node_size = 0.5
+    sim_props.grid_node_size = 0.25
     sim_props.bake_frames = FRAMES
     sim_props.gravity = (0.0, 0.0, -GRAVITY)
     sim_obj.keyframe_insert("squishy_volumes.gravity", frame=FLIP_FRAME - 1)
@@ -51,11 +51,14 @@ def setup_example_gravity(context: bpy.types.Context):
     sv.set_modifier_input(fluid.modifiers["Squishy Volumes Input"], "Type", "Fluid")
     visualization = output_obj.modifiers["Squishy Volumes Output"]
     sv.set_modifier_input(visualization, "Display As", "Reconstructed")
-    sv.set_modifier_input(visualization, "Radius Scale", 0.2)
+    sv.set_modifier_input(visualization, "Radius Scale", 0.25)
 
     hourglass = add_hourglass(context.collection)
     sv.add_input(sim_obj, hourglass, sv.COLLIDER)
     sv.backface_culling(hourglass)
+    sv.show_backface_culling(
+        scene=context.scene, space=context.space_data if viewport_culling else None
+    )
 
     sv.set_capture_range(sim_obj, 1, FRAMES, scene=context.scene)
 

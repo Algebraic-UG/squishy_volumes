@@ -45,6 +45,7 @@ from .operator_base import (
     prompt_saving_for_relative_cache,
 )
 from .popup import popup
+from .view_utils import OBJECT_OT_Squishy_Volumes_Backface_Culling
 
 
 def parameter_property(parameter: GeneratorParameter):
@@ -59,8 +60,8 @@ def parameter_property(parameter: GeneratorParameter):
     )
 
 
-def simulation_property(identifier: str):
-    definition = Squishy_Volumes_Properties_Simulation.__annotations__[identifier]
+def copied_property(owner: type, identifier: str):
+    definition = owner.__annotations__[identifier]
     keywords = {
         key: value for key, value in definition.keywords.items() if key != "update"
     }
@@ -94,8 +95,15 @@ class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
     poissons_ratio: parameter_property(POISSONS_RATIO)
     density: parameter_property(DENSITY)
     friction: parameter_property(FRICTION)
-    grid_node_size: simulation_property("grid_node_size")
-    frames_per_second: simulation_property("frames_per_second")
+    grid_node_size: copied_property(
+        Squishy_Volumes_Properties_Simulation, "grid_node_size"
+    )
+    frames_per_second: copied_property(
+        Squishy_Volumes_Properties_Simulation, "frames_per_second"
+    )
+    viewport_culling: copied_property(
+        OBJECT_OT_Squishy_Volumes_Backface_Culling, "viewport_culling"
+    )
 
     def parameter_keyword(self) -> str | None:
         return EXAMPLES_BY_NAME[self.startup_choice].parameter
