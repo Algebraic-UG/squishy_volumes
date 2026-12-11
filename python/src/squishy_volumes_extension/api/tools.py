@@ -31,6 +31,7 @@ from ..properties import get_simulation_objects
 DRIVEN_SOCKETS = {
     "Grid Node Size": ("grid_node_size", "squishy_volumes.grid_node_size"),
     "Start Frame": ("start_frame", "squishy_volumes.capture_start_frame"),
+    "Simulation Scale": ("simulation_scale", "squishy_volumes.simulation_scale"),
 }
 MODIFIER_PREFIX = "Squishy Volumes"
 
@@ -131,6 +132,7 @@ def set_modifier_input(modifier: bpy.types.Modifier, socket_name: str, value):
         if item.item_type == "SOCKET" and item.name == socket_name
     ]
     getattr(modifier.properties.inputs, socket.identifier).value = value
+    modifier.id_data.update_tag()
 
 
 def _drive_socket(

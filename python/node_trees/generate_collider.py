@@ -28,7 +28,7 @@ from nodebpy.builder import (
 )
 
 from ._shared import names
-from ._shared.inputs import parameter_socket
+from ._shared.inputs import DRIVEN_BY_SIMULATION, parameter_socket
 from ._shared.matrix import self_matrix
 
 REJECTED_TRIANGLE_AREA = 5e-6
@@ -40,8 +40,11 @@ def world_face_area(geometry: GeometrySocket) -> FloatSocket:
     return g.SampleIndex.face.float(world, g.FaceArea(), g.Index()).o.value
 
 
-def remove_degenerate_triangles(geometry: GeometrySocket) -> GeometrySocket:
-    degenerate = world_face_area(geometry) < MIN_TRIANGLE_AREA
+def remove_degenerate_triangles(
+    geometry: GeometrySocket, simulation_scale: FloatSocket
+) -> GeometrySocket:
+    min_world_area = MIN_TRIANGLE_AREA * simulation_scale * simulation_scale
+    degenerate = world_face_area(geometry) < min_world_area
     any_degenerate = (
         g.AttributeStatistic.face.float(geometry, attribute=degenerate).o.max > 0.0
     )
@@ -68,11 +71,18 @@ class GenerateCollider(CustomGeometryGroup):
             description="Delete triangles with (almost) no area and merge close "
             "vertices, since Squishy Volumes rejects degenerate triangles",
         )
+        simulation_scale = tree.inputs.float(
+            "Simulation Scale",
+            1.0,
+            min_value=0.001,
+            description=DRIVEN_BY_SIMULATION,
+        )
 
         triangulated = g.Triangulate(geometry).o.mesh
         (
             remove_degenerate.switch.geometry(
-                triangulated, remove_degenerate_triangles(triangulated)
+                triangulated,
+                remove_degenerate_triangles(triangulated, simulation_scale),
             )
             >> g.StoreNamedAttribute.point.vector(
                 name=names.inputs.COLLIDER_POSITION.name,

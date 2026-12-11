@@ -22,6 +22,8 @@ from typing import Any, Literal
 from bpy.types import GeometryNodeTree
 from nodebpy import TreeBuilder
 
+DRIVEN_BY_SIMULATION = "This is driven by the simulation this input is assigned to."
+
 
 @dataclass(frozen=True)
 class Input:

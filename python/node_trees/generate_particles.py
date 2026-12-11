@@ -25,10 +25,9 @@ from nodebpy.builder import CustomGeometryGroup
 
 from ._shared import names
 from ._shared.flags import StoreFlag
-from ._shared.inputs import parameter_socket
+from ._shared.inputs import DRIVEN_BY_SIMULATION, parameter_socket
 from ._shared.inside import is_inside_object
 
-DRIVEN_BY_SIMULATION = "This is driven by the simulation this input is assigned to."
 STIFFNESS = "Stiffness of the material in Pascal, i.e. kg/m/s^2"
 PASCAL_PER_MEGAPASCAL = 1e6
 KG_PER_M3_PER_G_PER_CM3 = 1e3
