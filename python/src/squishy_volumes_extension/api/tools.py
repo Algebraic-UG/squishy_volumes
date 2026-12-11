@@ -31,6 +31,7 @@ from ..properties import get_simulation_objects
 DRIVEN_SOCKETS = {
     "Grid Node Size": ("grid_node_size", "squishy_volumes.grid_node_size"),
     "Start Frame": ("start_frame", "squishy_volumes.capture_start_frame"),
+    "Simulation Scale": ("simulation_scale", "squishy_volumes.simulation_scale"),
 }
 MODIFIER_PREFIX = "Squishy Volumes"
 

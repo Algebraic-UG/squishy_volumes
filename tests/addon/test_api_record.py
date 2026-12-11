@@ -219,6 +219,21 @@ class DegenerateColliderTest(RecordTestCase):
         api().set_modifier_input(generator, "Remove Degenerate Triangles", False)
         self.assertLess(min(stored_triangle_areas(hourglass)), REJECTED_TRIANGLE_AREA)
 
+    def test_degenerate_area_follows_the_simulation_scale(self):
+        simulation_scale = 10
+        self.sim_obj.squishy_volumes.simulation_scale = simulation_scale
+        sliver = add_mesh_object("Sliver")
+        corners = [(0, 0, -3), (10, 0, -3), (0, 10, -3), (20, 0, -3), (30, 0, -3)]
+        corners.append((25, 2e-5, -3))
+        sliver.data.from_pydata(corners, [], [(0, 1, 2), (3, 4, 5)])
+        api().add_input(self.sim_obj, sliver, api().COLLIDER)
+
+        self.assertEqual(api().record_input(self.sim_obj), 3)
+        self.assertGreaterEqual(
+            min(stored_triangle_areas(sliver)) / simulation_scale**2,
+            REJECTED_TRIANGLE_AREA,
+        )
+
     def test_a_triangle_collapsing_during_the_capture_changes_the_topology(self):
         collapsing = add_mesh_object("Collapsing")
         corners = [(0, 0, -3), (1, 0, -3), (1, 1, -3), (0, 1, -3)]
