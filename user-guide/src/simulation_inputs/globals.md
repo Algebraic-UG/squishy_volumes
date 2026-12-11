@@ -62,11 +62,19 @@ TODO
 
 ## Animatables
 
-TODO
+There are also some globals that can be animated!
+
+> [!IMPORTANT]
+> *Animated* inputs must be within the *recording range*, see [recording](/simulation_baking/index.html#recording).
 
 ### Gravity
 
-TODO
+[Gravity](https://en.wikipedia.org/wiki/Gravity) is simplified act the same on all particles.
+By animating it we can add an interesting twist to our scene!
+
+<outlined-video src="gravity.mp4"></outlined-video>
+
+Here we just flipped the direction half-way through the scene.
 
 ### Goal Stiffness
 
