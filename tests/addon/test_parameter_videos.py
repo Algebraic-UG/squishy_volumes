@@ -33,40 +33,65 @@ def rendered_video(prefix: Path) -> Path:
     return video
 
 
-def compose_side_by_side(videos: list[Path], labels: list[str], prefix: Path):
+def compose_grid(
+    videos: list[list[Path]],
+    column_labels: list[str],
+    row_labels: list[str],
+    prefix: Path,
+):
     bpy.ops.wm.read_homefile(use_empty=True)
     scene = bpy.context.scene
     editor = scene.sequence_editor_create()
+    rows = len(videos)
+    columns = len(column_labels)
     movies = [
-        editor.strips.new_movie(
-            video.stem, str(video), channel=index + 1, frame_start=1
-        )
-        for index, video in enumerate(videos)
+        [
+            editor.strips.new_movie(
+                video.stem,
+                str(video),
+                channel=row * columns + column + 1,
+                frame_start=1,
+            )
+            for column, video in enumerate(row_videos)
+        ]
+        for row, row_videos in enumerate(videos)
     ]
-    width = movies[0].elements[0].orig_width
-    height = movies[0].elements[0].orig_height
-    count = len(movies)
-    for index, (movie, label) in enumerate(zip(movies, labels, strict=True)):
-        movie.blend_type = "ALPHA_OVER"
-        movie.transform.offset_x = (index - (count - 1) / 2) * width
+    width = movies[0][0].elements[0].orig_width
+    height = movies[0][0].elements[0].orig_height
+    duration = max(movie.duration for row in movies for movie in row)
+    for row, row_movies in enumerate(movies):
+        for column, movie in enumerate(row_movies):
+            movie.blend_type = "ALPHA_OVER"
+            movie.transform.offset_x = (column - (columns - 1) / 2) * width
+            movie.transform.offset_y = ((rows - 1) / 2 - row) * height
+    labels = [
+        (label, ((column + 0.5) / columns, 1 - 0.08 / rows), "CENTER")
+        for column, label in enumerate(column_labels)
+    ] + [
+        (label, (0.01, (rows - row - 0.92) / rows), "LEFT")
+        for row, label in enumerate(row_labels)
+        if label
+    ]
+    for index, (label, location, anchor_x) in enumerate(labels):
         text = editor.strips.new_effect(
             label,
             "TEXT",
-            channel=count + index + 1,
+            channel=rows * columns + index + 1,
             frame_start=1,
-            length=movie.duration,
+            length=duration,
         )
         text.text = label
         text.font_size = height // 12
-        text.location = ((index + 0.5) / count, 0.92)
+        text.location = location
+        text.anchor_x = anchor_x
 
     render = scene.render
-    render.resolution_x, render.resolution_y = width * count, height
+    render.resolution_x, render.resolution_y = width * columns, height * rows
     render.resolution_percentage = min(
-        100, 100 * MAX_SIDE_BY_SIDE_WIDTH // (width * count)
+        100, 100 * MAX_SIDE_BY_SIDE_WIDTH // (width * columns)
     )
     scene.frame_start = 1
-    scene.frame_end = max(movie.duration for movie in movies)
+    scene.frame_end = duration
     render.use_sequencer = True
     render.image_settings.media_type = "VIDEO"
     render.ffmpeg.format = "MPEG4"
@@ -82,14 +107,14 @@ class ParameterVideoTestCase(AddonTestCase):
     example = ""
     parameter = ""
     values = ()
+    variants: tuple[tuple[str, dict], ...] = (("", {}),)
 
-    def bake_and_render(self, value: float, prefix: Path):
+    def bake_and_render(self, value: float, variant: str, options: dict, prefix: Path):
         bpy.ops.wm.read_homefile(use_empty=True)
-        bpy.ops.wm.save_as_mainfile(
-            filepath=str(self.work_dir / f"{self.parameter} {value}.blend")
-        )
+        name = " ".join(filter(None, (self.parameter, variant, str(value))))
+        bpy.ops.wm.save_as_mainfile(filepath=str(self.work_dir / f"{name}.blend"))
         sim_obj = addon().example.setup_example_simulation(
-            bpy.context, self.example, value
+            bpy.context, self.example, value, **options
         )
         sim_obj.squishy_volumes.compute_device = device()
         api().record_input(sim_obj)
@@ -113,13 +138,18 @@ class ParameterVideoTestCase(AddonTestCase):
         sweep_directory = directory / self.parameter
         sweep_directory.mkdir(parents=True, exist_ok=True)
         videos = []
-        for value in self.values:
-            prefix = sweep_directory / f"{value:g}_"
-            self.bake_and_render(value, prefix)
-            videos.append(rendered_video(prefix))
+        for variant, options in self.variants:
+            row = []
+            for value in self.values:
+                stem = "_".join(filter(None, (variant.lower(), f"{value:g}")))
+                prefix = sweep_directory / f"{stem}_"
+                self.bake_and_render(value, variant, options, prefix)
+                row.append(rendered_video(prefix))
+            videos.append(row)
         prefix = directory / f"{self.parameter}_"
-        labels = [f"{self.example} {value:g}" for value in self.values]
-        compose_side_by_side(videos, labels, prefix)
+        column_labels = [f"{self.example} {value:g}" for value in self.values]
+        row_labels = [variant for variant, _ in self.variants]
+        compose_grid(videos, column_labels, row_labels, prefix)
         self.assertTrue(rendered_video(prefix).stat().st_size)
 
 
@@ -183,5 +213,15 @@ class GravityVideoTest(ParameterVideoTestCase):
 
     def test_parameter_videos_gravity(self):
         prefix = video_dir() / f"{self.parameter}_"
-        self.bake_and_render(None, prefix)
+        self.bake_and_render(None, "", {}, prefix)
         self.assertTrue(rendered_video(prefix).stat().st_size)
+
+
+class SimulationScaleVideoTest(ParameterVideoTestCase):
+    example = "Simulation Scale"
+    parameter = "simulation_scale"
+    values = (0.5, 1.0, 2.0)
+    variants = (("Geometry", {"geometric": True}), ("Parameter", {}))
+
+    def test_parameter_videos_simulation_scale(self):
+        self.render_sweep()
