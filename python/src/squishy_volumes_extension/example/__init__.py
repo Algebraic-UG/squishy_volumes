@@ -30,6 +30,7 @@ from .frames_per_second import (
     setup_example_frames_per_second,
 )
 from .friction import EXAMPLE_FRICTION, setup_example_friction
+from .gravity import EXAMPLE_GRAVITY, setup_example_gravity
 from .grid_node_size import EXAMPLE_GRID_NODE_SIZE, setup_example_grid_node_size
 from .multi_material import EXAMPLE_MULTI_MATERIAL, setup_example_multi_material
 from .poissons_ratio import EXAMPLE_POISSONS_RATIO, setup_example_poissons_ratio
@@ -103,6 +104,12 @@ The UI will be blocked for a few seconds.""",
         "simulation frame rate.",
         setup_example_frames_per_second,
         "frames_per_second",
+    ),
+    Example(
+        EXAMPLE_GRAVITY,
+        "A fluid in a closed hourglass, sent back through the neck "
+        "when the animated gravity flips.",
+        setup_example_gravity,
     ),
 ]
 EXAMPLES_BY_NAME = {example.name: example for example in EXAMPLES}
