@@ -86,6 +86,9 @@ Change the material's color to taste."""
     def poll(cls, context):
         return bool(context.selected_objects)
 
+    def invoke(self, context, _):
+        return context.window_manager.invoke_props_dialog(self)
+
     def run(self, context):
         for obj in context.selected_objects:
             api.backface_culling(obj, shadows=self.shadows)
