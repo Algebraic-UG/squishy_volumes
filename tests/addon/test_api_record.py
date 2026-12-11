@@ -41,6 +41,14 @@ def add_primitive(add_operator, **kwargs) -> bpy.types.Object:
 REJECTED_TRIANGLE_AREA = 5e-6
 
 
+def popup_module():
+    return sys.modules[f"{addon().__name__}.operators.popup"]
+
+
+def input_capture_module():
+    return sys.modules[f"{addon().__name__}.input_capture"]
+
+
 def stored_triangle_areas(obj: bpy.types.Object) -> list[float]:
     mesh = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
     positions = [entry.vector for entry in mesh.attributes["sv_position"].data]
@@ -212,6 +220,52 @@ class DegenerateColliderTest(RecordTestCase):
         # setting modifier inputs from Python doesn't tag the object for re-evaluation
         hourglass.update_tag()
         self.assertLess(min(stored_triangle_areas(hourglass)), REJECTED_TRIANGLE_AREA)
+
+    def test_a_triangle_collapsing_during_the_capture_changes_the_topology(self):
+        collapsing = add_mesh_object("Collapsing")
+        corners = [(0, 0, -3), (1, 0, -3), (1, 1, -3), (0, 1, -3)]
+        collapsing.data.from_pydata(corners, [], [(0, 1, 2), (0, 2, 3)])
+        collapsing.shape_key_add(name="Basis")
+        collapse = collapsing.shape_key_add(name="Collapse")
+        collapse.data[3].co = corners[0]
+        for frame, value in [(1, 0.0), (3, 1.0)]:
+            collapse.value = value
+            collapse.keyframe_insert("value", frame=frame)
+        api().add_input(self.sim_obj, collapsing, api().COLLIDER)
+
+        with self.assertRaises(api().ColliderTopologyChanged) as raised:
+            api().record_input(self.sim_obj)
+
+        self.assertEqual(
+            popup_module().degenerate_triangle_collider(raised.exception), "Collapsing"
+        )
+        [toggle] = input_capture_module().remove_degenerate_triangles_toggles(
+            collapsing
+        )
+        toggle.value = False
+        collapsing.update_tag()
+        self.assertEqual(api().record_input(self.sim_obj), 3)
+
+    def test_other_topology_changes_offer_no_toggle(self):
+        growing = add_mesh_object("Growing")
+        growing.data.from_pydata([(0, 0, -3), (1, 0, -3), (1, 1, -3)], [], [range(3)])
+        array = growing.modifiers.new("Array", type="ARRAY")
+        for frame, count in [(1, 1), (3, 2)]:
+            array.count = count
+            array.keyframe_insert("count", frame=frame)
+        api().add_input(self.sim_obj, growing, api().COLLIDER)
+        [toggle] = input_capture_module().remove_degenerate_triangles_toggles(growing)
+        toggle.value = False
+
+        with self.assertRaises(api().ColliderTopologyChanged) as raised:
+            api().record_input(self.sim_obj)
+
+        self.assertEqual(
+            popup_module().degenerate_triangle_collider(raised.exception), ""
+        )
+        self.assertEqual(
+            raised.exception.__notes__, ["View the full message in 'Info'."]
+        )
 
 
 class UnsavedFileRecordTest(AddonTestCase):
