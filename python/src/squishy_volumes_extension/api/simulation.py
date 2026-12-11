@@ -41,6 +41,7 @@ from ..properties import (
     stored_range,
 )
 from ..util import copy_simple_property_group
+from .inputs import load_output, output_modifiers, output_objects
 from .tools import require_editable
 
 
@@ -109,7 +110,8 @@ def clone_simulation(
     set_capture_range(scene, clone, *capture_range)
 
     for input_obj in input_objects(sim_obj):
-        _copy_input_object(input_obj, clone)
+        input_copy = _copy_input_object(input_obj, clone)
+        _copy_output_objects(sim_obj, input_obj, clone, input_copy)
     return clone
 
 
@@ -211,7 +213,25 @@ def _require_editable_collections(input_obj: bpy.types.Object):
 
 
 def _copy_input_object(input_obj: bpy.types.Object, clone: bpy.types.Object):
-    copy = input_obj.copy()
+    copy = _copy_object(input_obj)
     copy.squishy_volumes.uuid = clone.squishy_volumes.uuid
-    for collection in input_obj.users_collection:
+    return copy
+
+
+def _copy_output_objects(
+    sim_obj: bpy.types.Object,
+    input_obj: bpy.types.Object,
+    clone: bpy.types.Object,
+    input_copy: bpy.types.Object,
+):
+    for output_obj in output_objects(sim_obj, input_obj):
+        output_copy = _copy_object(output_obj)
+        for modifier in output_modifiers(output_copy, sim_obj, input_obj):
+            load_output(modifier, clone, input_copy)
+
+
+def _copy_object(obj: bpy.types.Object) -> bpy.types.Object:
+    copy = obj.copy()
+    for collection in obj.users_collection:
         collection.objects.link(copy)
+    return copy

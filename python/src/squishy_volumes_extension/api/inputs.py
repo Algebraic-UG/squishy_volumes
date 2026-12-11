@@ -101,6 +101,33 @@ def remove_input(obj: bpy.types.Object):
     obj.squishy_volumes.uuid = ""
 
 
+def output_objects(
+    sim_obj: bpy.types.Object, input_obj: bpy.types.Object
+) -> list[bpy.types.Object]:
+    return [
+        obj for obj in bpy.data.objects if output_modifiers(obj, sim_obj, input_obj)
+    ]
+
+
+def output_modifiers(
+    obj: bpy.types.Object, sim_obj: bpy.types.Object, input_obj: bpy.types.Object
+) -> list[bpy.types.Modifier]:
+    return [
+        modifier
+        for modifier in obj.modifiers
+        if modifier.type == "MESH_SEQUENCE_CACHE"
+        and modifier.cache_file == sim_obj.squishy_volumes.cache_file
+        and modifier.object_path == _output_path(input_obj)
+    ]
+
+
+def load_output(
+    modifier: bpy.types.Modifier, sim_obj: bpy.types.Object, input_obj: bpy.types.Object
+):
+    modifier.cache_file = sim_obj.squishy_volumes.cache_file
+    modifier.object_path = _output_path(input_obj)
+
+
 def reset_alembic_attributes(obj: bpy.types.Object):
     alembic_attributes = obj.squishy_volumes.alembic_attributes
     alembic_attributes.clear()
@@ -146,6 +173,9 @@ def _add_output_object(
     modifier = output_obj.modifiers.new(
         "Squishy Volumes Load Output", "MESH_SEQUENCE_CACHE"
     )
-    modifier.cache_file = sim_obj.squishy_volumes.cache_file
-    modifier.object_path = f"/{obj.name}"
+    load_output(modifier, sim_obj, obj)
     return output_obj
+
+
+def _output_path(input_obj: bpy.types.Object) -> str:
+    return f"/{input_obj.name}"
