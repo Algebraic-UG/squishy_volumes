@@ -481,6 +481,30 @@ class SimulationScaleGeometricExampleTest(StagingTests, ExampleTestCase):
         self.assertAlmostEqual(max(heights) - min(heights), 4.0)
 
 
+class DampingExampleTest(StagingTests, ExampleTestCase):
+    example = "Damping"
+    parameters: ClassVar[dict[str, float]] = {"damping": 1.0}
+
+    def setUp(self):
+        self.preferences = addon().get_preferences.get_preferences()
+        self.allowed_scaled_input = self.preferences.allow_scaled_input
+        self.preferences.allow_scaled_input = False
+        super().setUp()
+
+    def tearDown(self):
+        super().tearDown()
+        self.preferences.allow_scaled_input = self.allowed_scaled_input
+
+    def test_simulation_gets_the_chosen_damping_without_gravity(self):
+        self.assertAlmostEqual(self.sim_obj.squishy_volumes.damping, 1.0)
+        self.assertEqual(tuple(self.sim_obj.squishy_volumes.gravity), (0.0, 0.0, 0.0))
+
+    def test_records_the_cube_with_its_scale(self):
+        self.assertTrue(self.preferences.allow_scaled_input)
+        self.assertEqual(tuple(bpy.data.objects["Cube"].scale), (1.0, 2.0, 1.0))
+        self.assert_started_baking()
+
+
 class SimulationScaleEquivalenceTest(AddonTestCase):
     simulation_scale = 2.0
     baked_frames = 20
