@@ -33,6 +33,8 @@
 
 - [Scripting](scripting.md)
 
+- [Add-on Preferences](preferences.md)
+
 - [Troubleshooting](troubleshooting/README.md)
 
 [References](references.md)
