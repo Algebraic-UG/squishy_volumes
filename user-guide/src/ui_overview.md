@@ -7,15 +7,15 @@ This chapter is "show don't tell".
 Squishy Volumes' UI is split into
 - [Panels](#panels)
 - [Modifiers](#modifiers) 
-- [Preferences](#preference)
+- [Preferences](#preferences)
 - [Hidden Operators](#hidden-operators)
 
 Starting with the panels.
 
 ## Panels
 
-We've [discovered](../getting_started/discover_ui.html) the panels in the getting started chapter.
-The panels have the essential controls that are needed in every [basic workflow](../basic_workflow.html).
+We've [discovered](getting_started/discover_ui.html) the panels in the getting started chapter.
+The panels have the essential controls that are needed in every [basic workflow](basic_workflow/index.html).
 
 ### Overview
 
@@ -29,13 +29,13 @@ One must be selected for the panels below.
 
 Here we can see and manage the inputs and control what will be available in the outputs.
 
-<outlined-img src="./panel_input_output.png" alt="Overview Panel"></outlined-img>
+<outlined-img src="./panel_input_output.png" alt="Input / Output Panel"></outlined-img>
 
 ### Bake Simulation
 
 The final panel is something like the "gas and brake pedal" for the simulation.
 
-<outlined-img src="./panel_bake_simulation.png" alt="Overview Panel"></outlined-img>
+<outlined-img src="./panel_bake_simulation.png" alt="Bake Simulation Panel"></outlined-img>
 
 ## Modifiers
 
@@ -67,7 +67,7 @@ See also [preferences](preferences.html).
 
 ## Hidden Operators
 
-There are a few operators that are "hidden", they do not appear in the panels.
+There are a few operators that are "hidden": they do not appear in the panels.
 
 (I usually access them via F3 aka. [Menu Search](https://docs.blender.org/manual/en/5.2/interface/operators.html#menu-search))
 
