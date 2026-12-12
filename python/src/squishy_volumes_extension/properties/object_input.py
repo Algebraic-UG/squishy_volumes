@@ -48,6 +48,7 @@ PARTICLE_ATTRIBUTE_MAPPING = {
     ],
     "Initial Position": ["InitialPosition"],
     "Goal Position": ["GoalPosition"],
+    "Goal Stiffness": ["GoalStiffness"],
 }
 
 

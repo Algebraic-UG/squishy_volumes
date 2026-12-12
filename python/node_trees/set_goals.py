@@ -37,6 +37,13 @@ class SetGoals(CustomGeometryGroup):
         geometry = tree.inputs.geometry()
         choose = tree.inputs.object("Choose")
         move = tree.inputs.object("Move")
+        stiffness = tree.inputs.float(
+            "Stiffness",
+            default_value=1000.0,
+            description="The particles are pulled towards their goal positions with this "
+            "stiffness. This is mass-normalized, so the unit is 1/s^2",
+            min_value=0.0,
+        )
 
         with g.Frame(label="Detect Chosen Particles"):
             inside = is_inside_object(choose.geometry("RELATIVE"), g.Position())
@@ -48,13 +55,18 @@ class SetGoals(CustomGeometryGroup):
                 @ choose.matrix().invert()
                 @ self_matrix()
             )
-        with g.Frame(label="Store Flag and Goal"):
+        with g.Frame(label="Store Flag, Goal and Stiffness"):
             (
                 StoreFlag(geometry, flag="HAS_GOAL", value=inside, or_=True)
                 >> g.StoreNamedAttribute.point.vector(
                     selection=inside,
                     name=names.inputs.PARTICLE_GOAL_POSITION.name,
                     value=goal_position.transform(self_matrix()),
+                )
+                >> g.StoreNamedAttribute.point.float(
+                    selection=inside,
+                    name=names.inputs.PARTICLE_GOAL_STIFFNESS.name,
+                    value=stiffness,
                 )
                 >> g.SetPosition(selection=inside, position=goal_position)
                 >> tree.outputs.geometry()
