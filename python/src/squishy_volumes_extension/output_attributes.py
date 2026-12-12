@@ -138,6 +138,11 @@ GOAL_POSITION = OutputAttribute(
     name="goal_position",
     default=(0.0, 0.0, 0.0),
 )
+GOAL_STIFFNESS = OutputAttribute(
+    key="GoalStiffness",
+    name="goal_stiffness",
+    default=1000.0,
+)
 
 PARTICLE_FLAG_BITS = {
     "IS_SOLID": 0,

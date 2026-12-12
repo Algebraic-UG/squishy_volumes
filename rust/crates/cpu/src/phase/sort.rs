@@ -81,6 +81,7 @@ impl CpuState {
                     velocity_gradients,
                     collider_bits,
                     goal_positions,
+                    goal_stiffnesses,
 
                     // These will be overwritten anyway
                     reverse_sort_map: _,
@@ -112,6 +113,7 @@ impl CpuState {
                     permute(s, &permutation, velocity_gradients);
                     permute(s, &permutation, collider_bits);
                     permute(s, &permutation, goal_positions);
+                    permute(s, &permutation, goal_stiffnesses);
                 });
             }
 

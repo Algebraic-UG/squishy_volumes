@@ -55,7 +55,7 @@ pub struct InputData<'a> {
     pub particle_flags: &'a [ParticleFlags],
     pub particle_positions_and_collider_bits: &'a [PositionAndColliderBits],
     pub particle_velocities: &'a [Vector4<f32>],
-    pub particle_goals: &'a [Vector4<f32>],
+    pub particle_goals: &'a [Goal],
 }
 
 impl Input {
@@ -119,7 +119,7 @@ impl PipelinePart for ExternalForce {
                     (ParticleFlags::MIN_BINDING_SIZE, false),           // particle_flags
                     (PositionAndColliderBits::MIN_BINDING_SIZE, false), // particle_positions_and_collider_bits
                     (Vector4::<f32>::MIN_BINDING_SIZE, false),          // particle_velocities
-                    (Vector4::<f32>::MIN_BINDING_SIZE, false),          // particle_goals
+                    (Goal::MIN_BINDING_SIZE, false),                    // particle_goals
                 ],
                 immediate_size: 0,
                 constants: []

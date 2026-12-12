@@ -126,5 +126,6 @@ pub mod attribute {
         (VelocityGradientZ,     "velocity_gradient_z",      [f32;3],    [0.;3],        false, ),
         (InitialPosition,       "initial_position",         [f32;3],    [0.;3],        true,  ),
         (GoalPosition,          "goal_position",            [f32;3],    [0.;3],        true,  ),
+        (GoalStiffness,         "goal_stiffness",           f32,        1000.,         false, ),
     }
 }

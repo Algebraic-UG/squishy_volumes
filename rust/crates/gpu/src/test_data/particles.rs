@@ -22,12 +22,12 @@ use nalgebra::{Matrix1x3, Matrix3, Matrix4x3, Vector3, Vector4, stack};
 use rand::{RngExt, SeedableRng as _, rngs::ChaCha8Rng};
 use squishy_volumes_util::{Aabb, ParticleFlags, ParticleParameters};
 
-use crate::PositionAndColliderBits;
+use crate::{Goal, PositionAndColliderBits};
 
 pub struct TestParticles {
     pub particle_flags: Vec<ParticleFlags>,
     pub particle_parameters: Vec<ParticleParameters>,
-    pub particle_goals: Vec<Vector4<f32>>,
+    pub particle_goals: Vec<Goal>,
     pub particle_positions_and_collider_bits: Vec<PositionAndColliderBits>,
     pub particle_position_gradients: Vec<Matrix4x3<f32>>,
     pub particle_velocities: Vec<Vector4<f32>>,
@@ -136,7 +136,13 @@ impl TestParticles {
             .take(num_particles)
             .unzip();
 
-        let particle_goals = vec![Vector4::zeros(); num_particles];
+        let particle_goals = vec![
+            Goal {
+                position: Vector3::zeros(),
+                stiffness: 0.,
+            };
+            num_particles
+        ];
         let particle_positions_and_collider_bits = match sampling {
             ParticleSampling::Random => (0..num_particles)
                 .map(|_| PositionAndColliderBits {

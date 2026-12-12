@@ -25,15 +25,15 @@ use crate::{AnimatedGlobals, T};
 
 /// The velocity after gravity, global damping and the goal spring acted for `time_step`.
 ///
-/// `to_goal` is the offset to the particle's goal, if it has one. Damping and the goal
-/// spring are integrated implicitly (backward Euler, with the spring evaluated where the
+/// `goal` is the offset to the particle's goal and its stiffness, if it has one. Damping and the
+/// goal spring are integrated implicitly (backward Euler, with the spring evaluated where the
 /// particle will be after the step), so they never add energy, however stiff or damped
 /// they are. The spring can still overshoot the goal and oscillate around it.
 /// Negative stiffness or damping is treated as zero.
 #[inline]
 pub fn apply_external_force(
     velocity: &Vector3<T>,
-    to_goal: Option<&Vector3<T>>,
+    goal: Option<(&Vector3<T>, f32)>,
     globals: &AnimatedGlobals,
     time_step: T,
 ) -> Vector3<T> {
@@ -41,11 +41,11 @@ pub fn apply_external_force(
     let pushed = velocity + gravity * time_step;
     let damping_factor = 1. + time_step * (globals.damping as T).max(0.);
 
-    let Some(to_goal) = to_goal else {
+    let Some((to_goal, goal_stiffness)) = goal else {
         return pushed / damping_factor;
     };
 
-    let goal_stiffness = (globals.goal_stiffness as T).max(0.);
+    let goal_stiffness = (goal_stiffness as T).max(0.);
     let pulled = pushed + to_goal * (time_step * goal_stiffness);
     let spring_factor = damping_factor + time_step * time_step * goal_stiffness;
 

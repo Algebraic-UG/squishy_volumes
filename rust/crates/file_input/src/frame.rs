@@ -87,6 +87,7 @@ pub enum FrameBulkParticles {
     BulkModulus,
     SandAlpha,
     GoalPosition,
+    GoalStiffness,
 }
 
 impl FrameBulkParticles {
@@ -101,7 +102,8 @@ impl FrameBulkParticles {
             | Self::ViscosityBulk
             | Self::Exponent
             | Self::BulkModulus
-            | Self::SandAlpha => 1,
+            | Self::SandAlpha
+            | Self::GoalStiffness => 1,
             Self::Flags => 2,
             Self::InitialPosition | Self::Velocity | Self::GoalPosition => 3,
             Self::Transform => 16,
@@ -370,7 +372,6 @@ impl InputFrame {
                 gravity_x: 1.,
                 gravity_y: 2.,
                 gravity_z: 3.,
-                goal_stiffness: 42.,
                 damping: 1.23,
             },
             bulk,
@@ -402,7 +403,6 @@ impl InputFrame {
                 gravity_x: 2.,
                 gravity_y: 3.,
                 gravity_z: 4.,
-                goal_stiffness: 43.,
                 damping: 1.2,
             },
             bulk,
@@ -415,7 +415,6 @@ impl InputFrame {
                 gravity_x: 3.,
                 gravity_y: 4.,
                 gravity_z: 5.,
-                goal_stiffness: 44.,
                 damping: 0.,
             },
             Default::default(),

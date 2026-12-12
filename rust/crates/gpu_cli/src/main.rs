@@ -513,7 +513,6 @@ fn main() {
                 gravity_x: 0.,
                 gravity_y: 0.,
                 gravity_z: -9.8,
-                goal_stiffness: 1000.,
                 damping: 0.,
             };
             let aabb = Aabb {

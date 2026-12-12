@@ -431,6 +431,10 @@ fn apply_particle_bulk(
             particles
                 .replace_attr::<attribute::GoalPosition>(bulk.assume_floats()?.iter().cloned())?;
         }
+        FrameBulkParticles::GoalStiffness => {
+            particles
+                .replace_attr::<attribute::GoalStiffness>(bulk.assume_floats()?.iter().cloned())?;
+        }
     }
     Ok(())
 }

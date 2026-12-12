@@ -32,14 +32,18 @@ impl CpuState {
             .par_iter()
             .zip(&mut self.particles.velocities)
             .zip(&self.particles.goal_positions)
+            .zip(&self.particles.goal_stiffnesses)
             .zip(&self.particles.flags)
             .filter(|(_, flags)| flags.contains(ParticleFlags::IS_ACTIVE))
-            .for_each(|(((position, velocity), goal_position), flags)| {
-                let to_goal = flags
-                    .contains(ParticleFlags::HAS_GOAL)
-                    .then(|| goal_position - position);
-                *velocity = apply_external_force(velocity, to_goal.as_ref(), globals, time_step);
-            });
+            .for_each(
+                |((((position, velocity), goal_position), goal_stiffness), flags)| {
+                    let to_goal = flags
+                        .contains(ParticleFlags::HAS_GOAL)
+                        .then(|| goal_position - position);
+                    let goal = to_goal.as_ref().map(|to_goal| (to_goal, *goal_stiffness));
+                    *velocity = apply_external_force(velocity, goal, globals, time_step);
+                },
+            );
 
         Ok(())
     }
