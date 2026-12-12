@@ -231,7 +231,6 @@ def capture_input_frame(
         "gravity_y": sim_props.gravity[1],
         "gravity_z": sim_props.gravity[2],
         "goal_stiffness": sim_props.goal_stiffness,
-        "goal_damping": sim_props.goal_damping,
         "damping": sim_props.damping,
     }
     frame_start = {"animated_globals": animated_globals}
