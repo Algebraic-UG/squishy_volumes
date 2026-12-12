@@ -37,8 +37,10 @@ const SIMULATION_SCALE: f32 = 2.;
 const FLAG_MASKS_AND_VALUES: [[ParticleFlags; 2]; 3] = [
     [ParticleFlags::HAS_GOAL, ParticleFlags::HAS_GOAL],
     [
-        ParticleFlags::USE_VISCOSITY.union(ParticleFlags::IS_ACTIVE),
-        ParticleFlags::USE_VISCOSITY.union(ParticleFlags::IS_FLUID),
+        ParticleFlags::USE_VISCOSITY.union(ParticleFlags::HAS_GOAL),
+        ParticleFlags::USE_VISCOSITY
+            .union(ParticleFlags::IS_FLUID)
+            .union(ParticleFlags::HAS_GOAL),
     ],
     [
         ParticleFlags::HAS_GOAL.union(ParticleFlags::USE_VISCOSITY),
@@ -49,13 +51,17 @@ const OVERWRITTEN_FLAGS: [ParticleFlags; 3] = [
     ParticleFlags::IS_SOLID
         .union(ParticleFlags::IS_ACTIVE)
         .union(ParticleFlags::HAS_GOAL),
-    ParticleFlags::IS_SOLID.union(ParticleFlags::USE_VISCOSITY),
+    ParticleFlags::IS_SOLID
+        .union(ParticleFlags::IS_ACTIVE)
+        .union(ParticleFlags::USE_VISCOSITY)
+        .union(ParticleFlags::HAS_GOAL),
     ParticleFlags::IS_SOLID
         .union(ParticleFlags::FAILED)
         .union(ParticleFlags::HAS_GOAL),
 ];
 const VELOCITIES: [[f32; 3]; 3] = [[1., 2., 3.], [-1., 0., 0.5], [0.25, -0.5, 0.]];
 const GOAL_POSITIONS: [[f32; 3]; 3] = [[4., 1., 0.], [1., 1., 1.], [-2., 0., 3.]];
+const GOAL_STIFFNESSES: [f32; 3] = [200., 0., -50.];
 const INITIAL_POSITIONS: [[f32; 3]; 3] = [[4., 0., 0.], [0., 4., 0.], [0., 0., 4.]];
 const DENSITIES: [f32; 3] = [500., 600., 700.];
 const SIZES: [f32; 3] = [0.2, 0.3, 0.4];
@@ -67,7 +73,7 @@ const VISCOSITIES_BULK: [f32; 3] = [4., 5., 6.];
 const BULK_MODULI: [f32; 3] = [5e4, 6e4, 7e4];
 const SAND_ALPHAS: [f32; 3] = [0.1, 0.2, 0.3];
 const COLLIDER_BITS: [u32; 3] = [1, 2, 0b101];
-const POSITIONS: [[f32; 3]; 3] = [[1.5, 1., 0.], [1., 1., 0.], [0.5, 1., 0.]];
+const POSITIONS: [[f32; 3]; 3] = [[0.5, 1., 0.], [1., 1., 0.], [1.5, 1., 0.]];
 const GRADIENT_COLUMNS: [[f32; 3]; 3] = [[1.1, 0., 0.], [0.1, 0.9, 0.], [0., 0., 1.]];
 
 fn globals() -> AnimatedGlobals {
@@ -152,6 +158,7 @@ fn second_frame() -> Vec<FrameBulk<'static>> {
             ints(FLAG_MASKS_AND_VALUES.map(|flags| flags.map(|flags| flags.bits()))),
         ),
         particle_bulk("b", P::Velocity, floats(VELOCITIES)),
+        particle_bulk("b", P::GoalStiffness, floats(GOAL_STIFFNESSES)),
         particle_bulk("b", P::GoalPosition, floats(GOAL_POSITIONS)),
         particle_bulk("b", P::InitialPosition, floats(INITIAL_POSITIONS)),
         particle_bulk("b", P::Density, floats(DENSITIES)),
@@ -208,7 +215,9 @@ fn initial_state(input_reader: &mut InputReader) -> IoState {
         .unwrap()
         .view_attr_mut::<attribute::Flags>()
         .unwrap();
-    flags[2] = u32_to_two_f32((ParticleFlags::IS_SOLID | ParticleFlags::FAILED).bits());
+    flags[2] = u32_to_two_f32(
+        (ParticleFlags::IS_SOLID | ParticleFlags::FAILED | ParticleFlags::USE_VISCOSITY).bits(),
+    );
     io_state
 }
 
@@ -320,6 +329,10 @@ fn assert_overwritten(io_state: &IoState, backend: &str) {
         ),
         (view::<attribute::BulkModulus>(io_state, "b"), BULK_MODULI),
         (view::<attribute::SandAlpha>(io_state, "b"), SAND_ALPHAS),
+        (
+            view::<attribute::GoalStiffness>(io_state, "b"),
+            GOAL_STIFFNESSES,
+        ),
     ] {
         assert_close(
             &scalars(attribute),
@@ -335,13 +348,18 @@ fn assert_overwritten(io_state: &IoState, backend: &str) {
 }
 
 fn assert_pulled_towards_goal(io_state: &IoState, backend: &str) {
-    let [velocity, ..] = view::<attribute::Velocity>(io_state, "b")[..] else {
+    let [stiff, slack, _] = view::<attribute::Velocity>(io_state, "b")[..] else {
         unreachable!()
     };
     assert!(
-        velocity[0] > VELOCITIES[0][0] + 2.,
-        "{backend}: {velocity:?} is not pulled towards the goal at {:?}",
+        stiff[0] > VELOCITIES[0][0] + 2.,
+        "{backend}: {stiff:?} is not pulled towards the goal at {:?}",
         GOAL_POSITIONS[0]
+    );
+    assert!(
+        slack[2] < VELOCITIES[1][2],
+        "{backend}: {slack:?} is pulled towards the goal at {:?} without stiffness",
+        GOAL_POSITIONS[1]
     );
 }
 

@@ -130,8 +130,8 @@ fn stiff_and_damped() {
         Vector4::new(1., 1., 1., 0.),
         Vector4::new(0., 0., 0., 0.),
     ];
-    let mut particle_flags = vec![ParticleFlags::HAS_GOAL | ParticleFlags::IS_ACTIVE; 4];
-    particle_flags.extend([ParticleFlags::IS_ACTIVE; 2]);
+    let mut particle_flags = vec![ParticleFlags::HAS_GOAL | ParticleFlags::IS_ACTIVE; 5];
+    particle_flags.push(ParticleFlags::IS_ACTIVE);
     let positions = [
         Vector3::new(0.1, 0.2, 0.3),
         Vector3::new(-0.5, 0.4, 0.),
@@ -147,20 +147,20 @@ fn stiff_and_damped() {
             collider_bits: 0,
         })
         .collect();
-    let goal_positions = [
-        Vector3::new(0.1, 0.2, 0.3),
-        Vector3::new(0.5, -0.4, 0.2),
-        Vector3::new(0.25, 0.25, 0.250001),
-        Vector3::new(0., 0., 0.),
-        Vector3::new(1., 1., 1.),
-        Vector3::new(-1., 2., 0.),
-    ];
+    let particle_goals = [
+        (Vector3::new(0.1, 0.2, 0.3), 1e3),
+        (Vector3::new(0.5, -0.4, 0.2), 1e4),
+        (Vector3::new(0.25, 0.25, 0.250001), 1e7),
+        (Vector3::new(0., 0., 0.), 0.),
+        (Vector3::new(1., 1., 1.), -1e4),
+        (Vector3::new(-1., 2., 0.), 1e4),
+    ]
+    .map(|(position, stiffness)| Goal {
+        position,
+        stiffness,
+    });
 
-    for (goal_stiffness, damping) in [(1e7, 0.), (1e4, 0.), (1e3, 50.), (-1e4, -100.)] {
-        let particle_goals = goal_positions.map(|position| Goal {
-            position,
-            stiffness: goal_stiffness,
-        });
+    for damping in [0., 50., -100.] {
         check(
             Settings {
                 workgroup_size: 64.try_into().unwrap(),
