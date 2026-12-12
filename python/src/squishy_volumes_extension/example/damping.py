@@ -44,7 +44,7 @@ def setup_example_damping(context: bpy.types.Context, damping: float):
     sv.set_modifier_input(cube.modifiers["Squishy Volumes Input"], "Random", 0.0)
     visualization = output_obj.modifiers["Squishy Volumes Output"]
     sv.set_modifier_input(visualization, "Display As", "Points")
-    sv.set_modifier_input(visualization, "Radius Scale", 0.1)
+    sv.set_modifier_input(visualization, "Scale", 0.1)
 
     stage_example(
         sim_obj,
