@@ -11,3 +11,5 @@ Squishy Volumes *records all input upfront* and [stores it on disk](../cache_fil
 
 > [!IMPORTANT]
 > *Animated* inputs must be within the *recording range*, see [recording](../simulation_baking/index.html#recording).
+
+We start with the [global inputs](./globals.html).

@@ -225,3 +225,21 @@ class SimulationScaleVideoTest(ParameterVideoTestCase):
 
     def test_parameter_videos_simulation_scale(self):
         self.render_sweep()
+
+
+class DampingVideoTest(ParameterVideoTestCase):
+    example = "Damping"
+    parameter = "damping"
+    values = (0.0, 1.0, 10.0)
+
+    def setUp(self):
+        super().setUp()
+        self.preferences = addon().get_preferences.get_preferences()
+        self.allowed_scaled_input = self.preferences.allow_scaled_input
+
+    def tearDown(self):
+        self.preferences.allow_scaled_input = self.allowed_scaled_input
+        super().tearDown()
+
+    def test_parameter_videos_damping(self):
+        self.render_sweep()

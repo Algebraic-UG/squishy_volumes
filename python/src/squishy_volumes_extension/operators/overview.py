@@ -110,6 +110,7 @@ class SCENE_OT_Squishy_Volumes_Add_Example_Simulation(
     simulation_scale: copied_property(
         Squishy_Volumes_Properties_Simulation, "simulation_scale"
     )
+    damping: copied_property(Squishy_Volumes_Properties_Simulation, "damping")
     geometric: bpy.props.BoolProperty(
         name="Scale Geometry Instead",
         description="""Keep the simulation scale at 1 and divide the geometry and grid node size
@@ -136,6 +137,9 @@ by the chosen value instead. The physics are the same either way.""",
             layout.prop(self, keyword)
         for option in self.option_keywords():
             layout.prop(self, option)
+        note = EXAMPLES_BY_NAME[self.startup_choice].note
+        if note is not None:
+            layout.label(text=note, icon="INFO")
         layout.prop(self, "new_scene")
 
     def run(self, context):

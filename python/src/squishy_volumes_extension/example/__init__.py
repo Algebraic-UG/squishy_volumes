@@ -24,6 +24,7 @@ import bpy
 from ..generator_parameters import DENSITY, FRICTION, POISSONS_RATIO, YOUNGS_MODULUS
 from .benchmark import EXAMPLE_BENCHMARK, setup_example_benchmark
 from .boing_block import EXAMPLE_BOING_BLOCK, setup_example_boing_block
+from .damping import EXAMPLE_DAMPING, setup_example_damping
 from .density import EXAMPLE_DENSITY, setup_example_density
 from .frames_per_second import (
     EXAMPLE_FRAMES_PER_SECOND,
@@ -48,6 +49,7 @@ class Example(NamedTuple):
     setup: Callable
     parameter: str | None = None
     options: tuple[str, ...] = ()
+    note: str | None = None
 
 
 EXAMPLES = [
@@ -124,6 +126,14 @@ The UI will be blocked for a few seconds.""",
         setup_example_simulation_scale,
         "simulation_scale",
         ("geometric",),
+    ),
+    Example(
+        EXAMPLE_DAMPING,
+        "A cube stretched by its object scale, springing back and oscillating "
+        "until the chosen damping calms it down.",
+        setup_example_damping,
+        "damping",
+        note='This enables the preference "Allow Scaled Input".',
     ),
 ]
 EXAMPLES_BY_NAME = {example.name: example for example in EXAMPLES}
