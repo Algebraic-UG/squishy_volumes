@@ -98,12 +98,12 @@ TODO
 
 [Damping](https://en.wikipedia.org/wiki/Damping) is a blunt but effective way of "calming things down".
 
-The value has to be postive.
+The value can't be negative.
 
-Squishy Volumes already does a good amount of "numerical damping" on it's own, but that becomes less as the grid node size is descreasing.
-It's sometimes a good idea to add some artifical damping back in.
+Squishy Volumes already does a good amount of "numerical damping" on its own, but that becomes less as the grid node size is decreasing.
+It's sometimes a good idea to add some artificial damping back in.
 
-Another very good use case is to have a material reach *equilibrium* quickly, which can be a pre-cursor to the actual scene we want.
+Another very good use case is to have a material reach *equilibrium* quickly, which can be a precursor to the actual scene we want.
 Meaning, we can start the scene with high damping and then cut it to zero once everything is settled.
 
 Here we see a cube that's spawned in twice elongated.
