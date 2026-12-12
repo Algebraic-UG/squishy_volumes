@@ -70,10 +70,6 @@ The material is the same!
 
 Note that we're not just moving the camera further away in the upper row, the block is big on the left and small on the right.
 
-### Domain
-
-TODO
-
 ## Animatables
 
 There are also some globals that can be animated!
@@ -89,10 +85,6 @@ By animating it we can add an interesting twist to our scene!
 <outlined-video src="gravity.mp4"></outlined-video>
 
 Here we just flipped the direction half-way through the scene.
-
-### Goal Stiffness
-
-TODO
 
 ### Damping
 
