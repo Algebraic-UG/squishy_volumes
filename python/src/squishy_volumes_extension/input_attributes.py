@@ -83,6 +83,10 @@ PARTICLE_GOAL_POSITION = InputAttribute(
     key="GoalPosition",
     name="sv_goal_position",
 )
+PARTICLE_GOAL_STIFFNESS = InputAttribute(
+    key="GoalStiffness",
+    name="sv_goal_stiffness",
+)
 PARTICLE_MASK = InputAttribute(
     key="Flags",
     name="sv_mask",
@@ -115,6 +119,7 @@ PARTICLE_ATTRIBUTES = (
     PARTICLE_BULK_MODULUS,
     PARTICLE_SAND_ALPHA,
     PARTICLE_GOAL_POSITION,
+    PARTICLE_GOAL_STIFFNESS,
 )
 FLAG_ATTRIBUTES = (
     PARTICLE_MASK,

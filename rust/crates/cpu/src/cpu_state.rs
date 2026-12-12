@@ -116,6 +116,7 @@ impl CpuState {
             .collect::<attribute::GoalPosition>()?
             .map(Into::into)
             .collect();
+        let goal_stiffnesses = io_state.collect::<attribute::GoalStiffness>()?.collect();
         let positions = io_state
             .collect::<attribute::Position>()?
             .map(Into::into)
@@ -155,6 +156,7 @@ impl CpuState {
             parameters,
             initial_positions,
             goal_positions,
+            goal_stiffnesses,
             positions,
             position_gradients,
             velocities,
@@ -177,6 +179,7 @@ impl CpuState {
             parameters,
             initial_positions,
             goal_positions,
+            goal_stiffnesses,
             positions,
             position_gradients,
             velocities,
@@ -272,6 +275,7 @@ impl CpuState {
                     ps.insert_attr::<a::GoalPosition>(
                         p.it(goal_positions).cloned().map(Into::into),
                     )?;
+                    ps.insert_attr::<a::GoalStiffness>(p.it(goal_stiffnesses).cloned())?;
                     Ok::<_, ParticleObjectError>(())
                 })()
                 .map_err(|error| error.attach_name(name))?;
@@ -493,6 +497,12 @@ fn apply_particle_bulk(
         FrameBulkParticles::GoalPosition => {
             overwrite_vectors(&mut particles.goal_positions, indices, bulk, inv_scale)?
         }
+        FrameBulkParticles::GoalStiffness => overwrite(
+            &mut particles.goal_stiffnesses,
+            indices,
+            bulk.assume_floats::<f32>()?,
+            |stiffness, value| *stiffness = value,
+        ),
     }
     Ok(())
 }

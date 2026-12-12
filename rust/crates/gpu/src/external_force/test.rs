@@ -45,8 +45,9 @@ fn check(
         |(flags, PositionAndColliderBits { position, .. }, velocity, goal)| {
             let to_goal = flags
                 .contains(ParticleFlags::HAS_GOAL)
-                .then(|| goal.xyz() - position);
-            apply_external_force(&velocity.xyz(), to_goal.as_ref(), &globals, time_step)
+                .then(|| goal.position - position);
+            let goal = to_goal.as_ref().map(|to_goal| (to_goal, goal.stiffness));
+            apply_external_force(&velocity.xyz(), goal, &globals, time_step)
         },
     )
     .collect();
@@ -84,19 +85,22 @@ fn simple() {
         };
         4
     ];
-    let particle_goals = vec![
-        Vector4::zeros(),
-        Vector4::zeros(),
-        Vector4::zeros(),
-        Vector4::new(1., 1., 1., 0.),
-    ];
+    let particle_goals = [
+        Vector3::zeros(),
+        Vector3::zeros(),
+        Vector3::zeros(),
+        Vector3::new(1., 1., 1.),
+    ]
+    .map(|position| Goal {
+        position,
+        stiffness: 1000.,
+    });
 
     let time_step = 0.01;
     let globals = AnimatedGlobals {
         gravity_x: 0.,
         gravity_y: 0.,
         gravity_z: -9.8,
-        goal_stiffness: 1000.,
         damping: 0.,
     };
 
@@ -143,16 +147,20 @@ fn stiff_and_damped() {
             collider_bits: 0,
         })
         .collect();
-    let particle_goals = vec![
-        Vector4::new(0.1, 0.2, 0.3, 0.),
-        Vector4::new(0.5, -0.4, 0.2, 0.),
-        Vector4::new(0.25, 0.25, 0.250001, 0.),
-        Vector4::new(0., 0., 0., 0.),
-        Vector4::new(1., 1., 1., 0.),
-        Vector4::new(-1., 2., 0., 0.),
+    let goal_positions = [
+        Vector3::new(0.1, 0.2, 0.3),
+        Vector3::new(0.5, -0.4, 0.2),
+        Vector3::new(0.25, 0.25, 0.250001),
+        Vector3::new(0., 0., 0.),
+        Vector3::new(1., 1., 1.),
+        Vector3::new(-1., 2., 0.),
     ];
 
     for (goal_stiffness, damping) in [(1e7, 0.), (1e4, 0.), (1e3, 50.), (-1e4, -100.)] {
+        let particle_goals = goal_positions.map(|position| Goal {
+            position,
+            stiffness: goal_stiffness,
+        });
         check(
             Settings {
                 workgroup_size: 64.try_into().unwrap(),
@@ -164,7 +172,6 @@ fn stiff_and_damped() {
                     gravity_x: 0.,
                     gravity_y: 0.,
                     gravity_z: -9.8,
-                    goal_stiffness,
                     damping,
                 },
                 particle_flags: &particle_flags,

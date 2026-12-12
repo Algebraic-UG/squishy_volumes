@@ -22,12 +22,11 @@ use super::*;
 
 const TIME_STEPS: [T; 4] = [1e-4, 1e-3, 1e-2, 1e-1];
 
-fn globals(gravity_z: f32, goal_stiffness: f32, damping: f32) -> AnimatedGlobals {
+fn globals(gravity_z: f32, damping: f32) -> AnimatedGlobals {
     AnimatedGlobals {
         gravity_x: 0.,
         gravity_y: 0.,
         gravity_z,
-        goal_stiffness,
         damping,
     }
 }
@@ -38,9 +37,20 @@ struct Particle {
 }
 
 impl Particle {
-    fn step(&mut self, goal: &Vector3<T>, globals: &AnimatedGlobals, time_step: T) {
+    fn step(
+        &mut self,
+        goal: &Vector3<T>,
+        goal_stiffness: f32,
+        globals: &AnimatedGlobals,
+        time_step: T,
+    ) {
         let to_goal = goal - self.position;
-        self.velocity = apply_external_force(&self.velocity, Some(&to_goal), globals, time_step);
+        self.velocity = apply_external_force(
+            &self.velocity,
+            Some((&to_goal, goal_stiffness)),
+            globals,
+            time_step,
+        );
         self.position += self.velocity * time_step;
     }
 
@@ -52,7 +62,7 @@ impl Particle {
 
 #[test]
 fn gravity_alone_accelerates_uniformly() {
-    let globals = globals(-9.8, 0., 0.);
+    let globals = globals(-9.8, 0.);
     let velocity = Vector3::new(1., -2., 0.5);
     for time_step in TIME_STEPS {
         let expected = velocity + Vector3::new(0., 0., -9.8) * time_step;
@@ -65,7 +75,7 @@ fn gravity_alone_accelerates_uniformly() {
 fn global_damping_never_reverses_the_velocity() {
     let velocity = Vector3::new(1., -2., 0.5);
     for damping in [0.1, 1., 10., 1e3, 1e6] {
-        let globals = globals(0., 0., damping);
+        let globals = globals(0., damping);
         for time_step in TIME_STEPS {
             let damped = apply_external_force(&velocity, None, &globals, time_step);
             let ratio = damped.dot(&velocity) / velocity.norm_squared();
@@ -81,7 +91,7 @@ fn global_damping_never_reverses_the_velocity() {
 #[test]
 fn global_damping_decays_exponentially() {
     let damping: f32 = 3.;
-    let globals = globals(0., 0., damping);
+    let globals = globals(0., damping);
     let duration: T = 1.;
     let time_step = 1e-4;
     let mut velocity = Vector3::new(1., -2., 0.5);
@@ -100,7 +110,7 @@ fn global_damping_decays_exponentially() {
 fn stiff_goal_springs_never_gain_energy() {
     let goal = Vector3::new(0.3, -0.1, 0.2);
     for goal_stiffness in [1e3, 1e5, 1e7, 1e9] {
-        let globals = globals(0., goal_stiffness, 0.);
+        let globals = globals(0., 0.);
         for time_step in TIME_STEPS {
             let mut particle = Particle {
                 position: goal + Vector3::new(0.05, -0.02, 0.01),
@@ -108,7 +118,7 @@ fn stiff_goal_springs_never_gain_energy() {
             };
             let mut energy = particle.energy(&goal, T::from(goal_stiffness));
             for _ in 0..100 {
-                particle.step(&goal, &globals, time_step);
+                particle.step(&goal, goal_stiffness, &globals, time_step);
                 let next = particle.energy(&goal, T::from(goal_stiffness));
                 assert!(
                     next <= energy * (1. + 1e-4),
@@ -122,12 +132,23 @@ fn stiff_goal_springs_never_gain_energy() {
 
 #[test]
 fn goal_spring_is_linear_in_the_offset_even_at_the_goal() {
-    let globals = globals(-9.8, 1e4, 1.);
+    let globals = globals(-9.8, 1.);
+    let goal_stiffness = 1e4;
     let time_step: T = 1e-2;
     let velocity = Vector3::new(0.7, -0.4, 0.3);
-    let at_goal = apply_external_force(&velocity, Some(&Vector3::zeros()), &globals, time_step);
+    let at_goal = apply_external_force(
+        &velocity,
+        Some((&Vector3::zeros(), goal_stiffness)),
+        &globals,
+        time_step,
+    );
     let pull = |offset: Vector3<T>| {
-        apply_external_force(&velocity, Some(&offset), &globals, time_step) - at_goal
+        apply_external_force(
+            &velocity,
+            Some((&offset, goal_stiffness)),
+            &globals,
+            time_step,
+        ) - at_goal
     };
     let directions = [
         Vector3::new(0.1, 0.2, -0.3),
@@ -155,11 +176,20 @@ fn negative_stiffness_and_damping_act_as_zero() {
     let velocity = Vector3::new(0.7, -0.4, 0.3);
     let to_goal = Vector3::new(0.1, 0.2, -0.3);
     let time_step = 1e-2;
-    let without =
-        apply_external_force(&velocity, Some(&to_goal), &globals(-9.8, 0., 0.), time_step);
+    let without = apply_external_force(
+        &velocity,
+        Some((&to_goal, 0.)),
+        &globals(-9.8, 0.),
+        time_step,
+    );
     for (goal_stiffness, damping) in [(-1e4, 0.), (0., -100.), (-1e4, -150.)] {
-        let negative = globals(-9.8, goal_stiffness, damping);
-        let actual = apply_external_force(&velocity, Some(&to_goal), &negative, time_step);
+        let negative = globals(-9.8, damping);
+        let actual = apply_external_force(
+            &velocity,
+            Some((&to_goal, goal_stiffness)),
+            &negative,
+            time_step,
+        );
         assert_eq!(without, actual);
     }
 }

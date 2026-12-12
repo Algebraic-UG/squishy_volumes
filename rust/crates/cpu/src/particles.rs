@@ -33,6 +33,7 @@ pub struct Particles {
 
     pub initial_positions: Vec<Vector3<f32>>,
     pub goal_positions: Vec<Vector3<f32>>,
+    pub goal_stiffnesses: Vec<f32>,
 
     pub positions: Vec<Vector3<f32>>,
     pub position_gradients: Vec<Matrix3<f32>>,

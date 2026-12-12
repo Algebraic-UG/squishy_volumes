@@ -20,6 +20,5 @@ struct AnimatedGlobals {
     gravity_x: f32,
     gravity_y: f32,
     gravity_z: f32,
-    goal_stiffness: f32,
     damping: f32,
 }

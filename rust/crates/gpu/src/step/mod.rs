@@ -140,7 +140,7 @@ pub struct VariableParticleInputData<'a> {
 pub struct InputData<'a> {
     pub globals: AnimatedGlobals,
 
-    pub particle_goals: &'a [Vector4<f32>],
+    pub particle_goals: &'a [Goal],
 
     pub variable_particle_input: VariableParticleInputData<'a>,
 

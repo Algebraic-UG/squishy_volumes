@@ -65,15 +65,14 @@ struct PendingParticleUpdate {
 }
 
 struct HostUpdate {
-    vectors: HostVectors,
     offset: usize,
-    values: Vec<[f32; 3]>,
+    values: HostValues,
 }
 
-#[derive(Clone, Copy)]
-enum HostVectors {
-    InitialPositions,
-    GoalPositions,
+enum HostValues {
+    InitialPositions(Vec<[f32; 3]>),
+    GoalPositions(Vec<[f32; 3]>),
+    GoalStiffnesses(Vec<f32>),
 }
 
 #[derive(Clone, Copy)]
@@ -121,6 +120,7 @@ pub struct GpuState {
 
     initial_positions: Vec<[f32; 3]>,
     goal_positions: Vec<[f32; 3]>,
+    goal_stiffnesses: Vec<f32>,
 
     profile_data_csv_writer: Option<ProfileDataCsvWriter>,
 }
@@ -324,6 +324,10 @@ impl GpuState {
             .collect::<attribute::GoalPosition>()
             .map_err(SolverError::ReadState)?
             .collect();
+        let goal_stiffnesses: Vec<f32> = io_state
+            .collect::<attribute::GoalStiffness>()
+            .map_err(SolverError::ReadState)?
+            .collect();
 
         let variable_particle_input_backup =
             VariableParticleInputBackup::new(&mut io_state).map_err(SolverError::ReadState)?;
@@ -344,9 +348,13 @@ impl GpuState {
             let indirect_grid_nodes =
                 Allocation::new(device, "indirect_grid_nodes", &[Indirect::default()])?;
 
-            let particle_goals: Vec<Vector4<f32>> = goal_positions
+            let particle_goals: Vec<Goal> = goal_positions
                 .iter()
-                .map(|p| Vector3::from(*p).push(0.))
+                .zip(&goal_stiffnesses)
+                .map(|(position, stiffness)| Goal {
+                    position: Vector3::from(*position),
+                    stiffness: *stiffness,
+                })
                 .collect();
             let particle_goals = Allocation::new(device, "particle_goals", &particle_goals)?;
             let variable_particle_input = variable_particle_input_backup.to_data(device)?;
@@ -400,6 +408,7 @@ impl GpuState {
             variable_particle_input_backup,
             initial_positions,
             goal_positions,
+            goal_stiffnesses,
             profile_data_csv_writer,
         })
     }
@@ -727,17 +736,18 @@ impl GpuState {
                 .collect()
         };
         self.time_step_history = latest_time_step_limits(&history).to_vec();
-        for HostUpdate {
-            vectors,
-            offset,
-            values,
-        } in pending_input.host_updates
-        {
-            let vectors = match vectors {
-                HostVectors::InitialPositions => &mut self.initial_positions,
-                HostVectors::GoalPositions => &mut self.goal_positions,
-            };
-            vectors[offset..offset + values.len()].copy_from_slice(&values);
+        for HostUpdate { offset, values } in pending_input.host_updates {
+            match values {
+                HostValues::InitialPositions(values) => {
+                    copy_at(&mut self.initial_positions, offset, &values)
+                }
+                HostValues::GoalPositions(values) => {
+                    copy_at(&mut self.goal_positions, offset, &values)
+                }
+                HostValues::GoalStiffnesses(values) => {
+                    copy_at(&mut self.goal_stiffnesses, offset, &values)
+                }
+            }
         }
         self.animated_globals = pending_input.animated_globals;
         self.step_input.globals = pending_input.globals;
@@ -790,6 +800,7 @@ impl GpuState {
                         self.initial_positions[r()].iter().copied(),
                     )?;
                     pt.insert_attr::<a::GoalPosition>(self.goal_positions[r()].iter().copied())?;
+                    pt.insert_attr::<a::GoalStiffness>(self.goal_stiffnesses[r()].iter().copied())?;
 
                     pt.insert_attr::<a::Flags>(
                         ps.flags[r()].iter().map(|flag| u32_to_two_f32(flag.0)),
@@ -1353,9 +1364,8 @@ impl UpdateSink<'_> {
         self.push_masked(target, bytemuck::cast_slice(values), None)
     }
 
-    fn push_host(&mut self, vectors: HostVectors, values: Vec<[f32; 3]>) {
+    fn push_host(&mut self, values: HostValues) {
         self.host_updates.push(HostUpdate {
-            vectors,
             offset: self.offset,
             values,
         });
@@ -1404,6 +1414,10 @@ fn pending_updates(
     };
     let inv_scale = 1. / header.consts.simulation_scale;
     pending_particle_updates(&mut sink, inv_scale, attribute, bulk)
+}
+
+fn copy_at<T: Copy>(target: &mut [T], offset: usize, values: &[T]) {
+    target[offset..offset + values.len()].copy_from_slice(values);
 }
 
 fn scaled_vectors(
@@ -1525,14 +1539,29 @@ fn pending_particle_updates(
         FrameBulkParticles::GoalPosition => {
             let goals = scaled_vectors(bulk, inv_scale)?;
             sink.push((ParticleBuffer::Goals, VECTOR_LAYOUT), &goals)?;
-            sink.push_host(HostVectors::GoalPositions, goals);
+            sink.push_host(HostValues::GoalPositions(goals));
+            Ok(())
+        }
+        FrameBulkParticles::GoalStiffness => {
+            let stiffnesses = bulk.assume_floats::<f32>()?;
+            sink.push(
+                (
+                    ParticleBuffer::Goals,
+                    WordLayout {
+                        stride: words::<Goal>(),
+                        first: word_offset(std::mem::offset_of!(Goal, stiffness)),
+                        words: 1,
+                    },
+                ),
+                stiffnesses,
+            )?;
+            sink.push_host(HostValues::GoalStiffnesses(stiffnesses.to_vec()));
             Ok(())
         }
         FrameBulkParticles::InitialPosition => {
-            sink.push_host(
-                HostVectors::InitialPositions,
-                scaled_vectors(bulk, inv_scale)?,
-            );
+            sink.push_host(HostValues::InitialPositions(scaled_vectors(
+                bulk, inv_scale,
+            )?));
             Ok(())
         }
     }

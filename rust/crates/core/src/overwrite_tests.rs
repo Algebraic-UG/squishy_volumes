@@ -75,7 +75,6 @@ fn globals() -> AnimatedGlobals {
         gravity_x: 0.,
         gravity_y: 0.,
         gravity_z: -9.81,
-        goal_stiffness: 100.,
         damping: 0.,
     }
 }
