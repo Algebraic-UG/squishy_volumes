@@ -66,7 +66,8 @@ class InputTestCase(AddonTestCase):
 class AddParticlesTest(InputTestCase):
     def setUp(self):
         super().setUp()
-        self.output_obj = api().add_input(self.sim_obj, self.ball, api().PARTICLES)
+        api().add_input(self.sim_obj, self.ball, api().PARTICLES)
+        self.output_obj = api().add_output(self.sim_obj, self.ball)
 
     def test_makes_the_object_an_input(self):
         self.assertEqual(api().input_objects(self.sim_obj), [self.ball])
@@ -111,14 +112,13 @@ class AddColliderTest(InputTestCase):
     def test_generates_a_collider_without_output(self):
         objects_before = set(bpy.data.objects)
 
-        output_obj = api().add_input(self.sim_obj, self.ball, api().COLLIDER)
+        api().add_input(self.sim_obj, self.ball, api().COLLIDER)
 
-        self.assertIsNone(output_obj)
         self.assertEqual(set(bpy.data.objects), objects_before)
         self.assertEqual(self.ball.squishy_volumes.input_type, "Collider")
         [collider_group] = node_groups(self.ball)
         particles = add_mesh_object("Particles")
-        api().add_input(self.sim_obj, particles, api().PARTICLES, output_object=False)
+        api().add_input(self.sim_obj, particles, api().PARTICLES)
         self.assertNotIn(collider_group, node_groups(particles))
         self.assertEqual(len(self.ball.squishy_volumes.alembic_attributes), 0)
 
@@ -130,16 +130,17 @@ class AddInputOptionsTest(InputTestCase):
         self.assertEqual(len(self.ball.modifiers), 0)
         self.assertEqual(api().input_objects(self.sim_obj), [self.ball])
 
-    def test_without_output_object(self):
+    def test_adds_no_output(self):
         objects_before = set(bpy.data.objects)
 
-        output_obj = api().add_input(self.sim_obj, self.ball, output_object=False)
+        api().add_input(self.sim_obj, self.ball)
 
-        self.assertIsNone(output_obj)
         self.assertEqual(set(bpy.data.objects), objects_before)
 
-    def test_without_default_visualization(self):
-        output_obj = api().add_input(
+    def test_output_without_default_visualization(self):
+        api().add_input(self.sim_obj, self.ball)
+
+        output_obj = api().add_output(
             self.sim_obj, self.ball, default_visualization=False
         )
 
@@ -147,15 +148,12 @@ class AddInputOptionsTest(InputTestCase):
 
 
 class AddInputAgainTest(InputTestCase):
-    def test_adds_another_output_without_another_generator(self):
-        first_output = api().add_input(self.sim_obj, self.ball)
+    def test_keeps_the_generator_when_adding_without_generation(self):
+        api().add_input(self.sim_obj, self.ball)
         generators = node_groups(self.ball)
 
-        second_output = api().add_input(
-            self.sim_obj, self.ball, default_generation=False
-        )
+        api().add_input(self.sim_obj, self.ball, default_generation=False)
 
-        self.assertNotEqual(second_output, first_output)
         self.assertEqual(node_groups(self.ball), generators)
         self.assertEqual(api().input_objects(self.sim_obj), [self.ball])
 
@@ -196,11 +194,11 @@ class RemoveInputTest(InputTestCase):
 class CopyAlembicAttributesTest(InputTestCase):
     def setUp(self):
         super().setUp()
-        api().add_input(self.sim_obj, self.ball, output_object=False)
+        api().add_input(self.sim_obj, self.ball)
         for attribute in self.ball.squishy_volumes.alembic_attributes:
             attribute.enabled = attribute.name in {"Velocity", "Density"}
         self.other_ball = add_mesh_object("Other Ball")
-        api().add_input(self.sim_obj, self.other_ball, output_object=False)
+        api().add_input(self.sim_obj, self.other_ball)
         self.ground = add_mesh_object("Ground")
         api().add_input(self.sim_obj, self.ground, api().COLLIDER)
 

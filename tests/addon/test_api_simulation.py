@@ -170,7 +170,8 @@ class CloneSimulationTest(AddonTestCase):
         self.assertEqual(api().input_objects(self.source), [self.source_input])
 
     def test_copies_the_outputs_to_read_the_clone_cache(self):
-        source_output = api().add_input(self.source, self.source_input)
+        api().add_input(self.source, self.source_input)
+        source_output = api().add_output(self.source, self.source_input)
 
         clone = api().clone_simulation(self.source)
 

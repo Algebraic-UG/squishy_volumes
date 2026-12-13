@@ -98,9 +98,20 @@ class SCENE_OT_Squishy_Volumes_Add_Input_Objects(
                 obj,
                 new_input.input_type,
                 default_generation=new_input.add_default_generation,
-                output_object=new_input.add_output_object,
-                default_visualization=new_input.add_default_visualization,
             )
+            obj.squishy_volumes.add_output_object = new_input.add_output_object
+            obj.squishy_volumes.add_default_visualization = (
+                new_input.add_default_visualization
+            )
+            if (
+                new_input.input_type == INPUT_TYPE_PARTICLES
+                and new_input.add_output_object
+            ):
+                api.add_output(
+                    sim_obj,
+                    obj,
+                    default_visualization=new_input.add_default_visualization,
+                )
             added.append(obj.name)
         force_ui_redraw()
         self.report({"INFO"}, f"Added {', '.join(added)} to {sim_obj.name}.")

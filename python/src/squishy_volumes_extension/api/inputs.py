@@ -68,9 +68,7 @@ def add_input(
     input_type: str = PARTICLES,
     *,
     default_generation: bool = True,
-    output_object: bool = True,
-    default_visualization: bool = True,
-) -> bpy.types.Object | None:
+) -> None:
     if input_type not in GENERATORS:
         raise InvalidInput(f"Unknown input type {input_type}")
     problem = input_problem(obj)
@@ -80,19 +78,12 @@ def add_input(
     input_props = obj.squishy_volumes
     input_props.input_type = input_type
     input_props.add_default_generation = default_generation
-    input_props.add_output_object = output_object
-    input_props.add_default_visualization = default_visualization
     input_props.uuid = sim_obj.squishy_volumes.uuid
 
     if default_generation:
         _add_default_generation(sim_obj, obj)
-    if input_type != PARTICLES:
-        return None
-
-    reset_alembic_attributes(obj)
-    if not output_object:
-        return None
-    return add_output(sim_obj, obj, default_visualization=default_visualization)
+    if input_type == PARTICLES:
+        reset_alembic_attributes(obj)
 
 
 def add_output(

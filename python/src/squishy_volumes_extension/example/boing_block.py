@@ -40,7 +40,8 @@ def setup_example_boing_block(context: bpy.types.Context):
         scale=(1, 1, 1),
         rotation=(0, 0, 0),
     )
-    output_obj = sv.add_input(sim_obj, context.active_object, sv.PARTICLES)
+    sv.add_input(sim_obj, context.active_object, sv.PARTICLES)
+    output_obj = sv.add_output(sim_obj, context.active_object)
     sv.set_modifier_input(output_obj.modifiers["Squishy Volumes Output"], "Scale", 0.1)
 
     bpy.ops.mesh.primitive_plane_add(

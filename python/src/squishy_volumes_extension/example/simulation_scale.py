@@ -38,7 +38,8 @@ def setup_example_simulation_scale(
 
     bpy.ops.mesh.primitive_cube_add(size=2 * geometry_scale, location=(0, 0, 0))
     cube = context.active_object
-    output_obj = sv.add_input(sim_obj, cube, sv.PARTICLES)
+    sv.add_input(sim_obj, cube, sv.PARTICLES)
+    output_obj = sv.add_output(sim_obj, cube)
     generator = cube.modifiers["Squishy Volumes Input"]
     sv.set_modifier_input(generator, "Young's Modulus", YOUNGS_MODULUS_MPA)
     sv.set_modifier_input(generator, "Random", 0.0)
