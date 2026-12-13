@@ -53,7 +53,7 @@ def setup_example_gravity(
     bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0, 0, 2))
     fluid = context.active_object
     sv.add_input(sim_obj, fluid, sv.PARTICLES)
-    output_obj = sv.add_output(sim_obj, fluid)
+    output_obj = sv.add_output(fluid)
     sv.set_modifier_input(fluid.modifiers["Squishy Volumes Input"], "Type", "Fluid")
     visualization = output_obj.modifiers["Squishy Volumes Output"]
     sv.set_modifier_input(visualization, "Display As", "Reconstructed")

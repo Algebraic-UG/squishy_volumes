@@ -67,7 +67,7 @@ class AddParticlesTest(InputTestCase):
     def setUp(self):
         super().setUp()
         api().add_input(self.sim_obj, self.ball, api().PARTICLES)
-        self.output_obj = api().add_output(self.sim_obj, self.ball)
+        self.output_obj = api().add_output(self.ball)
 
     def test_makes_the_object_an_input(self):
         self.assertEqual(api().input_objects(self.sim_obj), [self.ball])
@@ -140,9 +140,7 @@ class AddInputOptionsTest(InputTestCase):
     def test_output_without_default_visualization(self):
         api().add_input(self.sim_obj, self.ball)
 
-        output_obj = api().add_output(
-            self.sim_obj, self.ball, default_visualization=False
-        )
+        output_obj = api().add_output(self.ball, default_visualization=False)
 
         self.assertEqual(node_groups(output_obj), [])
 

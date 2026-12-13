@@ -52,7 +52,7 @@ class BakeTestCase(AddonTestCase):
         self.sim_obj.squishy_volumes.max_giga_bytes_on_disk = 1.0
         cube = add_primitive(bpy.ops.mesh.primitive_cube_add, size=2)
         api().add_input(self.sim_obj, cube, api().PARTICLES)
-        api().add_output(self.sim_obj, cube)
+        api().add_output(cube)
         plane = add_primitive(
             bpy.ops.mesh.primitive_plane_add, size=10, location=(0, 0, -2)
         )

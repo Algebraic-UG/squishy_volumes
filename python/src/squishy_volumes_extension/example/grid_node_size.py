@@ -60,7 +60,7 @@ def add_particles(sim_obj: bpy.types.Object, obj: bpy.types.Object):
     import squishy_volumes as sv
 
     sv.add_input(sim_obj, obj, sv.PARTICLES)
-    sv.add_output(sim_obj, obj)
+    sv.add_output(obj)
     generator = obj.modifiers["Squishy Volumes Input"]
     sv.set_modifier_input(generator, "Random", 0.0)
     for attribute in obj.squishy_volumes.alembic_attributes:

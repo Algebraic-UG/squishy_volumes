@@ -125,7 +125,7 @@ def show_backface_culling(
 
 
 def add_drivers(obj: bpy.types.Object) -> list[bpy.types.Modifier]:
-    sim_obj = _simulation_of(obj)
+    sim_obj = simulation_of(obj)
     require_editable(obj)
     driven = [
         modifier
@@ -192,7 +192,7 @@ def _require_mesh(obj: bpy.types.Object):
         raise InvalidInput(f"{obj.name} is not a mesh")
 
 
-def _simulation_of(obj: bpy.types.Object) -> bpy.types.Object:
+def simulation_of(obj: bpy.types.Object) -> bpy.types.Object:
     uuid = obj.squishy_volumes.uuid
     for sim_obj in get_simulation_objects():
         if uuid and sim_obj.squishy_volumes.uuid == uuid and sim_obj != obj:

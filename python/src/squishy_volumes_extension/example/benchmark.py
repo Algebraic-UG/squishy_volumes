@@ -48,7 +48,7 @@ def setup_example_benchmark(context: bpy.types.Context):
         )
         monkey = context.active_object
         sv.add_input(sim_obj, monkey, sv.PARTICLES)
-        output_obj = sv.add_output(sim_obj, monkey)
+        output_obj = sv.add_output(monkey)
         sv.set_modifier_input(
             output_obj.modifiers["Squishy Volumes Output"], "Scale", 0.05
         )
