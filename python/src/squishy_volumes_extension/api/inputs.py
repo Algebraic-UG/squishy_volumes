@@ -23,6 +23,7 @@ import bpy
 from ..assets import (
     create_geometry_nodes_generate_collider,
     create_geometry_nodes_generate_particles,
+    create_geometry_nodes_skin,
     create_geometry_nodes_visualize_particles,
 )
 from ..errors import InvalidInput
@@ -35,10 +36,26 @@ from ..properties import (
 )
 from ..util import copy_simple_property_group
 from .cache_files import output_cache_file
-from .tools import add_modifier_drivers, simulation_of
+from .tools import (
+    MODIFIER_PREFIX,
+    add_modifier_drivers,
+    require_editable,
+    set_modifier_input,
+    simulation_of,
+)
 
 PARTICLES = INPUT_TYPE_PARTICLES
 COLLIDER = INPUT_TYPE_COLLIDER
+GEOMETRY_NODES_TYPES = {
+    "MESH",
+    "CURVE",
+    "FONT",
+    "CURVES",
+    "POINTCLOUD",
+    "VOLUME",
+    "GREASEPENCIL",
+    "EMPTY",
+}
 GENERATORS = {
     PARTICLES: create_geometry_nodes_generate_particles,
     COLLIDER: create_geometry_nodes_generate_collider,
@@ -103,6 +120,23 @@ def add_output(
         modifier = output_obj.modifiers.new("Squishy Volumes Output", type="NODES")
         modifier.node_group = create_geometry_nodes_visualize_particles()
     return output_obj
+
+
+def add_skin(obj: bpy.types.Object, input_obj: bpy.types.Object) -> bpy.types.Modifier:
+    if obj.type not in GEOMETRY_NODES_TYPES:
+        raise InvalidInput(f"{obj.name} can't take a geometry nodes modifier")
+    require_editable(obj)
+    node_group = create_geometry_nodes_skin()
+    sequence = add_output(input_obj, default_visualization=False)
+    sequence.name = f"{input_obj.name} - Skin Sequence"
+    reference = add_output(input_obj, still=True, default_visualization=False)
+    reference.name = f"{input_obj.name} - Skin Reference"
+
+    modifier = obj.modifiers.new(f"{MODIFIER_PREFIX} Skin", "NODES")
+    modifier.node_group = node_group
+    set_modifier_input(modifier, "Sequence", sequence)
+    set_modifier_input(modifier, "Reference", reference)
+    return modifier
 
 
 def remove_input(obj: bpy.types.Object):

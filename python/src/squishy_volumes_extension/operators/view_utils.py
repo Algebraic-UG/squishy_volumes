@@ -20,6 +20,12 @@
 import bpy
 
 from .. import api
+from ..api.inputs import GEOMETRY_NODES_TYPES
+from ..properties import (
+    INPUT_TYPE_PARTICLES,
+    get_input_objects_with_uuid,
+    get_simulation_objects,
+)
 from ..registration import class_registration
 from .operator_base import ReportingOperator
 
@@ -116,9 +122,110 @@ Change the material's color to taste."""
         return {"FINISHED"}
 
 
+SKIN_ATTRIBUTES = ("Position Gradient",)
+skin_input_items = []
+
+
+def particle_inputs() -> list[tuple[bpy.types.Object, bpy.types.Object]]:
+    return [
+        (sim_obj, input_obj)
+        for sim_obj in get_simulation_objects()
+        for input_obj in get_input_objects_with_uuid(sim_obj.squishy_volumes.uuid)
+        if input_obj.squishy_volumes.input_type == INPUT_TYPE_PARTICLES
+    ]
+
+
+def update_skin_input_items(_operator, _context):
+    skin_input_items[:] = [
+        (input_obj.name, f"{input_obj.name} in {sim_obj.name}", "")
+        for sim_obj, input_obj in particle_inputs()
+    ]
+    return skin_input_items
+
+
+def missing_skin_attributes(input_obj: bpy.types.Object) -> list:
+    return [
+        attribute
+        for attribute in input_obj.squishy_volumes.alembic_attributes
+        if attribute.name in SKIN_ATTRIBUTES and not attribute.enabled
+    ]
+
+
+class OBJECT_OT_Squishy_Volumes_Add_Skin(ReportingOperator, bpy.types.Operator):
+    bl_idname = "object.squishy_volumes_add_skin"
+    bl_label = "Squishy Volumes Add Skin"
+    bl_description = """Let the active object move with the particles of an input.
+
+This adds two outputs of the input: a sequence and a still of the first frame.
+A geometry nodes modifier at the end of the stack then moves every point
+with its nearest particle in the still."""
+    bl_options = {"REGISTER", "UNDO"}  # noqa: RUF012
+
+    input_name: bpy.props.EnumProperty(
+        name="Input",
+        description="The particle input whose particles move the skin.",
+        items=update_skin_input_items,
+    )
+    enable_attributes: bpy.props.BoolProperty(
+        name="Enable Output Attributes",
+        description="Write the position gradients the skin needs. "
+        "This only takes effect after recording and baking again.",
+        default=True,
+    )
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return (
+            obj is not None
+            and obj.type in GEOMETRY_NODES_TYPES
+            and obj.is_editable
+            and bool(particle_inputs())
+        )
+
+    def invoke(self, context, _):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def draw(self, context):
+        assert isinstance(self.layout, bpy.types.UILayout)
+        self.layout.prop(self, "input_name")
+        missing = missing_skin_attributes(bpy.data.objects[self.input_name])
+        if missing:
+            self.layout.label(
+                text=f"The input doesn't write {', '.join(a.name for a in missing)}.",
+                icon="ERROR",
+            )
+            self.layout.prop(self, "enable_attributes")
+
+    def run(self, context):
+        obj = context.active_object
+        input_obj = bpy.data.objects[self.input_name]
+        api.add_skin(obj, input_obj)
+        missing = missing_skin_attributes(input_obj)
+        if missing and self.enable_attributes:
+            for attribute in missing:
+                attribute.enabled = True
+            self.report(
+                {"WARNING"},
+                f"Enabled the output attributes of {input_obj.name}, "
+                "record and bake again for the skin to stretch and rotate.",
+            )
+            return {"FINISHED"}
+        if missing:
+            self.report(
+                {"WARNING"},
+                f"{input_obj.name} doesn't write the position gradients, "
+                "so the skin only moves along.",
+            )
+            return {"FINISHED"}
+        self.report({"INFO"}, f"Skinned {obj.name} with {input_obj.name}")
+        return {"FINISHED"}
+
+
 classes = [
     OBJECT_OT_Squishy_Volumes_Restrict_View,
     OBJECT_OT_Squishy_Volumes_Backface_Culling,
+    OBJECT_OT_Squishy_Volumes_Add_Skin,
 ]
 
 
@@ -136,7 +243,11 @@ def menu_func_backface_culling(self, _context):
     )
 
 
-menu_funcs = [menu_func_restrict_view, menu_func_backface_culling]
+def menu_func_add_skin(self, _context):
+    self.layout.operator(OBJECT_OT_Squishy_Volumes_Add_Skin.bl_idname, icon="MODIFIER")
+
+
+menu_funcs = [menu_func_restrict_view, menu_func_backface_culling, menu_func_add_skin]
 
 
 register_view_utils, unregister_view_utils = class_registration(classes, menu_funcs)
