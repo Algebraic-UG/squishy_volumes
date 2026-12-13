@@ -21,6 +21,8 @@ import bpy
 from .. import api
 from ..properties import (
     INPUT_TYPE_PARTICLES,
+    OUTPUT_SEQUENCE,
+    OUTPUT_STILL,
     Squishy_Volumes_Properties_Input,
     add_fields_from,
 )
@@ -164,6 +166,56 @@ Note that this does not delete the object or remove the input modifier."""
         return {"FINISHED"}
 
 
+class OBJECT_OT_Squishy_Volumes_Add_Output(SimulationOperator, bpy.types.Operator):
+    bl_idname = "object.squishy_volumes_add_output"
+    bl_label = "Add Output"
+    bl_description = """Add another output object that loads the simulated frames of this input.
+
+A sequence follows the scene frame, a still shows a single simulated frame."""
+    bl_options = {"REGISTER", "UNDO"}  # noqa: RUF012
+
+    name: bpy.props.StringProperty()
+    kind: bpy.props.EnumProperty(
+        items=[
+            (OUTPUT_SEQUENCE, "Sequence", "Follow the scene frame"),
+            (OUTPUT_STILL, "Still", "Show a single simulated frame"),
+        ],
+        name="Kind",
+        default=OUTPUT_SEQUENCE,
+    )
+    offset: bpy.props.IntProperty(
+        name="Offset",
+        description="""Frames counted from the recorded capture start.
+A sequence shows the simulated frame "scene frame - start + offset".
+A still always shows the simulated frame "offset",
+which the scene shows at frame "start + offset".""",
+    )
+    add_default_visualization: bpy.props.BoolProperty(
+        name="Add Default Visualization", default=True
+    )
+
+    def run(self, context):
+        output_obj = api.add_output(
+            self.sim_obj,
+            named_object(self.name),
+            still=self.kind == OUTPUT_STILL,
+            offset=self.offset,
+            default_visualization=self.add_default_visualization,
+        )
+        self.report({"INFO"}, f"Added {output_obj.name}.")
+        return {"FINISHED"}
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def draw(self, context):
+        assert isinstance(self.layout, bpy.types.UILayout)
+        self.layout.label(text=f"{self.name} in {self.sim_obj.name}")
+        self.layout.prop(self, "kind")
+        self.layout.prop(self, "offset")
+        self.layout.prop(self, "add_default_visualization")
+
+
 class OBJECT_OT_Squishy_Volumes_Copy_Alembic_Attributes(
     ReportingOperator, bpy.types.Operator
 ):
@@ -192,6 +244,7 @@ classes = [
     SCENE_UL_Squishy_Volumes_Particle_Input_Object_List,
     SCENE_OT_Squishy_Volumes_Add_Input_Objects,
     OBJECT_OT_Squishy_Volumes_Remove_Input_Object,
+    OBJECT_OT_Squishy_Volumes_Add_Output,
     OBJECT_OT_Squishy_Volumes_Copy_Alembic_Attributes,
 ]
 

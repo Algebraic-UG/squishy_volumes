@@ -21,6 +21,7 @@ import bpy
 from ..bridge import versioned_panel_label
 from ..get_preferences import first_run_setup_pending, get_preferences
 from ..operators.input_output import (
+    OBJECT_OT_Squishy_Volumes_Add_Output,
     OBJECT_OT_Squishy_Volumes_Copy_Alembic_Attributes,
     OBJECT_OT_Squishy_Volumes_Remove_Input_Object,
     SCENE_OT_Squishy_Volumes_Add_Input_Objects,
@@ -171,6 +172,14 @@ class SCENE_PT_Squishy_Volumes_Input_Output(bpy.types.Panel):
             text="",
             icon="DUPLICATE",
         )
+        if selected_input_obj.squishy_volumes.input_type == INPUT_TYPE_PARTICLES:
+            add_output = attribute_header.operator(
+                OBJECT_OT_Squishy_Volumes_Add_Output.bl_idname,
+                text="",
+                icon="ADD",
+            )
+            add_output.uuid = sim_props.uuid
+            add_output.name = selected_input_obj.name
         attribute_list.template_list(
             listtype_name="SCENE_UL_Squishy_Volumes_Alembic_Attribute_List",
             list_id=selected_input_obj.name,
