@@ -45,7 +45,7 @@ def setup_example_friction(context: bpy.types.Context, friction: float):
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     cube = context.active_object
     sv.add_input(sim_obj, cube, sv.PARTICLES)
-    output_obj = sv.add_output(sim_obj, cube)
+    output_obj = sv.add_output(cube)
     generator = cube.modifiers["Squishy Volumes Input"]
     sv.set_modifier_input(generator, "Young's Modulus", 0.1)
     sv.set_modifier_input(generator, "Random", 0.0)

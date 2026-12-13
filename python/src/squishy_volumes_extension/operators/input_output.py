@@ -110,7 +110,6 @@ class SCENE_OT_Squishy_Volumes_Add_Input_Objects(
                 and new_input.add_output_object
             ):
                 api.add_output(
-                    sim_obj,
                     obj,
                     default_visualization=new_input.add_default_visualization,
                 )
@@ -196,7 +195,6 @@ which the scene shows at frame "start + offset".""",
 
     def run(self, context):
         output_obj = api.add_output(
-            self.sim_obj,
             named_object(self.name),
             still=self.kind == OUTPUT_STILL,
             offset=self.offset,

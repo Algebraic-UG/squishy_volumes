@@ -42,7 +42,7 @@ def setup_example_frames_per_second(context: bpy.types.Context, frames_per_secon
     )
     suzanne = context.active_object
     sv.add_input(sim_obj, suzanne, sv.PARTICLES)
-    output_obj = sv.add_output(sim_obj, suzanne)
+    output_obj = sv.add_output(suzanne)
     for attribute in suzanne.squishy_volumes.alembic_attributes:
         if attribute.name in ("Initial Size", "Position Gradient"):
             attribute.enabled = True

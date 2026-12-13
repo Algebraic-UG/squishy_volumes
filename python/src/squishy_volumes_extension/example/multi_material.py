@@ -34,7 +34,7 @@ def setup_example_multi_material(context: bpy.types.Context):
 
     bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 0))
     sv.add_input(sim_obj, context.active_object, sv.PARTICLES)
-    solid_output = sv.add_output(sim_obj, context.active_object)
+    solid_output = sv.add_output(context.active_object)
     sv.set_modifier_input(
         solid_output.modifiers["Squishy Volumes Output"], "Scale", 0.1
     )
@@ -42,7 +42,7 @@ def setup_example_multi_material(context: bpy.types.Context):
     bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0, 0, 3))
     fluid = context.active_object
     sv.add_input(sim_obj, fluid, sv.PARTICLES)
-    fluid_output = sv.add_output(sim_obj, fluid)
+    fluid_output = sv.add_output(fluid)
     sv.set_modifier_input(fluid.modifiers["Squishy Volumes Input"], "Type", "Fluid")
     sv.set_modifier_input(
         fluid_output.modifiers["Squishy Volumes Output"], "Scale", 0.1

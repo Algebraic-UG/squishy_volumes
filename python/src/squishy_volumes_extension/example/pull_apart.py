@@ -39,7 +39,7 @@ def setup_example_pull_apart(context: bpy.types.Context):
     bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 0))
     cube = context.active_object
     sv.add_input(sim_obj, cube, sv.PARTICLES)
-    output_obj = sv.add_output(sim_obj, cube)
+    output_obj = sv.add_output(cube)
     sv.set_modifier_input(output_obj.modifiers["Squishy Volumes Output"], "Scale", 0.1)
 
     for side in (1.0, -1.0):

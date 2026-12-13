@@ -35,7 +35,7 @@ from ..properties import (
 )
 from ..util import copy_simple_property_group
 from .cache_files import output_cache_file
-from .tools import add_modifier_drivers
+from .tools import add_modifier_drivers, simulation_of
 
 PARTICLES = INPUT_TYPE_PARTICLES
 COLLIDER = INPUT_TYPE_COLLIDER
@@ -87,17 +87,14 @@ def add_input(
 
 
 def add_output(
-    sim_obj: bpy.types.Object,
     input_obj: bpy.types.Object,
     *,
     still: bool = False,
     offset: int = 0,
     default_visualization: bool = True,
 ) -> bpy.types.Object:
-    input_props = input_obj.squishy_volumes
-    if input_props.uuid != sim_obj.squishy_volumes.uuid:
-        raise InvalidInput(f"{input_obj.name} is not an input of {sim_obj.name}")
-    if input_props.input_type != PARTICLES:
+    sim_obj = simulation_of(input_obj)
+    if input_obj.squishy_volumes.input_type != PARTICLES:
         raise InvalidInput(f"{input_obj.name} is not a particle input")
 
     cache_file = output_cache_file(sim_obj, still=still, offset=offset)

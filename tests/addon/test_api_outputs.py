@@ -82,7 +82,7 @@ class OutputTestCase(AddonTestCase):
         self.sim_obj = api().add_simulation("Jelly")
         self.cube = add_cube()
         api().add_input(self.sim_obj, self.cube)
-        self.sequence = api().add_output(self.sim_obj, self.cube)
+        self.sequence = api().add_output(self.cube)
 
     def record_from(self, start: int):
         api().set_capture_range(self.sim_obj, start, start + 1)
@@ -92,8 +92,8 @@ class OutputTestCase(AddonTestCase):
 class OutputFramesTest(OutputTestCase):
     def setUp(self):
         super().setUp()
-        self.delayed = api().add_output(self.sim_obj, self.cube, offset=-2)
-        self.still = api().add_output(self.sim_obj, self.cube, still=True, offset=3)
+        self.delayed = api().add_output(self.cube, offset=-2)
+        self.still = api().add_output(self.cube, still=True, offset=3)
         self.record_from(4)
 
     def assert_frames_follow_the_start(self, start: int):
@@ -116,9 +116,9 @@ class OutputFramesTest(OutputTestCase):
         self.sim_obj = api().add_simulation("Reloaded")
         self.sim_obj.squishy_volumes.directory = directory
         api().add_input(self.sim_obj, self.cube, default_generation=False)
-        self.delayed = api().add_output(self.sim_obj, self.cube, offset=-2)
-        self.still = api().add_output(self.sim_obj, self.cube, still=True, offset=3)
-        self.sequence = api().add_output(self.sim_obj, self.cube)
+        self.delayed = api().add_output(self.cube, offset=-2)
+        self.still = api().add_output(self.cube, still=True, offset=3)
+        self.sequence = api().add_output(self.cube)
 
         api().reload(self.sim_obj)
 
@@ -127,18 +127,27 @@ class OutputFramesTest(OutputTestCase):
 
 class OutputCacheFilesTest(OutputTestCase):
     def test_outputs_with_the_same_timing_share_a_cache_file(self):
-        first = api().add_output(self.sim_obj, self.cube, still=True, offset=3)
-        second = api().add_output(self.sim_obj, self.cube, still=True, offset=3)
-        other = api().add_output(self.sim_obj, self.cube, still=True, offset=4)
-        delayed = api().add_output(self.sim_obj, self.cube, offset=3)
+        first = api().add_output(self.cube, still=True, offset=3)
+        second = api().add_output(self.cube, still=True, offset=3)
+        other = api().add_output(self.cube, still=True, offset=4)
+        delayed = api().add_output(self.cube, offset=3)
 
         self.assertEqual(loaded_cache_file(first), loaded_cache_file(second))
         self.assertNotEqual(loaded_cache_file(first), loaded_cache_file(other))
         self.assertNotEqual(loaded_cache_file(first), loaded_cache_file(delayed))
         self.assertEqual(len(api().output_cache_files(self.sim_obj)), 4)
 
+    def test_outputs_load_the_cache_of_their_inputs_simulation(self):
+        other = api().add_simulation("Other")
+        ball = add_cube()
+        api().add_input(other, ball)
+
+        output = api().add_output(ball)
+
+        self.assertIn(loaded_cache_file(output), api().output_cache_files(other))
+
     def test_a_new_directory_moves_every_cache_file(self):
-        api().add_output(self.sim_obj, self.cube, still=True, offset=3)
+        api().add_output(self.cube, still=True, offset=3)
 
         self.sim_obj.squishy_volumes.directory = "//moved/"
 
@@ -148,7 +157,7 @@ class OutputCacheFilesTest(OutputTestCase):
             self.assertEqual(cache_path.parent, self.work_dir / "moved")
 
     def test_a_clone_loads_its_own_cache_with_the_same_timing(self):
-        still = api().add_output(self.sim_obj, self.cube, still=True, offset=3)
+        still = api().add_output(self.cube, still=True, offset=3)
         source_cache_file = loaded_cache_file(still)
 
         clone = api().clone_simulation(self.sim_obj)
@@ -168,7 +177,7 @@ class OutputCacheFilesTest(OutputTestCase):
         self.assertEqual(loaded_cache_file(still), source_cache_file)
 
     def test_unused_cache_files_can_be_purged(self):
-        still = api().add_output(self.sim_obj, self.cube, still=True, offset=3)
+        still = api().add_output(self.cube, still=True, offset=3)
         still_name = loaded_cache_file(still).name
 
         bpy.data.objects.remove(still)
@@ -183,7 +192,7 @@ class OutputCacheFilesTest(OutputTestCase):
         api().add_input(self.sim_obj, plane, api().COLLIDER)
 
         with self.assertRaises(api().InvalidInput):
-            api().add_output(self.sim_obj, plane)
+            api().add_output(plane)
 
 
 def shown_frames_without_the_addon(blend_file: Path) -> dict:
@@ -216,7 +225,7 @@ class WithoutTheAddonTest(OutputTestCase):
         sim_props = self.sim_obj.squishy_volumes
         sim_props.compute_device = device()
         sim_props.max_giga_bytes_on_disk = 1.0
-        still = api().add_output(self.sim_obj, self.cube, still=True, offset=1)
+        still = api().add_output(self.cube, still=True, offset=1)
         self.record_from(3)
         api().bake(self.sim_obj, bake_frames=3)
         api().wait_until_baked(self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
