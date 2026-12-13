@@ -29,7 +29,7 @@ from ..errors import (
 )
 from ..get_preferences import get_sanity_check_allowed_disk_space
 from ..util import giga_f32_to_u64
-from .record import release_cache_file
+from .cache_files import release_cache_files
 
 
 def is_baking(sim_obj: bpy.types.Object) -> bool:
@@ -65,7 +65,7 @@ def bake(
         return
 
     sim_handle.last_error = None
-    release_cache_file(sim_props)
+    release_cache_files(sim_props)
     sim_handle.start_compute(
         compute_settings={
             "time_step": sim_props.time_step,

@@ -227,7 +227,7 @@ class ToolsOnLinkedObjectTest(AddonTestCase):
         super().setUp()
         self.sim_obj = api().add_simulation("Jelly")
         self.ball = add_mesh_object("Ball")
-        api().add_input(self.sim_obj, self.ball, output_object=False)
+        api().add_input(self.sim_obj, self.ball)
         self.rock = link_from_library(
             self.work_dir, "Rock", self.sim_obj.squishy_volumes.uuid
         )
@@ -260,7 +260,7 @@ class ToolsOnLinkedObjectTest(AddonTestCase):
 
     def test_copy_alembic_attributes_skips_the_linked_object(self):
         source = add_mesh_object("Source")
-        api().add_input(self.sim_obj, source, output_object=False)
+        api().add_input(self.sim_obj, source)
         source.squishy_volumes.alembic_attributes.remove(0)
 
         updated = api().copy_alembic_attributes(source, [self.ball, self.rock])
@@ -281,7 +281,7 @@ class ReloadAllWithBrokenCacheTest(AddonTestCase):
     def recorded_simulation(self, name: str) -> bpy.types.Object:
         sim_obj = api().add_simulation(name)
         bpy.ops.mesh.primitive_cube_add()
-        api().add_input(sim_obj, bpy.context.active_object, output_object=False)
+        api().add_input(sim_obj, bpy.context.active_object)
         api().record_input(sim_obj)
         simulation_handle(sim_obj).drop()
         return sim_obj
@@ -336,7 +336,7 @@ class RecordAndBakeWithoutDiskSpaceTest(AddonTestCase):
     def test_recording_finishes_with_a_warning(self):
         sim_obj = api().add_simulation("Jelly")
         bpy.ops.mesh.primitive_cube_add()
-        api().add_input(sim_obj, bpy.context.active_object, output_object=False)
+        api().add_input(sim_obj, bpy.context.active_object)
         sim_obj.squishy_volumes.max_giga_bytes_on_disk = 1e9
 
         with shown_warnings() as show_message:

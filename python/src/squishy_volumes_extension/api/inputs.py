@@ -30,9 +30,11 @@ from ..properties import (
     INPUT_TYPE_COLLIDER,
     INPUT_TYPE_PARTICLES,
     PARTICLE_ATTRIBUTE_MAPPING,
+    get_output_cache_files,
     get_simulation_objects,
 )
 from ..util import copy_simple_property_group
+from .cache_files import output_cache_file
 from .tools import add_modifier_drivers
 
 PARTICLES = INPUT_TYPE_PARTICLES
@@ -66,9 +68,7 @@ def add_input(
     input_type: str = PARTICLES,
     *,
     default_generation: bool = True,
-    output_object: bool = True,
-    default_visualization: bool = True,
-) -> bpy.types.Object | None:
+) -> None:
     if input_type not in GENERATORS:
         raise InvalidInput(f"Unknown input type {input_type}")
     problem = input_problem(obj)
@@ -78,19 +78,30 @@ def add_input(
     input_props = obj.squishy_volumes
     input_props.input_type = input_type
     input_props.add_default_generation = default_generation
-    input_props.add_output_object = output_object
-    input_props.add_default_visualization = default_visualization
     input_props.uuid = sim_obj.squishy_volumes.uuid
 
     if default_generation:
         _add_default_generation(sim_obj, obj)
-    if input_type != PARTICLES:
-        return None
+    if input_type == PARTICLES:
+        reset_alembic_attributes(obj)
 
-    reset_alembic_attributes(obj)
-    if not output_object:
-        return None
-    output_obj = _add_output_object(sim_obj, obj)
+
+def add_output(
+    sim_obj: bpy.types.Object,
+    input_obj: bpy.types.Object,
+    *,
+    still: bool = False,
+    offset: int = 0,
+    default_visualization: bool = True,
+) -> bpy.types.Object:
+    input_props = input_obj.squishy_volumes
+    if input_props.uuid != sim_obj.squishy_volumes.uuid:
+        raise InvalidInput(f"{input_obj.name} is not an input of {sim_obj.name}")
+    if input_props.input_type != PARTICLES:
+        raise InvalidInput(f"{input_obj.name} is not a particle input")
+
+    cache_file = output_cache_file(sim_obj, still=still, offset=offset)
+    output_obj = _add_output_object(cache_file, input_obj)
     if default_visualization:
         modifier = output_obj.modifiers.new("Squishy Volumes Output", type="NODES")
         modifier.node_group = create_geometry_nodes_visualize_particles()
@@ -116,15 +127,17 @@ def output_modifiers(
         modifier
         for modifier in obj.modifiers
         if modifier.type == "MESH_SEQUENCE_CACHE"
-        and modifier.cache_file == sim_obj.squishy_volumes.cache_file
+        and modifier.cache_file in get_output_cache_files(sim_obj.squishy_volumes.uuid)
         and modifier.object_path == _output_path(input_obj)
     ]
 
 
 def load_output(
-    modifier: bpy.types.Modifier, sim_obj: bpy.types.Object, input_obj: bpy.types.Object
+    modifier: bpy.types.Modifier,
+    cache_file: bpy.types.CacheFile,
+    input_obj: bpy.types.Object,
 ):
-    modifier.cache_file = sim_obj.squishy_volumes.cache_file
+    modifier.cache_file = cache_file
     modifier.object_path = _output_path(input_obj)
 
 
@@ -161,7 +174,7 @@ def _add_default_generation(sim_obj: bpy.types.Object, obj: bpy.types.Object):
 
 
 def _add_output_object(
-    sim_obj: bpy.types.Object, obj: bpy.types.Object
+    cache_file: bpy.types.CacheFile, obj: bpy.types.Object
 ) -> bpy.types.Object:
     output_name = f"{obj.name} - Output"
     output_obj = bpy.data.objects.new(
@@ -173,7 +186,7 @@ def _add_output_object(
     modifier = output_obj.modifiers.new(
         "Squishy Volumes Load Output", "MESH_SEQUENCE_CACHE"
     )
-    load_output(modifier, sim_obj, obj)
+    load_output(modifier, cache_file, obj)
     return output_obj
 
 

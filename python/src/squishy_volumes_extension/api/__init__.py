@@ -40,10 +40,12 @@ from .bake import (
     pause_bake,
     wait_until_baked,
 )
+from .cache_files import output_cache_files
 from .inputs import (
     COLLIDER,
     PARTICLES,
     add_input,
+    add_output,
     copy_alembic_attributes,
     input_problem,
     is_input,
@@ -104,6 +106,7 @@ __all__ = [
     "add_drivers",
     "add_goals",
     "add_input",
+    "add_output",
     "add_simulation",
     "backface_culling",
     "bake",
@@ -120,6 +123,7 @@ __all__ = [
     "is_baking",
     "is_input",
     "iter_record_input",
+    "output_cache_files",
     "output_objects",
     "pause_bake",
     "record_input",

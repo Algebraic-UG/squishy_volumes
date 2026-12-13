@@ -69,7 +69,7 @@ class ToolTestCase(AddonTestCase):
         super().setUp()
         self.sim_obj = api().add_simulation("Jelly")
         self.ball = add_cube(location=(1.0, 2.0, 3.0))
-        api().add_input(self.sim_obj, self.ball, output_object=False)
+        api().add_input(self.sim_obj, self.ball)
 
 
 class AddGoalsTest(ToolTestCase):

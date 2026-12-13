@@ -33,14 +33,16 @@ def setup_example_multi_material(context: bpy.types.Context):
     sim_props.time_step = 0.005
 
     bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 0))
-    solid_output = sv.add_input(sim_obj, context.active_object, sv.PARTICLES)
+    sv.add_input(sim_obj, context.active_object, sv.PARTICLES)
+    solid_output = sv.add_output(sim_obj, context.active_object)
     sv.set_modifier_input(
         solid_output.modifiers["Squishy Volumes Output"], "Scale", 0.1
     )
 
     bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0, 0, 3))
     fluid = context.active_object
-    fluid_output = sv.add_input(sim_obj, fluid, sv.PARTICLES)
+    sv.add_input(sim_obj, fluid, sv.PARTICLES)
+    fluid_output = sv.add_output(sim_obj, fluid)
     sv.set_modifier_input(fluid.modifiers["Squishy Volumes Input"], "Type", "Fluid")
     sv.set_modifier_input(
         fluid_output.modifiers["Squishy Volumes Output"], "Scale", 0.1

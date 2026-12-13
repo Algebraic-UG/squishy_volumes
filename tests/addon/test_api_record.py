@@ -98,7 +98,7 @@ class RecordInputTest(RecordTestCase):
         self.assertEqual(
             (sim_props.capture_start_frame, sim_props.capture_end_frame), (4, 6)
         )
-        cache_file = sim_props.cache_file
+        [cache_file] = api().output_cache_files(self.sim_obj)
         cache_path = Path(bpy.path.abspath(cache_file.filepath))
         self.assertEqual(cache_path.parent, cache_directory(self.sim_obj))
         bpy.context.scene.frame_set(5)
