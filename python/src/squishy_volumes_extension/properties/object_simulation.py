@@ -23,11 +23,11 @@ import bpy
 from ..bridge import DETECTED_DEVICES, SimulationHandle
 from ..cache_paths import first_frame_file, normalize_directory
 from ..get_preferences import get_default_cache_location
+from .cache_file import get_output_cache_files
 
 PER_SIMULATION_PROPERTIES = (
     "uuid",
     "directory",
-    "cache_file",
 )
 
 
@@ -101,8 +101,8 @@ def update_directory(self, context):
     if sim is not None:
         sim.drop()
 
-    if self.cache_file is not None:
-        self.cache_file.filepath = first_frame_file(self.directory)
+    for cache_file in get_output_cache_files(self.uuid):
+        cache_file.filepath = first_frame_file(self.directory)
 
 
 class Squishy_Volumes_Properties_Simulation(bpy.types.PropertyGroup):
@@ -128,12 +128,6 @@ The latter is locked while a simulation uses the directory.""",
         subtype="DIR_PATH",
         options={"PATH_SUPPORTS_BLEND_RELATIVE"},
         update=update_directory,
-    )
-
-    cache_file: bpy.props.PointerProperty(
-        name="Cache File",
-        description="The cache file associated with this simulation.",
-        type=bpy.types.CacheFile,
     )
 
     max_giga_bytes_on_disk: bpy.props.FloatProperty(

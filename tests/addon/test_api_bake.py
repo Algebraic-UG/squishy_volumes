@@ -225,7 +225,8 @@ class RebakeFromShownFrameTest(BakeTestCase):
 
     def shown_frame(self, sim_obj: bpy.types.Object, scene_frame: int) -> float:
         bpy.context.scene.frame_set(scene_frame)
-        return sim_obj.squishy_volumes.cache_file.frame
+        [cache_file] = api().output_cache_files(sim_obj)
+        return cache_file.frame
 
     def frame_modification_times(self, sim_obj: bpy.types.Object) -> list[int]:
         return [

@@ -21,11 +21,7 @@ import uuid
 import bpy
 
 from ..bridge import SimulationHandle
-from ..cache_paths import (
-    first_frame_file,
-    normalize_directory,
-    simulation_input_exists,
-)
+from ..cache_paths import normalize_directory, simulation_input_exists
 from ..capture_markers import (
     range_to_record,
     remove_capture_markers_if_enabled,
@@ -41,6 +37,7 @@ from ..properties import (
     stored_range,
 )
 from ..util import copy_simple_property_group
+from .cache_files import new_cache_file, output_cache_file, update_frame_driver
 from .inputs import load_output, output_modifiers, output_objects
 from .tools import require_editable
 
@@ -80,15 +77,15 @@ def add_simulation(
     directory = _unused_directory(
         get_default_cache_location() if directory is None else directory
     )
-    cache_file = _new_cache_file(directory, scene.frame_start)
+    simulation_uuid = str(uuid.uuid4())
+    new_cache_file(directory, simulation_uuid, scene.frame_start)
 
     sim_obj = _new_simulation_object(name)
     _collection_for_new_objects(scene).objects.link(sim_obj)
     sim_props = sim_obj.squishy_volumes
     sim_props.is_simulation = True
-    sim_props.uuid = str(uuid.uuid4())
+    sim_props.uuid = simulation_uuid
     sim_props.compute_device = get_default_compute_device()
-    sim_props.cache_file = cache_file
     sim_props.directory = directory
     set_capture_range(scene, sim_obj, scene.frame_start, scene.frame_start)
     return sim_obj
@@ -160,15 +157,6 @@ def scene_or_current(scene: bpy.types.Scene | None) -> bpy.types.Scene:
     return resolved
 
 
-def update_frame_driver(sim_props, capture_start_frame: int):
-    cache_file = sim_props.cache_file
-    if cache_file is None or cache_file.animation_data is None:
-        return
-    frame_driver = cache_file.animation_data.drivers.find("frame")
-    if frame_driver is not None:
-        frame_driver.driver.expression = f"frame - {capture_start_frame}"
-
-
 def _new_simulation_object(name: str) -> bpy.types.Object:
     sim_obj = bpy.data.objects.new(name=name, object_data=None)
     sim_obj.empty_display_type = "PLAIN_AXES"
@@ -189,23 +177,6 @@ def _unused_directory(directory: str) -> str:
     directory = normalize_directory(directory)
     taken = [sim_obj.squishy_volumes.directory for sim_obj in simulations()]
     return make_unique(directory, taken) if directory in taken else directory
-
-
-def _new_cache_file(directory: str, capture_start_frame: int) -> bpy.types.CacheFile:
-    filepath = first_frame_file(directory)
-    existing = set(bpy.data.cache_files)
-    # bpy.data.cache_files has no new(), only this operator creates one
-    bpy.ops.cachefile.open(filepath=bpy.path.abspath(filepath))
-    created = set(bpy.data.cache_files) - existing
-    if len(created) != 1:
-        raise RuntimeError("File cache creation failed")
-    cache_file = created.pop()
-    cache_file.filepath = filepath
-    cache_file.is_sequence = True
-    cache_file.override_frame = True
-    driver = cache_file.driver_add("frame").driver
-    driver.expression = f"frame - {capture_start_frame}"
-    return cache_file
 
 
 def _require_editable_collections(input_obj: bpy.types.Object):
@@ -232,7 +203,7 @@ def _copy_output_objects(
     for output_obj in output_objects(sim_obj, input_obj):
         output_copy = _copy_object(output_obj)
         for modifier in output_modifiers(output_copy, sim_obj, input_obj):
-            load_output(modifier, clone, input_copy)
+            load_output(modifier, output_cache_file(clone), input_copy)
 
 
 def _copy_object(obj: bpy.types.Object) -> bpy.types.Object:

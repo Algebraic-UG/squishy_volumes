@@ -21,6 +21,7 @@ import bpy
 from ..bridge import SimulationHandle
 from ..get_preferences import debug_log
 from ..registration import class_registration
+from .cache_file import *
 from .object import *
 from .scene import *
 
@@ -44,6 +45,7 @@ def frame_to_load(props: Squishy_Volumes_Properties, frame: int) -> int | None:
 
 
 classes = [
+    Squishy_Volumes_Properties_Cache_File,
     Squishy_Volumes_Properties_Simulation,
     Squishy_Volumes_Properties_Scene,
     Squishy_Volumes_Alembic_Attribute,
@@ -62,12 +64,16 @@ def register_properties():
     bpy.types.Scene.squishy_volumes = bpy.props.PointerProperty(
         type=Squishy_Volumes_Properties_Scene
     )
+    bpy.types.CacheFile.squishy_volumes = bpy.props.PointerProperty(
+        type=Squishy_Volumes_Properties_Cache_File
+    )
     subscribe_to_selection()
     debug_log("properties registered.")
 
 
 def unregister_properties():
     unsubscribe_from_selection()
+    del bpy.types.CacheFile.squishy_volumes
     del bpy.types.Scene.squishy_volumes
     del bpy.types.Object.squishy_volumes
     unregister_classes()

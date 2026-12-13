@@ -60,7 +60,8 @@ class AddSimulationTest(AddonTestCase):
     def test_cache_file_lies_in_the_given_directory(self):
         sim_obj = api().add_simulation(directory="//jelly_cache/")
 
-        cache_path = bpy.path.abspath(sim_obj.squishy_volumes.cache_file.filepath)
+        [cache_file] = api().output_cache_files(sim_obj)
+        cache_path = bpy.path.abspath(cache_file.filepath)
         self.assertEqual(Path(cache_path).parent, self.work_dir / "jelly_cache")
 
     def test_does_not_write_to_the_cache_directory(self):
@@ -144,8 +145,9 @@ class CloneSimulationTest(AddonTestCase):
         self.assertNotEqual(
             clone.squishy_volumes.directory, self.source.squishy_volumes.directory
         )
-        self.assertNotEqual(
-            clone.squishy_volumes.cache_file, self.source.squishy_volumes.cache_file
+        self.assertFalse(
+            set(api().output_cache_files(clone))
+            & set(api().output_cache_files(self.source))
         )
 
     def test_records_the_same_frames(self):
@@ -178,7 +180,7 @@ class CloneSimulationTest(AddonTestCase):
             for obj in bpy.data.objects
             if any(
                 modifier.type == "MESH_SEQUENCE_CACHE"
-                and modifier.cache_file == clone.squishy_volumes.cache_file
+                and modifier.cache_file in api().output_cache_files(clone)
                 for modifier in obj.modifiers
             )
         ]
@@ -186,7 +188,9 @@ class CloneSimulationTest(AddonTestCase):
         load_output = clone_output.modifiers["Squishy Volumes Load Output"]
         self.assertEqual(load_output.object_path, f"/{clone_input.name}")
         source_load = source_output.modifiers["Squishy Volumes Load Output"]
-        self.assertEqual(source_load.cache_file, self.source.squishy_volumes.cache_file)
+        self.assertEqual(
+            [source_load.cache_file], api().output_cache_files(self.source)
+        )
 
 
 class RemoveSimulationTest(AddonTestCase):

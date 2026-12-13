@@ -93,7 +93,7 @@ class AddParticlesTest(InputTestCase):
             if modifier.type == "MESH_SEQUENCE_CACHE"
         ]
         self.assertEqual(
-            cache_modifier.cache_file, self.sim_obj.squishy_volumes.cache_file
+            [cache_modifier.cache_file], api().output_cache_files(self.sim_obj)
         )
         self.assertEqual(cache_modifier.object_path, "/Ball")
 

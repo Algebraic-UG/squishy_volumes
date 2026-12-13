@@ -30,7 +30,8 @@ from ..capture_markers import set_capture_range as set_stored_and_marked_range
 from ..errors import CaptureRangeError
 from ..input_capture import capture_input_frame, create_input_header
 from ..util import giga_f32_to_u64
-from .simulation import scene_or_current, update_frame_driver
+from .cache_files import release_cache_files, update_frame_driver
+from .simulation import scene_or_current
 
 
 def capture_range(
@@ -93,21 +94,12 @@ def iter_record_input(
             )
         finally:
             scene.frame_set(prior_frame)
-        release_cache_file(sim_props)
+        release_cache_files(sim_props)
         SimulationHandle.new()
     except BaseException:
         if input_handle is not None:
             input_handle.drop()
         raise
-
-
-def release_cache_file(sim_props):
-    cache_file = sim_props.cache_file
-    if cache_file is None:
-        return
-    # see https://github.com/Algebraic-UG/squishy_volumes/issues/421
-    layer = cache_file.layers.new(filepath="//squishy_volumes_release_handle.abc")
-    cache_file.layers.remove(layer)
 
 
 def _record_frames(

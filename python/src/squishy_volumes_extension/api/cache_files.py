@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of the Squishy Volumes extension.
+# Copyright (C) 2025-2026  Algebraic UG (haftungsbeschränkt)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+import bpy
+
+from ..bridge import SimulationHandle
+from ..cache_paths import first_frame_file
+from ..properties import get_output_cache_files
+
+
+def output_cache_files(sim_obj: bpy.types.Object) -> list[bpy.types.CacheFile]:
+    return get_output_cache_files(sim_obj.squishy_volumes.uuid)
+
+
+def output_cache_file(sim_obj: bpy.types.Object) -> bpy.types.CacheFile:
+    sim_props = sim_obj.squishy_volumes
+    for cache_file in get_output_cache_files(sim_props.uuid):
+        return cache_file
+    return new_cache_file(sim_props.directory, sim_props.uuid, capture_start(sim_obj))
+
+
+def new_cache_file(
+    directory: str, uuid: str, capture_start_frame: int
+) -> bpy.types.CacheFile:
+    filepath = first_frame_file(directory)
+    existing = set(bpy.data.cache_files)
+    # bpy.data.cache_files has no new(), only this operator creates one
+    bpy.ops.cachefile.open(filepath=bpy.path.abspath(filepath))
+    created = set(bpy.data.cache_files) - existing
+    if len(created) != 1:
+        raise RuntimeError("File cache creation failed")
+    cache_file = created.pop()
+    cache_file.filepath = filepath
+    cache_file.is_sequence = True
+    cache_file.override_frame = True
+    cache_file.squishy_volumes.uuid = uuid
+    driver = cache_file.driver_add("frame").driver
+    driver.expression = f"frame - {capture_start_frame}"
+    return cache_file
+
+
+def update_frame_driver(sim_props, capture_start_frame: int):
+    for cache_file in get_output_cache_files(sim_props.uuid):
+        if cache_file.animation_data is None:
+            continue
+        frame_driver = cache_file.animation_data.drivers.find("frame")
+        if frame_driver is not None:
+            frame_driver.driver.expression = f"frame - {capture_start_frame}"
+
+
+def release_cache_files(sim_props):
+    for cache_file in get_output_cache_files(sim_props.uuid):
+        # see https://github.com/Algebraic-UG/squishy_volumes/issues/421
+        layer = cache_file.layers.new(filepath="//squishy_volumes_release_handle.abc")
+        cache_file.layers.remove(layer)
+
+
+def capture_start(sim_obj: bpy.types.Object) -> int:
+    sim_props = sim_obj.squishy_volumes
+    sim_handle = SimulationHandle.get(uuid=sim_props.uuid)
+    if sim_handle is None:
+        return sim_props.capture_start_frame
+    return sim_handle.capture_start_frame()

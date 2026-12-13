@@ -30,9 +30,11 @@ from ..properties import (
     INPUT_TYPE_COLLIDER,
     INPUT_TYPE_PARTICLES,
     PARTICLE_ATTRIBUTE_MAPPING,
+    get_output_cache_files,
     get_simulation_objects,
 )
 from ..util import copy_simple_property_group
+from .cache_files import output_cache_file
 from .tools import add_modifier_drivers
 
 PARTICLES = INPUT_TYPE_PARTICLES
@@ -90,7 +92,7 @@ def add_input(
     reset_alembic_attributes(obj)
     if not output_object:
         return None
-    output_obj = _add_output_object(sim_obj, obj)
+    output_obj = _add_output_object(output_cache_file(sim_obj), obj)
     if default_visualization:
         modifier = output_obj.modifiers.new("Squishy Volumes Output", type="NODES")
         modifier.node_group = create_geometry_nodes_visualize_particles()
@@ -116,15 +118,17 @@ def output_modifiers(
         modifier
         for modifier in obj.modifiers
         if modifier.type == "MESH_SEQUENCE_CACHE"
-        and modifier.cache_file == sim_obj.squishy_volumes.cache_file
+        and modifier.cache_file in get_output_cache_files(sim_obj.squishy_volumes.uuid)
         and modifier.object_path == _output_path(input_obj)
     ]
 
 
 def load_output(
-    modifier: bpy.types.Modifier, sim_obj: bpy.types.Object, input_obj: bpy.types.Object
+    modifier: bpy.types.Modifier,
+    cache_file: bpy.types.CacheFile,
+    input_obj: bpy.types.Object,
 ):
-    modifier.cache_file = sim_obj.squishy_volumes.cache_file
+    modifier.cache_file = cache_file
     modifier.object_path = _output_path(input_obj)
 
 
@@ -161,7 +165,7 @@ def _add_default_generation(sim_obj: bpy.types.Object, obj: bpy.types.Object):
 
 
 def _add_output_object(
-    sim_obj: bpy.types.Object, obj: bpy.types.Object
+    cache_file: bpy.types.CacheFile, obj: bpy.types.Object
 ) -> bpy.types.Object:
     output_name = f"{obj.name} - Output"
     output_obj = bpy.data.objects.new(
@@ -173,7 +177,7 @@ def _add_output_object(
     modifier = output_obj.modifiers.new(
         "Squishy Volumes Load Output", "MESH_SEQUENCE_CACHE"
     )
-    load_output(modifier, sim_obj, obj)
+    load_output(modifier, cache_file, obj)
     return output_obj
 
 
