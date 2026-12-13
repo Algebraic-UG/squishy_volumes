@@ -64,10 +64,18 @@ def update_frame_driver(sim_props, capture_start_frame: int):
 
 
 def release_cache_files(sim_props):
-    for cache_file in get_output_cache_files(sim_props.uuid):
-        # see https://github.com/Algebraic-UG/squishy_volumes/issues/421
-        layer = cache_file.layers.new(filepath="//squishy_volumes_release_handle.abc")
-        cache_file.layers.remove(layer)
+    # Windows can't remove frames Blender keeps open, see
+    # https://github.com/Algebraic-UG/squishy_volumes/issues/421
+    # A changed filepath closes the frame on the next evaluation and the restored
+    # one only reopens on the evaluation after that. Reloading a cache file through
+    # its layers closes it right away, but reopens the frames of the other ones.
+    cache_files = get_output_cache_files(sim_props.uuid)
+    filepaths = [cache_file.filepath for cache_file in cache_files]
+    for cache_file in cache_files:
+        cache_file.filepath = "//squishy_volumes_release_handle.abc"
+    bpy.context.evaluated_depsgraph_get()
+    for cache_file, filepath in zip(cache_files, filepaths, strict=True):
+        cache_file.filepath = filepath
 
 
 def capture_start(sim_obj: bpy.types.Object) -> int:
