@@ -66,7 +66,7 @@ def create_input_header(sim_props):
 
         mesh = evaluated_obj.evaluated_get(depsgraph).data
         name = evaluated_obj.name
-        ty = evaluated_obj.squishy_volumes.input_type
+        ty = input_obj.squishy_volumes.input_type
         if ty == INPUT_TYPE_PARTICLES:
             objects[name] = {
                 INPUT_TYPE_PARTICLES: {
@@ -74,7 +74,7 @@ def create_input_header(sim_props):
                     "alembic_attributes": ["Position"]
                     + [
                         rust_identifiers
-                        for alembic_attribute in evaluated_obj.squishy_volumes.alembic_attributes
+                        for alembic_attribute in input_obj.squishy_volumes.alembic_attributes
                         if alembic_attribute.enabled
                         for rust_identifiers in PARTICLE_ATTRIBUTE_MAPPING[
                             alembic_attribute.name
@@ -242,7 +242,7 @@ def capture_input_frame(
     for input_obj in get_input_objects_with_uuid(sim_props.uuid):
         evaluated_obj = input_obj.evaluated_get(depsgraph)
         mesh = evaluated_obj.data
-        input_type = evaluated_obj.squishy_volumes.input_type
+        input_type = input_obj.squishy_volumes.input_type
 
         if input_type == INPUT_TYPE_PARTICLES:
             if not get_allow_scaled_input() and evaluated_obj.scale != mathutils.Vector(
