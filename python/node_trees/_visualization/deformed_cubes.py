@@ -23,8 +23,8 @@ from nodebpy.builder import CustomGeometryGroup
 from nodebpy.types import InputFloat, InputGeometry
 
 from .._shared import names
-from .._shared.attributes import float_attribute, vector_attribute
-from .._shared.matrix import matrix_from_columns
+from .._shared.attributes import float_attribute
+from .._shared.particle_transform import ParticleTransform
 from .interface import SCALE
 
 
@@ -43,15 +43,7 @@ class DeformedCubesVisualization(CustomGeometryGroup):
         scale = SCALE.add(tree)
 
         size = scale * float_attribute(geometry, names.outputs.INITIAL_SIZE.name, 1)
-        x, y, z = (
-            vector_attribute(geometry, column.name, column.default)
-            for column in (
-                names.outputs.POSITION_GRADIENT_X,
-                names.outputs.POSITION_GRADIENT_Y,
-                names.outputs.POSITION_GRADIENT_Z,
-            )
-        )
-        deformation = matrix_from_columns(x, y, z, g.Position().o.position)
+        deformation = ParticleTransform(geometry).o.transform
 
         (
             g.InstanceOnPoints(points=geometry, instance=g.Cube())
