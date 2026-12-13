@@ -30,6 +30,7 @@ from ..capture_markers import (
 from ..errors import InvalidInput, SimulationNotFound, SquishyVolumesError
 from ..get_preferences import get_default_cache_location, get_default_compute_device
 from ..properties import (
+    OUTPUT_STILL,
     PER_SIMULATION_PROPERTIES,
     get_input_objects_with_uuid,
     get_simulation_objects,
@@ -203,7 +204,11 @@ def _copy_output_objects(
     for output_obj in output_objects(sim_obj, input_obj):
         output_copy = _copy_object(output_obj)
         for modifier in output_modifiers(output_copy, sim_obj, input_obj):
-            load_output(modifier, output_cache_file(clone), input_copy)
+            props = modifier.cache_file.squishy_volumes
+            cache_file = output_cache_file(
+                clone, still=props.kind == OUTPUT_STILL, offset=props.offset
+            )
+            load_output(modifier, cache_file, input_copy)
 
 
 def _copy_object(obj: bpy.types.Object) -> bpy.types.Object:

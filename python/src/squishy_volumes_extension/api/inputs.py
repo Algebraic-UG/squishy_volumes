@@ -92,7 +92,25 @@ def add_input(
     reset_alembic_attributes(obj)
     if not output_object:
         return None
-    output_obj = _add_output_object(output_cache_file(sim_obj), obj)
+    return add_output(sim_obj, obj, default_visualization=default_visualization)
+
+
+def add_output(
+    sim_obj: bpy.types.Object,
+    input_obj: bpy.types.Object,
+    *,
+    still: bool = False,
+    offset: int = 0,
+    default_visualization: bool = True,
+) -> bpy.types.Object:
+    input_props = input_obj.squishy_volumes
+    if input_props.uuid != sim_obj.squishy_volumes.uuid:
+        raise InvalidInput(f"{input_obj.name} is not an input of {sim_obj.name}")
+    if input_props.input_type != PARTICLES:
+        raise InvalidInput(f"{input_obj.name} is not a particle input")
+
+    cache_file = output_cache_file(sim_obj, still=still, offset=offset)
+    output_obj = _add_output_object(cache_file, input_obj)
     if default_visualization:
         modifier = output_obj.modifiers.new("Squishy Volumes Output", type="NODES")
         modifier.node_group = create_geometry_nodes_visualize_particles()

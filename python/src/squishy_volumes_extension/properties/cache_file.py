@@ -18,12 +18,30 @@
 
 import bpy
 
+OUTPUT_SEQUENCE = "SEQUENCE"
+OUTPUT_STILL = "STILL"
+
 
 class Squishy_Volumes_Properties_Cache_File(bpy.types.PropertyGroup):
     uuid: bpy.props.StringProperty(
         name="UUID",
         description="The simulation whose frames this cache file loads.",
         default="",
+        options=set(),
+    )
+    kind: bpy.props.EnumProperty(
+        items=[
+            (OUTPUT_SEQUENCE, "Sequence", "Follows the scene frame"),
+            (OUTPUT_STILL, "Still", "Shows a single frame"),
+        ],
+        name="Kind",
+        default=OUTPUT_SEQUENCE,
+        options=set(),
+    )
+    offset: bpy.props.IntProperty(
+        name="Offset",
+        description="Frames counted from the recorded capture start.",
+        default=0,
         options=set(),
     )
 
