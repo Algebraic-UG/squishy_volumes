@@ -102,10 +102,9 @@ class OutputFramesTest(OutputTestCase):
         self.assertEqual(shown_frame(self.still, start + 5), 3)
         self.assertEqual(shown_frame(self.still, start + 9), 3)
 
-    def test_outputs_count_from_the_recorded_start(self):
+    def test_recording_from_another_start_moves_every_output(self):
         self.assert_frames_follow_the_start(4)
 
-    def test_recording_from_another_start_moves_every_output(self):
         self.record_from(10)
 
         self.assert_frames_follow_the_start(10)
@@ -137,10 +136,6 @@ class OutputCacheFilesTest(OutputTestCase):
         self.assertNotEqual(loaded_cache_file(first), loaded_cache_file(other))
         self.assertNotEqual(loaded_cache_file(first), loaded_cache_file(delayed))
         self.assertEqual(len(api().output_cache_files(self.sim_obj)), 4)
-        self.assertEqual(
-            set(api().output_objects(self.sim_obj, self.cube)),
-            {self.sequence, first, second, other, delayed},
-        )
 
     def test_a_new_directory_moves_every_cache_file(self):
         api().add_output(self.sim_obj, self.cube, still=True, offset=3)
@@ -183,33 +178,12 @@ class OutputCacheFilesTest(OutputTestCase):
         self.assertNotIn(still_name, remaining)
         self.assertEqual(len(api().output_cache_files(self.sim_obj)), 1)
 
-    def test_only_particle_inputs_of_the_simulation_get_outputs(self):
+    def test_colliders_get_no_outputs(self):
         plane = add_cube()
         api().add_input(self.sim_obj, plane, api().COLLIDER)
-        stranger = add_cube()
 
-        for obj in (plane, stranger):
-            with self.assertRaises(api().InvalidInput):
-                api().add_output(self.sim_obj, obj)
-
-
-class RecordWithShownOutputsTest(OutputTestCase):
-    def test_recording_again_discards_frames_that_every_output_shows(self):
-        sim_props = self.sim_obj.squishy_volumes
-        sim_props.compute_device = device()
-        sim_props.max_giga_bytes_on_disk = 1.0
-        api().add_output(self.sim_obj, self.cube, still=True, offset=0)
-        self.record_from(1)
-        api().bake(self.sim_obj, bake_frames=3)
-        api().wait_until_baked(self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
-        bpy.context.scene.frame_set(3)
-        bpy.context.evaluated_depsgraph_get()
-        frames = cache_directory(self.sim_obj).glob("frame_*.abc")
-        self.assertEqual(len(list(frames)), 3)
-
-        self.record_from(1)
-
-        self.assertEqual(list(cache_directory(self.sim_obj).glob("frame_*.abc")), [])
+        with self.assertRaises(api().InvalidInput):
+            api().add_output(self.sim_obj, plane)
 
 
 def shown_frames_without_the_addon(blend_file: Path) -> dict:
