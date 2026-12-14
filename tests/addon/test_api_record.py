@@ -104,6 +104,23 @@ class RecordInputTest(RecordTestCase):
         bpy.context.scene.frame_set(5)
         self.assertEqual(cache_file.frame, 1)
 
+    def test_records_attributes_enabled_after_the_last_evaluation(self):
+        bpy.context.evaluated_depsgraph_get()
+        [gradient] = [
+            attribute
+            for attribute in self.cube.squishy_volumes.alembic_attributes
+            if attribute.name == "Position Gradient"
+        ]
+        gradient.enabled = True
+
+        api().record_input(self.sim_obj)
+
+        header = simulation_handle(self.sim_obj).input_header()
+        self.assertIn(
+            "PositionGradientX",
+            header["objects"]["Cube"]["Particles"]["alembic_attributes"],
+        )
+
     def test_recording_again_discards_baked_frames(self):
         sim_props = self.sim_obj.squishy_volumes
         sim_props.bake_frames = 2
