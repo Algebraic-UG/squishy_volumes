@@ -82,6 +82,10 @@ def create_geometry_nodes_generate_goal_positions() -> bpy.types.NodeTree:
     return _load_tree("Squishy Volumes Set Goals")
 
 
+def create_geometry_nodes_local_refinement() -> bpy.types.NodeTree:
+    return _load_tree("Squishy Volumes Local Refinement")
+
+
 def reload_assets():
     if ASSET_FILE_NAME in bpy.data.libraries:
         bpy.data.libraries[ASSET_FILE_NAME].reload()
