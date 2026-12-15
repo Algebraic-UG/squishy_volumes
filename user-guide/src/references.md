@@ -144,6 +144,15 @@ Ordinary library dependencies are not listed here.
 
   The GPU radix sort.
 
+### Mesh Refinement
+
+- Max Lyon, David Bommes, Leif Kobbelt.
+  **Cost Minimizing Local Anisotropic Quad Mesh Refinement.**
+  Computer Graphics Forum 39(5), Symposium on Geometry Processing 2020.
+  [doi:10.1111/cgf.14076](https://doi.org/10.1111/cgf.14076)
+
+  The 3-refinement templates behind the local refinement of selected quads.
+
 ## Articles and Blog Posts
 
 - David Farrell.
