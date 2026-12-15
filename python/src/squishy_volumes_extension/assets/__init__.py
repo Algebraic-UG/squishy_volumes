@@ -66,6 +66,10 @@ def create_geometry_nodes_skin() -> bpy.types.NodeTree:
     return _load_tree("Squishy Volumes Skin")
 
 
+def create_geometry_nodes_breaking_skin() -> bpy.types.NodeTree:
+    return _load_tree("Squishy Volumes Breaking Skin")
+
+
 def create_geometry_nodes_backface_culling() -> bpy.types.NodeTree:
     return _load_tree("Squishy Volumes Backface Culling")
 
