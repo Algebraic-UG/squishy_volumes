@@ -23,7 +23,7 @@ from nodebpy import geometry as g
 from nodebpy.builder import CustomGeometryGroup
 
 from .._shared import names
-from .template_data import NINTHS, TEMPLATES, Template, all_problems
+from .template_data import NINTHS, TEMPLATES, Template
 
 PREFIX = "local_refinement_template_"
 TEMPLATE_PATTERN = f"{PREFIX}*"
@@ -73,8 +73,6 @@ class Templates(CustomGeometryGroup):
     _name = names.versioned("Squishy Volumes Local Refinement Templates")
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):
-        if problems := all_problems():
-            raise ValueError("\n".join(problems))
         output = tree.outputs.geometry("Templates")
         meshes = [g.ObjectInfo(template_object(t)).o.geometry for t in TEMPLATES]
         g.GeometryToInstance(*meshes) >> output
