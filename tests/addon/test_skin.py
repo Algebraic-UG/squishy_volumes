@@ -112,7 +112,7 @@ class AddSkinOperatorTest(AddonTestCase):
 
         skin_modifier = self.skin.modifiers[-1]
         self.assertEqual(
-            skin_modifier.node_group.name, versioned("Squishy Volumes Skin")
+            skin_modifier.node_group.name, versioned("Squishy Volumes Breaking Skin")
         )
         sequence = modifier_input(skin_modifier, "Sequence")
         reference = modifier_input(skin_modifier, "Reference")
@@ -124,6 +124,7 @@ class AddSkinOperatorTest(AddonTestCase):
             set(api().output_objects(self.sim_obj, self.cube)), {sequence, reference}
         )
         for output, kind in ((sequence, "SEQUENCE"), (reference, "STILL")):
+            self.assertEqual((output.hide_viewport, output.hide_render), (True, True))
             [load_output] = output.modifiers
             props = load_output.cache_file.squishy_volumes
             self.assertEqual((props.kind, props.offset), (kind, 0))
@@ -133,3 +134,117 @@ class AddSkinOperatorTest(AddonTestCase):
             if attribute.enabled
         }
         self.assertEqual(enabled, {"Position Gradient"})
+
+
+def set_particles(obj: bpy.types.Object, positions, gradients):
+    pointcloud = obj.data
+    pointcloud.attributes["position"].data.foreach_set(
+        "vector", [c for position in positions for c in position]
+    )
+    for axis, column in enumerate("xyz"):
+        pointcloud.attributes[f"position_gradient_{column}"].data.foreach_set(
+            "vector", [c for gradient in gradients for c in gradient[axis]]
+        )
+    pointcloud.update_tag()
+
+
+def breaking_skin(
+    sequence: bpy.types.Object, reference: bpy.types.Object, xs
+) -> bpy.types.Object:
+    skin = add_mesh_object("Skin")
+    skin.data.from_pydata(
+        [(x, y, 0.0) for x in xs for y in (-0.5, 0.5)],
+        [],
+        [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(len(xs) - 1)],
+    )
+    modifier = skin.modifiers.new("Breaking Skin", "NODES")
+    modifier.node_group = addon().assets.create_geometry_nodes_breaking_skin()
+    for name, value in {
+        "Sequence": sequence,
+        "Reference": reference,
+        "Break Stretch": 1.5,
+    }.items():
+        api().set_modifier_input(modifier, name, value)
+    return skin
+
+
+def face_counts(skin: bpy.types.Object, sequence: bpy.types.Object, frames):
+    counts = []
+    for frame, (positions, gradients) in enumerate(frames, start=1):
+        set_particles(sequence, positions, gradients)
+        bpy.context.scene.frame_set(frame)
+        evaluated = skin.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        counts.append(len(evaluated.data.polygons))
+    return counts
+
+
+class BreakingSkinTest(AddonTestCase):
+    def setUp(self):
+        super().setUp()
+        rest = [(0.0, 0.0, 0.0), (2.0, 0.0, 0.0)]
+        reference = particles("Reference", rest, [IDENTITY, IDENTITY])
+        self.sequence = particles("Sequence", rest, [IDENTITY, IDENTITY])
+        self.skin = breaking_skin(self.sequence, reference, (-0.5, 0.5, 1.5, 2.5))
+
+    def face_counts(self, frames) -> list[int]:
+        return face_counts(self.skin, self.sequence, frames)
+
+    def test_separating_particles_delete_the_faces_between_them_for_good(self):
+        together = ([(0.0, 0.0, 0.0), (2.0, 0.0, 0.0)], [IDENTITY, IDENTITY])
+        apart = ([(0.0, 0.0, 0.0), (3.0, 0.0, 0.0)], [IDENTITY, IDENTITY])
+
+        counts = self.face_counts([together, apart, together])
+
+        self.assertEqual(counts, [3, 2, 2])
+
+
+def stretch_x(factor: float):
+    return ((factor, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+
+
+ROW = range(10)
+
+
+def row(place, stretch):
+    return [(place(x), 0.0, 0.0) for x in ROW], [stretch_x(stretch(x)) for x in ROW]
+
+
+def necked(x: float) -> float:
+    if x < 3.5:
+        return x
+    if x < 5.5:
+        return 3.5 + 1.3 * (x - 3.5)
+    return x + 0.6
+
+
+class BreakingSkinRowTest(AddonTestCase):
+    def setUp(self):
+        super().setUp()
+        self.rest = row(float, lambda x: 1.0)
+        reference = particles("Reference", *self.rest)
+        self.sequence = particles("Sequence", *self.rest)
+        self.skin = breaking_skin(self.sequence, reference, (0.0, 3.0, 6.0, 9.0))
+
+    def face_counts(self, frames) -> list[int]:
+        return face_counts(self.skin, self.sequence, frames)
+
+    def test_a_uniform_stretch_breaks_every_stretched_face(self):
+        stretched = row(lambda x: 3.0 * x, lambda x: 3.0)
+
+        self.assertEqual(self.face_counts([self.rest, stretched]), [3, 0])
+
+    def test_a_neck_without_a_gap_breaks_nothing(self):
+        neck = row(necked, lambda x: 1.3 if 3.5 < x < 5.5 else 1.0)
+
+        self.assertEqual(self.face_counts([self.rest, neck]), [3, 3])
+
+    def test_a_gap_breaks_the_face_across_it(self):
+        gap = row(lambda x: x if x < 4.5 else x + 3.0, lambda x: 1.0)
+
+        self.assertEqual(self.face_counts([self.rest, gap]), [3, 2])
+
+    def test_nothing_breaks_without_break(self):
+        api().set_modifier_input(self.skin.modifiers[-1], "Break", False)
+        gap = row(lambda x: x if x < 4.5 else x + 3.0, lambda x: 1.0)
+
+        self.assertEqual(self.face_counts([self.rest, gap]), [3, 3])
