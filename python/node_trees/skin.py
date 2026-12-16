@@ -26,6 +26,7 @@ from nodebpy.builder import (
     GeometrySocket,
     IntegerSocket,
     MatrixSocket,
+    VectorSocket,
 )
 
 from ._shared import names
@@ -36,6 +37,17 @@ from ._shared.particle_transform import ParticleTransform
 def particle_transform(particles: GeometrySocket, index: IntegerSocket) -> MatrixSocket:
     transform = ParticleTransform(particles).o.transform
     return g.SampleIndex.point.matrix(particles, transform, index).o.value
+
+
+def world_position() -> VectorSocket:
+    return g.Position().o.position.transform(self_matrix())
+
+
+def reference_particle(reference: g.ObjectInfo) -> IntegerSocket:
+    return g.SampleNearest.point(
+        reference.o.geometry,
+        world_position().transform(reference.o.transform.invert()),
+    ).o.index
 
 
 class Skin(CustomGeometryGroup):
@@ -49,17 +61,13 @@ class Skin(CustomGeometryGroup):
         reference = g.ObjectInfo(tree.inputs.object("Reference"))
 
         with g.Frame("Find Reference Particle"):
-            world_position = g.Position().o.position.transform(self_matrix())
-            nearest = g.SampleNearest.point(
-                reference.o.geometry,
-                world_position.transform(reference.o.transform.invert()),
-            ).o.index
+            nearest = reference_particle(reference)
 
         with g.Frame("Transform to Reference Particle Space"):
             rest = reference.o.transform @ particle_transform(
                 reference.o.geometry, nearest
             )
-            in_particle_space = world_position.transform(rest.invert())
+            in_particle_space = world_position().transform(rest.invert())
 
         with g.Frame("Transform back to World Space with Current"):
             current = sequence.o.transform @ particle_transform(
