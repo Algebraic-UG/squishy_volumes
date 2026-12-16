@@ -100,3 +100,38 @@ class AssetsTest(AddonTestCase):
 
         reloaded = next(group for group in bpy.data.node_groups if group.library)
         self.assertEqual(len(reloaded.nodes), 1)
+
+    def test_reloading_a_rebuilt_asset_file_updates_the_simulation_bakes(self):
+        asset_file = self.work_dir / "assets.blend"
+
+        def write_zone_group(padding: int):
+            group = bpy.data.node_groups.new("Zone", "GeometryNodeTree")
+            for _ in range(padding):
+                group.nodes.new("NodeReroute")
+            zone_input = group.nodes.new("GeometryNodeSimulationInput")
+            zone_output = group.nodes.new("GeometryNodeSimulationOutput")
+            zone_input.pair_with_output(zone_output)
+            bpy.data.libraries.write(str(asset_file), {group}, fake_user=True)
+            bpy.data.node_groups.remove(group)
+
+        def bake_ids(obj: bpy.types.Object) -> list[int]:
+            [modifier] = obj.modifiers
+            return [bake.bake_id for bake in modifier.bakes]
+
+        def add_zone_modifier(name: str, group) -> bpy.types.Object:
+            obj = add_mesh_object(name)
+            obj.modifiers.new("Zone", "NODES").node_group = group
+            return obj
+
+        write_zone_group(padding=0)
+        with bpy.data.libraries.load(str(asset_file), link=True) as (_src, dst):
+            dst.node_groups = ["Zone"]
+        stale = add_zone_modifier("Stale", dst.node_groups[0])
+        before = bake_ids(stale)
+        write_zone_group(padding=3)
+
+        assets().reload_assets()
+
+        fresh = add_zone_modifier("Fresh", stale.modifiers[0].node_group)
+        self.assertNotEqual(bake_ids(fresh), before)
+        self.assertEqual(bake_ids(stale), bake_ids(fresh))
