@@ -90,6 +90,7 @@ def reload_assets():
     # Reloading keeps the modifiers' bakes keyed by the old simulation zone ids,
     # and Blender crashes evaluating a zone without a bake. Reassigning the group
     # refreshes the bakes.
+    # See https://projects.blender.org/blender/blender/issues/168285
     for obj in bpy.data.objects:
         for modifier in obj.modifiers:
             group = modifier.node_group if modifier.type == "NODES" else None
