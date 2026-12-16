@@ -34,6 +34,8 @@ from ._shared.attributes import integer_attribute
 from ._shared.collider_bits import CompatibleColliderBits
 from .skin import Skin, reference_particle
 
+BREAKS = "sv_breaks"
+
 
 def edge_length() -> FloatSocket:
     edge = g.EdgeVertices()
@@ -60,11 +62,12 @@ class BreakingSkin(CustomGeometryGroup):
         geometry = tree.inputs.geometry()
         sequence = tree.inputs.object("Sequence")
         reference = tree.inputs.object("Reference")
-        breaking = tree.inputs.boolean(
+        mode = tree.inputs.menu(
+            "Mode",
             "Break",
-            True,
-            description="Delete the faces of edges that stretch beyond Break Stretch "
-            "or join particles on different sides of a collider",
+            description="Break deletes the faces of edges that stretch beyond "
+            "Break Stretch or join particles on different sides of a collider. "
+            f"Mark Breaks keeps the mesh in place and stores these edges as {BREAKS}",
         )
         break_stretch = tree.inputs.float(
             "Break Stretch",
@@ -114,8 +117,21 @@ class BreakingSkin(CustomGeometryGroup):
             touches_broken = ~g.EvaluateOnDomain.edge.boolean(~broken.result).o.value
             deleted = g.DeleteGeometry.face(state.result, selection=touches_broken)
 
-        with g.Frame("Skip Breaking"):
-            g.Switch.geometry(breaking, skinned, deleted) >> output
+        with g.Frame("Mark Broken Edges on the Unmoved Mesh"):
+            marked = g.StoreNamedAttribute.edge.boolean(
+                geometry,
+                name=BREAKS,
+                value=g.SampleIndex.edge.boolean(
+                    state.result, broken.result, g.Index()
+                ).o.value,
+            )
+
+        (
+            g.MenuSwitch.geometry(
+                mode, {"Skin": skinned, "Break": deleted, "Mark Breaks": marked}
+            )
+            >> output
+        )
 
 
 ASSET = BreakingSkin
