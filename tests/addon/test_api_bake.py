@@ -564,5 +564,7 @@ class BakeOperatorTest(BakeTestCase):
         ):
             bpy.ops.scene.squishy_volumes_bake_start_from_latest(uuid=sim_props.uuid)
 
-        [(_uuid, _message, preference)] = [c.args for c in popup.call_args_list]
+        [(_uuid, _message, preference, _collider)] = [
+            c.args for c in popup.call_args_list
+        ]
         self.assertEqual(preference, "sanity_check_allowed_disk_space")
