@@ -21,9 +21,9 @@ import math
 import bpy
 
 from ..assets import (
+    create_geometry_nodes_breaking_skin,
     create_geometry_nodes_generate_collider,
     create_geometry_nodes_generate_particles,
-    create_geometry_nodes_skin,
     create_geometry_nodes_visualize_particles,
 )
 from ..errors import InvalidInput
@@ -126,11 +126,14 @@ def add_skin(obj: bpy.types.Object, input_obj: bpy.types.Object) -> bpy.types.Mo
     if obj.type not in GEOMETRY_NODES_TYPES:
         raise InvalidInput(f"{obj.name} can't take a geometry nodes modifier")
     require_editable(obj)
-    node_group = create_geometry_nodes_skin()
+    node_group = create_geometry_nodes_breaking_skin()
     sequence = add_output(input_obj, default_visualization=False)
     sequence.name = f"{input_obj.name} - Skin Sequence"
     reference = add_output(input_obj, still=True, default_visualization=False)
     reference.name = f"{input_obj.name} - Skin Reference"
+    for output in (sequence, reference):
+        output.hide_viewport = True
+        output.hide_render = True
 
     modifier = obj.modifiers.new(f"{MODIFIER_PREFIX} Skin", "NODES")
     modifier.node_group = node_group
