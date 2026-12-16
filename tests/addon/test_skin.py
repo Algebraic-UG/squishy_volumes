@@ -275,8 +275,26 @@ class BreakingSkinRowTest(AddonTestCase):
 
         self.assertEqual(self.face_counts([self.rest, gap]), [3, 2])
 
-    def test_nothing_breaks_without_break(self):
-        api().set_modifier_input(self.skin.modifiers[-1], "Break", False)
+    def test_nothing_breaks_when_only_skinning(self):
+        api().set_modifier_input(self.skin.modifiers[-1], "Mode", "Skin")
         gap = row(lambda x: x if x < 4.5 else x + 3.0, lambda x: 1.0)
 
         self.assertEqual(self.face_counts([self.rest, gap]), [3, 3])
+
+    def test_marking_breaks_keeps_the_mesh_in_place_and_marks_the_gap(self):
+        api().set_modifier_input(self.skin.modifiers[-1], "Mode", "Mark Breaks")
+        gap = row(lambda x: x if x < 4.5 else x + 3.0, lambda x: 1.0)
+        self.face_counts([self.rest, gap])
+
+        mesh = self.skin.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+        breaks = mesh.attributes["sv_breaks"].data
+        broken = sorted(
+            sorted(mesh.vertices[v].co.x for v in edge.vertices)
+            for edge, mark in zip(mesh.edges, breaks)
+            if mark.value
+        )
+        self.assertEqual(
+            [tuple(v.co) for v in mesh.vertices],
+            [tuple(v.co) for v in self.skin.data.vertices],
+        )
+        self.assertEqual(broken, [[3.0, 6.0], [3.0, 6.0]])
