@@ -168,7 +168,7 @@ with its nearest particle in the still."""
     )
     enable_attributes: bpy.props.BoolProperty(
         name="Enable Output Attributes",
-        description="Write the position gradients the skin needs. "
+        description="Write the position gradients and collider bits the skin needs. "
         "This only takes effect after recording and baking again.",
         default=True,
     )
@@ -214,8 +214,9 @@ with its nearest particle in the still."""
         if missing:
             self.report(
                 {"WARNING"},
-                f"{input_obj.name} doesn't write the position gradients, "
-                "so the skin only moves along.",
+                f"{input_obj.name} doesn't write "
+                f"{', '.join(a.name for a in missing)}, "
+                "record and bake again after enabling them.",
             )
             return {"FINISHED"}
         self.report({"INFO"}, f"Skinned {obj.name} with {input_obj.name}")
