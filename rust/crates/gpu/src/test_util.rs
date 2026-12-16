@@ -31,7 +31,8 @@ use approx::assert_relative_eq;
 use itertools::izip;
 use squishy_volumes_util::{
     limit_time_step_by_deformation, limit_time_step_by_isolated_particles,
-    limit_time_step_by_speed_of_sound, limit_time_step_by_velocity, principal_stretches,
+    limit_time_step_by_speed_of_sound, limit_time_step_by_velocity,
+    limit_time_step_by_volume_change, principal_stretches,
 };
 // Maybe we can avoid this once this is fixed?
 // https://github.com/gfx-rs/wgpu/issues/5270
@@ -83,7 +84,9 @@ pub fn time_step_limits_on_cpu(
             let principal_stretches = principal_stretches(&position_gradient);
             TimeStepLimits {
                 time_step_by_velocity: limit_time_step_by_velocity(&velocity.xyz(), grid_node_size),
-                time_step_by_deformation: limit_time_step_by_deformation(&velocity_gradient),
+                time_step_by_deformation: limit_time_step_by_deformation(&velocity_gradient).min(
+                    limit_time_step_by_volume_change(flags, parameters, &velocity_gradient),
+                ),
                 time_step_by_isolated: limit_time_step_by_isolated_particles(
                     flags,
                     parameters,

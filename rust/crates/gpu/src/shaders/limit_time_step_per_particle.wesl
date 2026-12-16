@@ -91,7 +91,10 @@ fn main(
     limits.time_step_by_sound = limit_time_step_by_speed_of_sound(flag, parameter, principal_stretches);
     limits.time_step_by_isolated = limit_time_step_by_isolated(flag, parameter, principal_stretches);
     limits.time_step_by_velocity = limit_time_step_by_velocity(velocity);
-    limits.time_step_by_deformation = limit_time_step_by_deformation(velocity_gradient);
+    limits.time_step_by_deformation = min(
+        limit_time_step_by_deformation(velocity_gradient),
+        limit_time_step_by_volume_change(flag, parameter, velocity_gradient),
+    );
 
     time_step_limits[global_index] = limits;
 }
@@ -156,26 +159,26 @@ fn limit_time_step_by_speed_of_sound(flag: u32, parameter: ParticleParameters, p
 
 fn limit_time_step_by_isolated(flag: u32, parameters: ParticleParameters, principal_stretches: vec3f) -> f32 {
     let inverse_inertia = 4. / GRID_NODE_SIZE / GRID_NODE_SIZE;
+    let per_density = inverse_inertia / parameters.density;
     var elastic_shear = 0.;
     var elastic_volume = 0.;
     if (flag & IS_SOLID) > 0 {
-        let per_density = inverse_inertia / parameters.density;
         let largest_stretch = max(max(abs(principal_stretches.x), abs(principal_stretches.y)), abs(principal_stretches.z));
         let stretched_mu = mu(parameters) * max(largest_stretch * largest_stretch, 1.);
         elastic_shear = 2. * stretched_mu * per_density;
         elastic_volume = (2. * stretched_mu + 3. * lambda(parameters)) * per_density;
     } else if (flag & IS_FLUID) > 0 {
-        let time_step = limit_time_step_by_isolated_fluid(parameters, principal_stretches);
-        elastic_volume = 4. / time_step / time_step;
+        let volume_ratio = principal_stretches.x * principal_stretches.y * principal_stretches.z;
+        elastic_volume = 3. * pressure_stiffness_but_at_least_rest(parameters, volume_ratio) * per_density;
     }
 
     var viscous_shear = 0.;
     var viscous_volume = 0.;
     if (flag & USE_VISCOSITY) > 0 {
         let volume_ratio = principal_stretches.x * principal_stretches.y * principal_stretches.z;
-        let per_density = inverse_inertia * volume_ratio / parameters.density;
-        viscous_shear = 2. * parameters.viscosity_dynamic * per_density;
-        viscous_volume = 3. * parameters.viscosity_bulk * per_density;
+        let per_current_density = per_density * volume_ratio;
+        viscous_shear = 2. * parameters.viscosity_dynamic * per_current_density;
+        viscous_volume = 3. * parameters.viscosity_bulk * per_current_density;
     }
 
     return min(
@@ -184,23 +187,14 @@ fn limit_time_step_by_isolated(flag: u32, parameters: ParticleParameters, princi
     );
 }
 
-fn limit_time_step_by_isolated_fluid(parameters: ParticleParameters, principal_stretches: vec3f) -> f32 {
-    // Effective time step restrictions for explicit MPM simulation,
-    // Technical document "Simple bounds"
-    if parameters.bulk_modulus <= 0. {
-        return F32_MAX;
-    }
-    let j = principal_stretches.x * principal_stretches.y * principal_stretches.z;
-    const K: f32 = 6.; // quadratic splines
-    const D: f32 = 3.; // 3D
-    let first = partial_elastic_energy_inviscid_by_invariant_3(parameters.bulk_modulus, parameters.exponent, j);
-    if abs(j - 1.) > SINGULAR_VALUE_SEPARATION {
-        return GRID_NODE_SIZE / j * sqrt(parameters.density * (j - 1.) / (K * first * D));
-    }
+fn pressure_stiffness_but_at_least_rest(parameters: ParticleParameters, volume_ratio: f32) -> f32 {
+    return max(pressure_stiffness(parameters, volume_ratio), pressure_stiffness(parameters, 1.));
+}
 
-    let second = double_partial_elastic_energy_inviscid_by_invariant_3(parameters.bulk_modulus, parameters.exponent, j);
-
-    return GRID_NODE_SIZE * sqrt(parameters.density / (K * second * D));
+fn pressure_stiffness(parameters: ParticleParameters, volume_ratio: f32) -> f32 {
+    let first = partial_elastic_energy_inviscid_by_invariant_3(parameters.bulk_modulus, parameters.exponent, volume_ratio);
+    let second = double_partial_elastic_energy_inviscid_by_invariant_3(parameters.bulk_modulus, parameters.exponent, volume_ratio);
+    return volume_ratio * (first + volume_ratio * second);
 }
 
 fn limit_time_step_of_damped_oscillator(stiffness: f32, damping: f32) -> f32 {
@@ -220,6 +214,19 @@ fn limit_time_step_by_velocity(velocity: vec3f) -> f32 {
 fn limit_time_step_by_deformation(velocity_gradient: mat3x3f) -> f32 {
     const DELTA: f32 = 0.2;
     return DELTA / max(mat3x3f_max_elem(mat3x3f_abs(velocity_gradient)), 1e-8);
+}
+
+fn limit_time_step_by_volume_change(flag: u32, parameters: ParticleParameters, velocity_gradient: mat3x3f) -> f32 {
+    if (flag & IS_FLUID) == 0 {
+        return F32_MAX;
+    }
+    let trace = velocity_gradient[0].x + velocity_gradient[1].y + velocity_gradient[2].z;
+    let stiffness_change_rate = f32(parameters.exponent) * abs(trace);
+    if stiffness_change_rate <= 0. {
+        return F32_MAX;
+    }
+    const LN_2: f32 = 0.6931472;
+    return LN_2 / stiffness_change_rate;
 }
 
 fn is_error() -> bool {
