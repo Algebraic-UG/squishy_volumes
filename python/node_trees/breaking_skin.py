@@ -30,9 +30,8 @@ from nodebpy.builder import (
 )
 
 from ._shared import names
-from ._shared.attributes import vector_attribute
+from ._shared.attributes import integer_attribute
 from ._shared.collider_bits import CompatibleColliderBits
-from ._shared.flags import vector_2d_to_int
 from .skin import Skin, reference_particle
 
 
@@ -92,10 +91,8 @@ class BreakingSkin(CustomGeometryGroup):
 
         with g.Frame("Edges between Incompatible Particles"):
             particles = g.ObjectInfo(sequence).o.geometry
-            particle_bits = vector_2d_to_int(
-                vector_attribute(
-                    particles, names.outputs.COLLIDER_BITS.name, (0.0, 0.0, 0.0)
-                )
+            particle_bits = integer_attribute(
+                particles, names.outputs.COLLIDER_BITS.name
             )
             vertex_bits = g.SampleIndex.point.integer(
                 particles, particle_bits, bound.o.particle

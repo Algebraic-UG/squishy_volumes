@@ -19,24 +19,16 @@
 from bpy.types import GeometryNodeTree
 from nodebpy import TreeBuilder
 from nodebpy import geometry as g
-from nodebpy.builder import BooleanSocket, CustomGeometryGroup, IntegerSocket
+from nodebpy.builder import BooleanSocket, CustomGeometryGroup
 from nodebpy.types import (
     InputBoolean,
     InputGeometry,
     InputInteger,
     InputMenu,
-    InputVector,
 )
 
 from . import names
-from .attributes import vector_attribute
-
-
-# Workaround until int attributes can be read
-# see https://projects.blender.org/blender/blender/pulls/165562
-def vector_2d_to_int(vector: InputVector) -> IntegerSocket:
-    low, high = [c.to_integer("FLOOR") for c in vector[:2]]
-    return g.BitMath.l_or(low, g.BitMath.shift(high, 16)).o.value
+from .attributes import integer_attribute
 
 
 def is_bit_set(bits: InputInteger, bit: InputInteger) -> BooleanSocket:
@@ -105,8 +97,8 @@ class GetFlag(CustomGeometryGroup):
         super().__init__(Geometry=geometry, Flag=flag)
 
     def _build_group(self, tree: TreeBuilder[GeometryNodeTree]):
-        flags = vector_attribute(
-            tree.inputs.geometry("Geometry"), names.outputs.FLAGS.name, (0, 0, 0)
+        flags = integer_attribute(
+            tree.inputs.geometry("Geometry"), names.outputs.FLAGS.name
         )
         bit = FlagBit(tree.inputs.menu("Flag")).o.bit
-        is_bit_set(vector_2d_to_int(flags), bit) >> tree.outputs.boolean()
+        is_bit_set(flags, bit) >> tree.outputs.boolean()

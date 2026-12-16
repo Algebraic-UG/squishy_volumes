@@ -25,6 +25,7 @@ from nodebpy.builder import (
     CustomGeometryGroup,
     FloatSocket,
     GeometrySocket,
+    IntegerSocket,
     SocketAccessor,
     StringSocket,
     VectorSocket,
@@ -141,6 +142,28 @@ def float_attribute(
 
 
 def vector_attribute(
-    geometry: InputGeometry, name: str, default: InputVector
+    geometry: InputGeometry, name: InputString, default: InputVector
 ) -> VectorSocket:
     return NamedAttributeWithDefaultAndWarn.vector(geometry, name, default).o.attribute
+
+
+# Workaround until int attributes can be read
+# see https://projects.blender.org/blender/blender/pulls/165562
+class IntegerAttribute(CustomGeometryGroup):
+    _name = names.versioned("Squishy Volumes Integer Attribute")
+
+    def __init__(self, geometry: InputGeometry = None, name: InputString = ""):
+        super().__init__(Geometry=geometry, Name=name)
+
+    def _build_group(self, tree: TreeBuilder[Any]) -> None:
+        vector = vector_attribute(
+            tree.inputs.geometry("Geometry"), tree.inputs.string("Name"), (0, 0, 0)
+        )
+        low, high = [c.to_integer("FLOOR") for c in vector[:2]]
+        g.BitMath.l_or(low, g.BitMath.shift(high, 16)) >> tree.outputs.integer(
+            "Attribute"
+        )
+
+
+def integer_attribute(geometry: InputGeometry, name: str) -> IntegerSocket:
+    return IntegerAttribute(geometry, name).o.attribute
