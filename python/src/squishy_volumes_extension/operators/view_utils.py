@@ -122,7 +122,7 @@ Change the material's color to taste."""
         return {"FINISHED"}
 
 
-SKIN_ATTRIBUTES = ("Position Gradient",)
+SKIN_ATTRIBUTES = ("Position Gradient", "Collider Bits")
 skin_input_items = []
 
 

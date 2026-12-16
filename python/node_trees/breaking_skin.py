@@ -21,15 +21,35 @@ from typing import Any, ClassVar
 from bpy.types import GeometryNodeTree
 from nodebpy import TreeBuilder
 from nodebpy import geometry as g
-from nodebpy.builder import CustomGeometryGroup, FloatSocket
+from nodebpy.builder import (
+    BooleanSocket,
+    CustomGeometryGroup,
+    FloatSocket,
+    GeometrySocket,
+    IntegerSocket,
+)
 
 from ._shared import names
-from .skin import Skin
+from ._shared.attributes import vector_attribute
+from ._shared.collider_bits import CompatibleColliderBits
+from ._shared.flags import vector_2d_to_int
+from .skin import Skin, reference_particle
 
 
 def edge_length() -> FloatSocket:
     edge = g.EdgeVertices()
     return (edge.o.position_2 - edge.o.position_1).length()
+
+
+def joins_incompatible_particles(
+    mesh: GeometrySocket, vertex_bits: IntegerSocket
+) -> BooleanSocket:
+    edge = g.EdgeVertices()
+    bits_1, bits_2 = (
+        g.SampleIndex.point.integer(mesh, vertex_bits, vertex).o.value
+        for vertex in (edge.o.vertex_index_1, edge.o.vertex_index_2)
+    )
+    return ~CompatibleColliderBits(bits_1, bits_2).o.compatible
 
 
 class BreakingSkin(CustomGeometryGroup):
@@ -44,7 +64,8 @@ class BreakingSkin(CustomGeometryGroup):
         breaking = tree.inputs.boolean(
             "Break",
             True,
-            description="Delete the faces of edges that stretch beyond Break Stretch",
+            description="Delete the faces of edges that stretch beyond Break Stretch "
+            "or join particles on different sides of a collider",
         )
         break_stretch = tree.inputs.float(
             "Break Stretch",
@@ -59,10 +80,27 @@ class BreakingSkin(CustomGeometryGroup):
                 geometry, items={"Rest Length": edge_length()}
             )
 
-        skinned = Skin(Geometry=rest, Sequence=sequence, Reference=reference)
+        with g.Frame("Reference Particles"):
+            bound = g.CaptureAttribute.point(
+                rest, items={"Particle": reference_particle(g.ObjectInfo(reference))}
+            )
+
+        skinned = Skin(Geometry=bound, Sequence=sequence, Reference=reference)
 
         with g.Frame("Edges Stretched beyond Break Stretch"):
             stretched = edge_length() > rest.o.rest_length * break_stretch
+
+        with g.Frame("Edges between Incompatible Particles"):
+            particles = g.ObjectInfo(sequence).o.geometry
+            particle_bits = vector_2d_to_int(
+                vector_attribute(
+                    particles, names.outputs.COLLIDER_BITS.name, (0.0, 0.0, 0.0)
+                )
+            )
+            vertex_bits = g.SampleIndex.point.integer(
+                particles, particle_bits, bound.o.particle
+            ).o.value
+            incompatible = joins_incompatible_particles(skinned, vertex_bits)
 
         with g.Frame("Remember Broken Edges"):
             zone = g.SimulationZone()
@@ -73,7 +111,7 @@ class BreakingSkin(CustomGeometryGroup):
                 state.current, broken.current, g.Index()
             ).o.value
             skinned >> state.next
-            (was_broken | stretched) >> broken.next
+            (was_broken | stretched | incompatible) >> broken.next
 
         with g.Frame("Delete the Faces of Broken Edges"):
             touches_broken = ~g.EvaluateOnDomain.edge.boolean(~broken.result).o.value
