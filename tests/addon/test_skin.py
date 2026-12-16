@@ -133,7 +133,7 @@ class AddSkinOperatorTest(AddonTestCase):
             for attribute in self.cube.squishy_volumes.alembic_attributes
             if attribute.enabled
         }
-        self.assertEqual(enabled, {"Position Gradient"})
+        self.assertEqual(enabled, {"Position Gradient", "Collider Bits"})
 
 
 def set_particles(obj: bpy.types.Object, positions, gradients):
@@ -196,6 +196,38 @@ class BreakingSkinTest(AddonTestCase):
         counts = self.face_counts([together, apart, together])
 
         self.assertEqual(counts, [3, 2, 2])
+
+
+def set_collider_bits(obj: bpy.types.Object, bits):
+    attribute = obj.data.attributes.new("collider_bits", "FLOAT2", "POINT")
+    attribute.data.foreach_set(
+        "vector", [float(c) for side, near in bits for c in (side, near)]
+    )
+
+
+class BreakingSkinColliderTest(AddonTestCase):
+    def setUp(self):
+        super().setUp()
+        rest = [(0.0, 0.0, 0.0), (2.0, 0.0, 0.0)]
+        reference = particles("Reference", rest, [IDENTITY, IDENTITY])
+        self.sequence = particles("Sequence", rest, [IDENTITY, IDENTITY])
+        self.skin = breaking_skin(self.sequence, reference, (-0.5, 0.5, 1.5, 2.5))
+        self.still = (rest, [IDENTITY, IDENTITY])
+
+    def face_counts_with(self, bits) -> list[int]:
+        set_collider_bits(self.sequence, bits)
+        return face_counts(self.skin, self.sequence, [self.still])
+
+    def test_particles_on_different_sides_of_a_collider_break_the_faces_between_them(
+        self,
+    ):
+        self.assertEqual(self.face_counts_with([(0, 1), (1, 1)]), [2])
+
+    def test_particles_on_the_same_side_of_a_collider_break_nothing(self):
+        self.assertEqual(self.face_counts_with([(1, 1), (1, 1)]), [3])
+
+    def test_particles_near_different_colliders_break_nothing(self):
+        self.assertEqual(self.face_counts_with([(1, 1), (0, 2)]), [3])
 
 
 def stretch_x(factor: float):
