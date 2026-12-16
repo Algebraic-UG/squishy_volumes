@@ -46,6 +46,10 @@ def add_goals(
     require_editable(obj)
     if choose is not None and location is not None:
         raise InvalidInput("give either a location or a choose object, not both")
+    if choose is not None:
+        _require_mesh(choose)
+        if choose == obj:
+            raise InvalidInput(f"{obj.name} can't choose its own particles")
     node_group = create_geometry_nodes_generate_goal_positions()
 
     if choose is None:

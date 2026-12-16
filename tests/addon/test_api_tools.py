@@ -118,6 +118,20 @@ class AddGoalsTest(ToolTestCase):
         self.assertEqual(tuple(chooser.location), (4.0, 0.0, 0.0))
         self.assertFalse(chooser.hide_render)
 
+    def test_rejects_choose_objects_that_are_not_meshes_or_the_input(self):
+        empty = bpy.data.objects.new("Empty", None)
+        bpy.context.scene.collection.objects.link(empty)
+        objects_before = set(bpy.data.objects)
+        modifiers_before = list(self.ball.modifiers)
+
+        for chooser in (empty, self.ball):
+            with self.subTest(chooser=chooser.name):
+                with self.assertRaises(api().InvalidInput):
+                    api().add_goals(self.ball, choose=chooser)
+
+                self.assertEqual(set(bpy.data.objects), objects_before)
+                self.assertEqual(list(self.ball.modifiers), modifiers_before)
+
 
 class RestrictViewTest(ToolTestCase):
     def test_fits_a_box_around_the_vertices(self):
