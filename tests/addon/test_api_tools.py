@@ -289,6 +289,21 @@ class ToolOperatorTest(ToolTestCase):
         self.assertEqual(bpy.context.view_layer.objects.active, choose)
         self.assertEqual(list(bpy.context.selected_objects), [choose])
 
+    def test_add_goals_selects_a_named_choose_object(self):
+        chooser = add_cube(location=(4.0, 0.0, 0.0))
+        scene = bpy.context.scene
+        scene.squishy_volumes.selected_input_object = list(bpy.data.objects).index(
+            self.ball
+        )
+        self.ball.select_set(True)
+
+        bpy.ops.object.squishy_volumes_input_object_add_goals(choose_name=chooser.name)
+
+        [modifier] = modifiers_with_input(self.ball, "Choose")
+        self.assertEqual(modifier_input(modifier, "Choose"), chooser)
+        self.assertEqual(bpy.context.view_layer.objects.active, chooser)
+        self.assertEqual(list(bpy.context.selected_objects), [chooser])
+
     def test_restrict_view_uses_the_active_object(self):
         bpy.context.view_layer.objects.active = self.ball
         self.ball.select_set(True)
