@@ -118,6 +118,20 @@ class AddGoalsTest(ToolTestCase):
         self.assertEqual(tuple(chooser.location), (4.0, 0.0, 0.0))
         self.assertFalse(chooser.hide_render)
 
+    def test_rejects_choose_objects_that_are_not_meshes_or_the_input(self):
+        empty = bpy.data.objects.new("Empty", None)
+        bpy.context.scene.collection.objects.link(empty)
+        objects_before = set(bpy.data.objects)
+        modifiers_before = list(self.ball.modifiers)
+
+        for chooser in (empty, self.ball):
+            with self.subTest(chooser=chooser.name):
+                with self.assertRaises(api().InvalidInput):
+                    api().add_goals(self.ball, choose=chooser)
+
+                self.assertEqual(set(bpy.data.objects), objects_before)
+                self.assertEqual(list(self.ball.modifiers), modifiers_before)
+
 
 class RestrictViewTest(ToolTestCase):
     def test_fits_a_box_around_the_vertices(self):
@@ -274,6 +288,21 @@ class ToolOperatorTest(ToolTestCase):
         choose = bpy.data.objects["Cube - Choose"]
         self.assertEqual(bpy.context.view_layer.objects.active, choose)
         self.assertEqual(list(bpy.context.selected_objects), [choose])
+
+    def test_add_goals_selects_a_named_choose_object(self):
+        chooser = add_cube(location=(4.0, 0.0, 0.0))
+        scene = bpy.context.scene
+        scene.squishy_volumes.selected_input_object = list(bpy.data.objects).index(
+            self.ball
+        )
+        self.ball.select_set(True)
+
+        bpy.ops.object.squishy_volumes_input_object_add_goals(choose_name=chooser.name)
+
+        [modifier] = modifiers_with_input(self.ball, "Choose")
+        self.assertEqual(modifier_input(modifier, "Choose"), chooser)
+        self.assertEqual(bpy.context.view_layer.objects.active, chooser)
+        self.assertEqual(list(bpy.context.selected_objects), [chooser])
 
     def test_restrict_view_uses_the_active_object(self):
         bpy.context.view_layer.objects.active = self.ball
