@@ -19,6 +19,7 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -195,18 +196,28 @@ class OutputCacheFilesTest(OutputTestCase):
             api().add_output(plane)
 
 
+def without_the_addon(blend_file: Path) -> list[str]:
+    if bpy.app.binary_path:
+        return [
+            bpy.app.binary_path,
+            "--background",
+            "--factory-startup",
+            "--disable-autoexec",
+            str(blend_file),
+            "--python-expr",
+            SHOWN_FRAMES_SCRIPT,
+        ]
+    open_file = (
+        "import bpy\n"
+        f"bpy.ops.wm.open_mainfile(filepath={str(blend_file)!r}, use_scripts=False)\n"
+    )
+    return [sys.executable, "-c", open_file + SHOWN_FRAMES_SCRIPT]
+
+
 def shown_frames_without_the_addon(blend_file: Path) -> dict:
     with tempfile.TemporaryDirectory() as empty_user_resources:
         completed = subprocess.run(
-            [
-                bpy.app.binary_path,
-                "--background",
-                "--factory-startup",
-                "--disable-autoexec",
-                str(blend_file),
-                "--python-expr",
-                SHOWN_FRAMES_SCRIPT,
-            ],
+            without_the_addon(blend_file),
             env={**os.environ, "BLENDER_USER_RESOURCES": empty_user_resources},
             capture_output=True,
             text=True,
