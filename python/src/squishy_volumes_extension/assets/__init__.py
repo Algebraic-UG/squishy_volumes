@@ -87,5 +87,16 @@ def create_geometry_nodes_generate_goal_positions() -> bpy.types.NodeTree:
 
 
 def reload_assets():
-    if ASSET_FILE_NAME in bpy.data.libraries:
-        bpy.data.libraries[ASSET_FILE_NAME].reload()
+    if ASSET_FILE_NAME not in bpy.data.libraries:
+        return
+    library = bpy.data.libraries[ASSET_FILE_NAME]
+    library.reload()
+    # Reloading keeps the modifiers' bakes keyed by the old simulation zone ids,
+    # and Blender crashes evaluating a zone without a bake. Reassigning the group
+    # refreshes the bakes.
+    # See https://projects.blender.org/blender/blender/issues/168285
+    for obj in bpy.data.objects:
+        for modifier in obj.modifiers:
+            group = modifier.node_group if modifier.type == "NODES" else None
+            if group is not None and group.library == library:
+                modifier.node_group = group
