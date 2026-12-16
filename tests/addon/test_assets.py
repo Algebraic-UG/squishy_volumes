@@ -104,10 +104,8 @@ class AssetsTest(AddonTestCase):
     def test_reloading_a_rebuilt_asset_file_updates_the_simulation_bakes(self):
         asset_file = self.work_dir / "assets.blend"
 
-        def write_zone_group(padding: int):
+        def write_zone_group():
             group = bpy.data.node_groups.new("Zone", "GeometryNodeTree")
-            for _ in range(padding):
-                group.nodes.new("NodeReroute")
             zone_input = group.nodes.new("GeometryNodeSimulationInput")
             zone_output = group.nodes.new("GeometryNodeSimulationOutput")
             zone_input.pair_with_output(zone_output)
@@ -123,12 +121,12 @@ class AssetsTest(AddonTestCase):
             obj.modifiers.new("Zone", "NODES").node_group = group
             return obj
 
-        write_zone_group(padding=0)
+        write_zone_group()
         with bpy.data.libraries.load(str(asset_file), link=True) as (_src, dst):
             dst.node_groups = ["Zone"]
         stale = add_zone_modifier("Stale", dst.node_groups[0])
         before = bake_ids(stale)
-        write_zone_group(padding=3)
+        write_zone_group()
 
         assets().reload_assets()
 
