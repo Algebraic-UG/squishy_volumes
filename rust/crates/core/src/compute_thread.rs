@@ -338,12 +338,19 @@ impl ComputeThread {
 
 #[cfg(test)]
 mod tests {
+    use squishy_volumes_api::InputBulk;
     use squishy_volumes_directory_lock::DirectoryLock;
-    use squishy_volumes_file_input::{InputHeader, write_test_input};
-    use squishy_volumes_util::EnergyError;
+    use squishy_volumes_file_input::{
+        BulkAttribute, FrameBulk, FrameBulkMeta, FrameBulkParticles, InputHeader, InputObject,
+        InputObjectParticles, write_test_input, write_test_input_frames,
+    };
+    use squishy_volumes_util::{
+        AnimatedGlobals, EnergyError, InvalidParticle, ParticleFlags, attribute,
+    };
     use tempfile::TempDir;
 
     use super::*;
+    use crate::validation::InvalidState;
 
     const UNLIMITED: SpaceLimits = SpaceLimits {
         max_bytes_on_disk: u64::MAX,
@@ -441,6 +448,80 @@ mod tests {
             SimulationError::StoredFrame { frame: 0, .. }
         ));
         assert_eq!(displayed_chain(stored)[1..], displayed_chain(live_error()));
+    }
+
+    fn particle_bulk(
+        attribute: FrameBulkParticles,
+        data: InputBulk<'static>,
+    ) -> FrameBulk<'static> {
+        FrameBulk {
+            meta: FrameBulkMeta {
+                object_name: "particles".to_string(),
+                captured_attribute: BulkAttribute::Particles(attribute),
+            },
+            data,
+        }
+    }
+
+    #[test]
+    fn invalid_input_of_a_later_frame_stops_the_bake_after_storing_that_frame() {
+        let directory = TempDir::new().unwrap();
+        let particles = InputObject::Particles(InputObjectParticles {
+            num_particles: 1,
+            alembic_attributes: [attribute::Key::Position].into(),
+        });
+        let solid = particle_bulk(
+            FrameBulkParticles::Flags,
+            InputBulk::Ints(vec![ParticleFlags::IS_SOLID.bits() as i32; 2].into()),
+        );
+        let incompressible = particle_bulk(
+            FrameBulkParticles::PoissonsRatio,
+            InputBulk::Floats(vec![0.5].into()),
+        );
+        write_test_input_frames(
+            simulation_input_path(directory.path()),
+            InputHeader::test_input([("particles".to_string(), particles)]),
+            [
+                (AnimatedGlobals::default(), vec![solid]),
+                (AnimatedGlobals::default(), vec![incompressible]),
+            ],
+        );
+        let directory_lock = DirectoryLock::new(directory.path().to_path_buf()).unwrap();
+        let cache = Arc::new(Cache::new(directory_lock, 0).unwrap());
+
+        let bake = ComputeThread::new(ComputeThreadSettings {
+            cache: cache.clone(),
+            max_time_step: 0.01,
+            number_of_frames: NonZero::new(2).unwrap(),
+            next_frame: 0,
+            gpu: None,
+            adaptive_time_steps: true,
+            space_limits: UNLIMITED,
+        })
+        .unwrap();
+        while bake.running() {
+            std::thread::yield_now();
+        }
+        let error = bake.stop().unwrap_err();
+        while cache.storing() {
+            std::thread::yield_now();
+        }
+
+        assert!(
+            matches!(
+                error,
+                SimulationError::InvalidInput {
+                    frame: 1,
+                    source: InvalidState::Particle {
+                        particle_index: 0,
+                        source: InvalidParticle::Energy(EnergyError::PoissonsRatioOutOfBounds(0.5)),
+                        ..
+                    },
+                }
+            ),
+            "{error:?}"
+        );
+        assert!(cache.fetch_frame(1).unwrap().error_chain.is_some());
     }
 
     #[test]
