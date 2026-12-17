@@ -88,7 +88,7 @@ pub fn limit_time_step_by_speed_of_sound(
             s,
         );
     } else {
-        unreachable!()
+        unreachable!("validation lets only solid or fluid particles through")
     }
 
     let kappa = [
@@ -193,7 +193,7 @@ fn elastic_mode_stiffness(
             volume: 4. / time_step / time_step,
         }
     } else {
-        unreachable!()
+        unreachable!("validation lets only solid or fluid particles through")
     }
 }
 

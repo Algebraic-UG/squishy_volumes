@@ -68,7 +68,7 @@ pub fn kirchhoff_stress(
             position_gradient,
         )
     } else {
-        unreachable!()
+        unreachable!("validation lets only solid or fluid particles through")
     };
     let elastic_stress = first_piola_stress * position_gradient.transpose();
     if !flags.contains(ParticleFlags::USE_VISCOSITY) {
