@@ -34,6 +34,7 @@ mod safe_inverse;
 mod sand;
 pub mod test_data;
 mod typedefs;
+mod validation;
 
 pub use aabb::*;
 
@@ -52,6 +53,7 @@ pub use particle_parameters::*;
 pub use safe_inverse::*;
 pub use sand::*;
 pub use typedefs::*;
+pub use validation::*;
 
 #[cfg(use_f64)]
 type T = f64;
