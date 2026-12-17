@@ -32,6 +32,8 @@ use squishy_volumes_xpu::Harness;
 use strum::IntoEnumIterator as _;
 use thiserror::Error;
 
+use crate::validation::{InvalidState, validate_state};
+
 #[derive(Error, Debug)]
 pub enum InitializationError {
     #[error("failed to set up the initial particles")]
@@ -43,12 +45,8 @@ pub enum InitializationError {
     #[error(transparent)]
     Canceled(#[from] squishy_volumes_xpu::Canceled),
 
-    #[error("input particle #{particle_index} of '{name}' is invalid")]
-    InvalidParticle {
-        name: String,
-        particle_index: usize,
-        source: InvalidParticle,
-    },
+    #[error("input frame 0 is invalid")]
+    InvalidInput(#[source] InvalidState),
     #[error("expected {expected} values for {name}, but found {actual}")]
     ValueCount {
         name: &'static str,
@@ -70,21 +68,6 @@ impl From<FrameVerificationError> for InitializationError {
     fn from(error: FrameVerificationError) -> Self {
         error.attach_frame(0).into()
     }
-}
-
-#[derive(Error, Debug, Clone, Copy)]
-pub enum InvalidParticle {
-    #[error("this setup requires some input for {attribute}")]
-    MissingInput { attribute: &'static str },
-
-    #[error("some flags are set that are not known: {0:b}")]
-    UnknownFlags(u32),
-
-    #[error("the particle solid or fluid flag must be set, but not both")]
-    SolidXorFluid,
-
-    #[error("invalid material parameters")]
-    Energy(#[from] squishy_volumes_util::EnergyError),
 }
 
 pub fn initialize_io_state(
@@ -205,64 +188,7 @@ pub fn initialize_io_state(
         harness.step()?;
     }
 
-    // TODO: verify?
-    /*
-    for (particle_index, parameters) in parameters.as_mut_slice()[particle_range.clone()]
-        .iter_mut()
-        .enumerate()
-    {
-        (|| {
-            let flags = input_flags[particle_index];
-            let flags =
-                ParticleFlags::from_bits(flags).ok_or(InvalidParticle::UnknownFlags(flags))?;
-            if !(flags.contains(ParticleFlags::IS_SOLID) ^ flags.contains(ParticleFlags::IS_FLUID))
-            {
-                return Err(InvalidParticle::SolidXorFluid);
-            }
-
-            parameters.initial_volume = (inv_scale * input_sizes[particle_index]).powi(3);
-            parameters.mass = parameters.initial_volume * input_densities[particle_index];
-            parameters.viscosity = flags
-                .contains(ParticleFlags::USE_VISCOSITY)
-                .then(|| {
-                    Ok::<ViscosityParameters, InvalidParticle>(ViscosityParameters {
-                        dynamic: input_viscosities_dynamic?[particle_index],
-                        bulk: input_viscosities_bulk?[particle_index],
-                    })
-                })
-                .transpose()?;
-
-            parameters.specific = if flags.contains(ParticleFlags::IS_SOLID) {
-                let youngs_modulus = input_youngs_moduluses?[particle_index];
-                let poisson_ratio = input_poissons_ratios?[particle_index];
-                SpecificParticleParameters::Solid {
-                    mu: mu(youngs_modulus, poisson_ratio)?,
-                    lambda: lambda(youngs_modulus, poisson_ratio)?,
-                    sand_alpha: flags
-                        .contains(ParticleFlags::USE_SAND_ALPHA)
-                        .then(|| Ok::<f32, InvalidParticle>(input_sand_alphas?[particle_index]))
-                        .transpose()?,
-                }
-            } else {
-                let exponent = input_exponents?[particle_index] as i32;
-                let bulk_modulus = input_bulk_moduluses?[particle_index];
-                exponent_in_bounds(exponent)?;
-                bulk_modulus_in_bounds(bulk_modulus)?;
-                SpecificParticleParameters::Fluid {
-                    exponent,
-                    bulk_modulus,
-                }
-            };
-
-            Ok(())
-        })()
-        .map_err(|source| InitializationError::InvalidParticle {
-            name: name.clone(),
-            particle_index,
-            source,
-        })?;
-    }
-    */
+    validate_state(&io_state, input_reader.header()).map_err(InitializationError::InvalidInput)?;
 
     Ok(io_state)
 }

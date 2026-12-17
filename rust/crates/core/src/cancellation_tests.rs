@@ -18,11 +18,14 @@
 
 use std::num::NonZero;
 
+use squishy_volumes_api::InputBulk;
 use squishy_volumes_cpu::{CpuRunParameters, CpuState};
 use squishy_volumes_file_input::{
-    InputHeader, InputObject, InputObjectParticles, InputReader, write_test_input,
+    BulkAttribute, FrameBulk, FrameBulkMeta, FrameBulkParticles, InputHeader, InputObject,
+    InputObjectParticles, InputReader, write_test_input_frames,
 };
 use squishy_volumes_gpu::{GpuContext, GpuRunParameters, GpuState};
+use squishy_volumes_util::{AnimatedGlobals, ParticleFlags};
 use squishy_volumes_xpu::Harness;
 use tempfile::TempDir;
 
@@ -33,10 +36,20 @@ fn recorded_input(directory: &TempDir) -> InputReader {
         num_particles: 1,
         alembic_attributes: Default::default(),
     });
-    write_test_input(
+    let solid = FrameBulk {
+        meta: FrameBulkMeta {
+            object_name: "particles".to_string(),
+            captured_attribute: BulkAttribute::Particles(FrameBulkParticles::Flags),
+        },
+        data: InputBulk::Ints(vec![ParticleFlags::IS_SOLID.bits() as i32; 2].into()),
+    };
+    write_test_input_frames(
         directory.path().join("input.bin"),
         InputHeader::test_input([("particles".to_string(), particles)]),
-        2,
+        [
+            (AnimatedGlobals::default(), vec![solid]),
+            (AnimatedGlobals::default(), Vec::new()),
+        ],
     )
 }
 

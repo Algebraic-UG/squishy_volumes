@@ -27,7 +27,7 @@ use std::{
 use squishy_volumes_cache::{Cache, ComputeStats, SpaceLimits, Stats};
 use squishy_volumes_cpu::{CpuRunParameters, CpuState};
 use squishy_volumes_file_frame::{Frame, IoState};
-use squishy_volumes_file_input::InputReader;
+use squishy_volumes_file_input::{Header, InputReader};
 use squishy_volumes_gpu::{GpuRunParameters, GpuState};
 use squishy_volumes_util::panic_payload_to_string;
 use squishy_volumes_xpu::{Harness, ReportInfo};
@@ -37,7 +37,8 @@ use tracing::info;
 use squishy_volumes_util::coarse_prof;
 
 use crate::{
-    Panic, SimulationError, StoredCause, initialization::initialize_io_state, simulation_input_path,
+    Panic, SimulationError, StoredCause, initialization::initialize_io_state,
+    simulation_input_path, validation::validate_state,
 };
 
 pub struct ComputeThread {
@@ -85,6 +86,7 @@ impl ComputeThread {
             let harness = harness.clone();
             Some(spawn(move || -> Result<(), SimulationError> {
                 info!("compute thread started");
+                let header = input_reader.header().clone();
                 let io_state = if next_frame == 0 {
                     info!("creating initial state");
                     let io_state = initialize_io_state(&harness, &mut input_reader)?;
@@ -111,6 +113,7 @@ impl ComputeThread {
                             cause: StoredCause::from_chain(error_chain),
                         });
                     }
+                    validate_frame(&frame.io_state, &header, next_frame - 1)?;
                     frame.io_state
                 };
                 harness.check()?;
@@ -178,6 +181,9 @@ impl ComputeThread {
                             io_state
                         }
                     };
+
+                    let result =
+                        result.and_then(|()| validate_frame(&io_state, &header, next_frame));
 
                     next_frame += 1;
                     harness.step()?;
@@ -287,6 +293,15 @@ fn compute_panic(payload: Box<dyn std::any::Any + Send>) -> SimulationError {
         thread: "compute",
         message: panic_payload_to_string(payload),
     })
+}
+
+fn validate_frame(
+    io_state: &IoState,
+    header: &Header,
+    frame: usize,
+) -> Result<(), SimulationError> {
+    validate_state(io_state, header)
+        .map_err(|source| SimulationError::InvalidInput { frame, source })
 }
 
 fn make_stats(io_state: &IoState, compute: Option<ComputeStats>) -> Stats {

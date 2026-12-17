@@ -18,7 +18,7 @@
 
 use squishy_volumes_xpu::Canceled;
 
-use crate::initialization::InitializationError;
+use crate::{initialization::InitializationError, validation::InvalidState};
 
 #[derive(Debug, thiserror::Error)]
 #[error("internal error (panic) in the {thread} thread: {message}, please report this bug")]
@@ -148,6 +148,13 @@ pub enum SimulationError {
 
     #[error("failed to create the initial state")]
     Initialization(#[source] InitializationError),
+
+    #[error("input frame {frame} is invalid")]
+    InvalidInput {
+        frame: usize,
+        #[source]
+        source: InvalidState,
+    },
 
     #[error(transparent)]
     Panic(#[from] Panic),
