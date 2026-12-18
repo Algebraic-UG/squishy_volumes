@@ -31,6 +31,8 @@ mod initialization;
 mod overwrite_tests;
 mod simulation;
 mod simulation_input;
+#[cfg(test)]
+mod time_step_growth_tests;
 mod validation;
 
 pub use context::*;
