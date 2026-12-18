@@ -76,7 +76,7 @@ impl CpuState {
                         )
                         .inspect_err(|_| *flags |= ParticleFlags::FAILED)?
                     } else {
-                        unreachable!()
+                        unreachable!("validation lets only solid or fluid particles through")
                     };
                     Ok(())
                 },

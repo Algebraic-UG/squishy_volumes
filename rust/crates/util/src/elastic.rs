@@ -24,13 +24,13 @@ use thiserror::Error;
 
 #[derive(Error, Debug, Clone, Copy)]
 pub enum EnergyError {
-    #[error("Young's modulus is negative: {0}")]
+    #[error("Young's modulus must be finite and at least 0, but is {0}")]
     YoungsModulusOutOfBounds(T),
-    #[error("Poisson's ratio is not between 0 and 0.5: {0}")]
+    #[error("Poisson's ratio must be at least 0 and less than 0.5, but is {0}")]
     PoissonsRatioOutOfBounds(T),
-    #[error("exponent is less than 2: {0}")]
+    #[error("exponent must be at least 2, but is {0}")]
     ExponentOutOfBounds(i32),
-    #[error("bulk modulus is negative: {0}")]
+    #[error("bulk modulus must be finite and at least 0, but is {0}")]
     BulkModulusOutOfBounds(T),
 
     #[error("the position gradient is not invertible")]
@@ -41,11 +41,16 @@ pub enum EnergyError {
 
 #[inline]
 pub fn youngs_modulus_in_bounds(value: T) -> Result<(), EnergyError> {
-    if value < 0. {
-        Err(EnergyError::YoungsModulusOutOfBounds(value))
-    } else {
+    if is_finite_and_at_least_zero(value) {
         Ok(())
+    } else {
+        Err(EnergyError::YoungsModulusOutOfBounds(value))
     }
+}
+
+#[inline]
+pub(crate) fn is_finite_and_at_least_zero(value: T) -> bool {
+    value.is_finite() && value >= 0.
 }
 
 #[inline]
@@ -523,10 +528,10 @@ pub fn hessian_neo_hookean_svd(
 
 #[inline]
 pub fn bulk_modulus_in_bounds(value: T) -> Result<(), EnergyError> {
-    if value < 0. {
-        Err(EnergyError::BulkModulusOutOfBounds(value))
-    } else {
+    if is_finite_and_at_least_zero(value) {
         Ok(())
+    } else {
+        Err(EnergyError::BulkModulusOutOfBounds(value))
     }
 }
 
@@ -544,8 +549,8 @@ pub fn exponent_in_bounds(value: i32) -> Result<(), EnergyError> {
 /// and [Becker & Teschner 2007, "Weakly Compressible SPH for Free Surface Flows"](https://doi.org/10.2312/SCA/SCA07/209-218), Eq. (7).
 #[inline]
 pub fn elastic_energy_inviscid_by_invariant(bulk_modulus: T, exponent: i32, invariant_3: T) -> T {
-    bulk_modulus_in_bounds(bulk_modulus).unwrap();
-    exponent_in_bounds(exponent).unwrap();
+    bulk_modulus_in_bounds(bulk_modulus).expect("validation keeps the bulk modulus in bounds");
+    exponent_in_bounds(exponent).expect("validation keeps the exponent in bounds");
     // https://github.com/Algebraic-UG/squishy_volumes/issues/125
     let at_rest = bulk_modulus * (1. - 1. / (1. - exponent as T));
     bulk_modulus * (invariant_3 - invariant_3.powi(1 - exponent) / (1. - exponent as T)) - at_rest

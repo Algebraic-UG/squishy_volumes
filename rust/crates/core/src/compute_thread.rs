@@ -27,7 +27,7 @@ use std::{
 use squishy_volumes_cache::{Cache, ComputeStats, SpaceLimits, Stats};
 use squishy_volumes_cpu::{CpuRunParameters, CpuState};
 use squishy_volumes_file_frame::{Frame, IoState};
-use squishy_volumes_file_input::InputReader;
+use squishy_volumes_file_input::{Header, InputReader};
 use squishy_volumes_gpu::{GpuRunParameters, GpuState};
 use squishy_volumes_util::panic_payload_to_string;
 use squishy_volumes_xpu::{Harness, ReportInfo};
@@ -37,7 +37,8 @@ use tracing::info;
 use squishy_volumes_util::coarse_prof;
 
 use crate::{
-    Panic, SimulationError, StoredCause, initialization::initialize_io_state, simulation_input_path,
+    Panic, SimulationError, StoredCause, initialization::initialize_io_state,
+    simulation_input_path, validation::validate_state,
 };
 
 pub struct ComputeThread {
@@ -85,18 +86,24 @@ impl ComputeThread {
             let harness = harness.clone();
             Some(spawn(move || -> Result<(), SimulationError> {
                 info!("compute thread started");
+                let header = input_reader.header().clone();
                 let io_state = if next_frame == 0 {
                     info!("creating initial state");
                     let io_state = initialize_io_state(&harness, &mut input_reader)?;
+                    let result = validate_frame(&io_state, &header, 0);
                     frame_store
                         .store_frame(
                             Frame {
                                 io_state: io_state.clone(),
-                                error_chain: None,
+                                error_chain: result
+                                    .as_ref()
+                                    .err()
+                                    .map(|error| StoredCause::chain(error)),
                             },
                             make_stats(&io_state, None),
                         )
                         .map_err(SimulationError::StoreFrame)?;
+                    result?;
                     next_frame += 1;
                     harness.step()?;
                     io_state
@@ -111,6 +118,7 @@ impl ComputeThread {
                             cause: StoredCause::from_chain(error_chain),
                         });
                     }
+                    validate_frame(&frame.io_state, &header, next_frame - 1)?;
                     frame.io_state
                 };
                 harness.check()?;
@@ -178,6 +186,9 @@ impl ComputeThread {
                             io_state
                         }
                     };
+
+                    let result =
+                        result.and_then(|()| validate_frame(&io_state, &header, next_frame));
 
                     next_frame += 1;
                     harness.step()?;
@@ -289,6 +300,15 @@ fn compute_panic(payload: Box<dyn std::any::Any + Send>) -> SimulationError {
     })
 }
 
+fn validate_frame(
+    io_state: &IoState,
+    header: &Header,
+    frame: usize,
+) -> Result<(), SimulationError> {
+    validate_state(io_state, header)
+        .map_err(|source| SimulationError::InvalidInput { frame, source })
+}
+
 fn make_stats(io_state: &IoState, compute: Option<ComputeStats>) -> Stats {
     Stats {
         grid_node_count: io_state
@@ -323,12 +343,19 @@ impl ComputeThread {
 
 #[cfg(test)]
 mod tests {
+    use squishy_volumes_api::InputBulk;
     use squishy_volumes_directory_lock::DirectoryLock;
-    use squishy_volumes_file_input::{InputHeader, write_test_input};
-    use squishy_volumes_util::EnergyError;
+    use squishy_volumes_file_input::{
+        BulkAttribute, FrameBulk, FrameBulkMeta, FrameBulkParticles, InputHeader, InputObject,
+        InputObjectParticles, write_test_input, write_test_input_frames,
+    };
+    use squishy_volumes_util::{
+        AnimatedGlobals, EnergyError, InvalidParticle, ParticleFlags, attribute,
+    };
     use tempfile::TempDir;
 
     use super::*;
+    use crate::validation::InvalidState;
 
     const UNLIMITED: SpaceLimits = SpaceLimits {
         max_bytes_on_disk: u64::MAX,
@@ -426,6 +453,107 @@ mod tests {
             SimulationError::StoredFrame { frame: 0, .. }
         ));
         assert_eq!(displayed_chain(stored)[1..], displayed_chain(live_error()));
+    }
+
+    fn particle_bulk(
+        attribute: FrameBulkParticles,
+        data: InputBulk<'static>,
+    ) -> FrameBulk<'static> {
+        FrameBulk {
+            meta: FrameBulkMeta {
+                object_name: "particles".to_string(),
+                captured_attribute: BulkAttribute::Particles(attribute),
+            },
+            data,
+        }
+    }
+
+    fn solid() -> FrameBulk<'static> {
+        particle_bulk(
+            FrameBulkParticles::Flags,
+            InputBulk::Ints(vec![ParticleFlags::IS_SOLID.bits() as i32; 2].into()),
+        )
+    }
+
+    fn incompressible() -> FrameBulk<'static> {
+        particle_bulk(
+            FrameBulkParticles::PoissonsRatio,
+            InputBulk::Floats(vec![0.5].into()),
+        )
+    }
+
+    fn assert_bake_stops_after_storing_invalid_frame(
+        frames: Vec<Vec<FrameBulk<'static>>>,
+        invalid_frame: usize,
+    ) {
+        let directory = TempDir::new().unwrap();
+        let particles = InputObject::Particles(InputObjectParticles {
+            num_particles: 1,
+            alembic_attributes: [attribute::Key::Position].into(),
+        });
+        let number_of_frames = NonZero::new(frames.len()).unwrap();
+        write_test_input_frames(
+            simulation_input_path(directory.path()),
+            InputHeader::test_input([("particles".to_string(), particles)]),
+            frames
+                .into_iter()
+                .map(|bulks| (AnimatedGlobals::default(), bulks)),
+        );
+        let directory_lock = DirectoryLock::new(directory.path().to_path_buf()).unwrap();
+        let cache = Arc::new(Cache::new(directory_lock, 0).unwrap());
+
+        let bake = ComputeThread::new(ComputeThreadSettings {
+            cache: cache.clone(),
+            max_time_step: 0.01,
+            number_of_frames,
+            next_frame: 0,
+            gpu: None,
+            adaptive_time_steps: true,
+            space_limits: UNLIMITED,
+        })
+        .unwrap();
+        while bake.running() {
+            std::thread::yield_now();
+        }
+        let error = bake.stop().unwrap_err();
+        while cache.storing() {
+            std::thread::yield_now();
+        }
+
+        assert!(
+            matches!(
+                error,
+                SimulationError::InvalidInput {
+                    frame,
+                    source: InvalidState::Particle {
+                        particle_index: 0,
+                        source: InvalidParticle::Energy(EnergyError::PoissonsRatioOutOfBounds(0.5)),
+                        ..
+                    },
+                } if frame == invalid_frame
+            ),
+            "{error:?}"
+        );
+        assert!(
+            cache
+                .fetch_frame(invalid_frame)
+                .unwrap()
+                .error_chain
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn invalid_input_of_the_first_frame_stops_the_bake_after_storing_it() {
+        assert_bake_stops_after_storing_invalid_frame(vec![vec![solid(), incompressible()]], 0);
+    }
+
+    #[test]
+    fn invalid_input_of_a_later_frame_stops_the_bake_after_storing_that_frame() {
+        assert_bake_stops_after_storing_invalid_frame(
+            vec![vec![solid()], vec![incompressible()]],
+            1,
+        );
     }
 
     #[test]
