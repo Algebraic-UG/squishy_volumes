@@ -27,18 +27,21 @@ use crate::{
 };
 use nalgebra::{Matrix3, Vector3};
 
-/// Number of steps, including the current one, whose particle limits bound the time step.
-pub const TIME_STEP_HISTORY_LENGTH: u32 = 10;
+/// Factor by which a time step may exceed the previous one.
+/// Shrinking is never limited, but growing is, so that a time step limit that suddenly rises,
+/// e.g. because a fast or stiff object got removed, doesn't make the time step jump.
+pub const TIME_STEP_GROWTH_FACTOR: f32 = 1.02;
 
 pub fn cap_max_time_step(max_time_step: f32, seconds_per_frame: f64) -> f32 {
     // rounding up keeps two steps from falling short of the frame
     max_time_step.min(((seconds_per_frame / 2.) as f32).next_up())
 }
 
-pub fn latest_time_step_limits(history: &[f32]) -> &[f32] {
-    &history[history
-        .len()
-        .saturating_sub(TIME_STEP_HISTORY_LENGTH as usize)..]
+/// The largest time step allowed to follow `previous_time_step`, unlimited without one.
+pub fn limit_time_step_by_growth(previous_time_step: Option<f32>) -> f32 {
+    previous_time_step.map_or(f32::MAX, |previous_time_step| {
+        previous_time_step * TIME_STEP_GROWTH_FACTOR
+    })
 }
 
 pub fn principal_stretches(position_gradient: &Matrix3<T>) -> Vector3<T> {

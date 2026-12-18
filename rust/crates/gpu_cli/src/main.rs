@@ -93,7 +93,6 @@ fn main() {
     let time = 0.;
     let grid_node_size = 1.;
     let time_step = 0.001;
-    let time_step_history_length = 10;
     let forget_distance = grid_node_size * 2.2;
     let accept_distance = grid_node_size * 2.;
     let leaf_size = accept_distance;
@@ -535,7 +534,6 @@ fn main() {
                 forget_distance,
                 accept_distance,
                 max_time_step: time_step,
-                time_step_history_length,
                 table_tries,
                 domain_min: Vector3::repeat(-1000.),
                 domain_max: Vector3::repeat(1000.),
@@ -578,7 +576,6 @@ fn main() {
                 input,
                 gpu::step::Parameters {
                     max_num_grid_nodes,
-                    current_step: 0,
                     adaptive_time_steps,
                 },
             );

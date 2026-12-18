@@ -73,9 +73,9 @@ pub struct IoState {
 
     pub collider: Collider,
 
-    /// Time step limits of the latest steps in seconds, oldest first: the particle limit
-    /// of an adaptive step, the maximum time step of a non-adaptive one.
-    pub time_step_history: Vec<f32>,
+    /// The latest time step in seconds, it bounds how much the next one can grow.
+    #[serde(with = "previous_time_step_as_history")]
+    pub previous_time_step: Option<f32>,
 
     // these can be computed from scratch, so they are optional
     pub bvh: Option<squishy_volumes_mesh_util::BoundingVolumeHierarchy>,
@@ -140,5 +140,23 @@ impl IoState {
             .collect::<Result<Vec<_>, _>>()?
             .into_iter()
             .flatten())
+    }
+}
+
+// Frames used to store a history of time steps, oldest first.
+pub(crate) mod previous_time_step_as_history {
+    use serde::{Deserialize as _, Deserializer, Serialize as _, Serializer};
+
+    pub fn serialize<S: Serializer>(
+        previous_time_step: &Option<f32>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        previous_time_step.as_slice().serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<f32>, D::Error> {
+        Ok(Vec::<f32>::deserialize(deserializer)?.last().copied())
     }
 }

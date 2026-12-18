@@ -45,6 +45,7 @@ fn small_frame() -> Frame {
     };
     let mut frame = Frame::default();
     frame.io_state.time = 1.5;
+    frame.io_state.previous_time_step = Some(0.004);
     frame
         .io_state
         .particle_objects
@@ -77,6 +78,7 @@ fn round_trip() {
 
     let frame = Frame::read(&path).unwrap();
     assert_eq!(frame.io_state.time, 1.5);
+    assert_eq!(frame.io_state.previous_time_step, Some(0.004));
     assert_eq!(
         frame.error_chain,
         Some(vec!["outer".to_string(), "inner".to_string()])
@@ -90,6 +92,16 @@ fn round_trip() {
             "{key:?}"
         );
     }
+}
+
+#[test]
+fn previous_time_step_is_the_latest_of_a_stored_history() {
+    #[derive(serde::Deserialize)]
+    struct Stored(#[serde(with = "io_state::previous_time_step_as_history")] Option<f32>);
+
+    let history = bincode::serialize(&vec![0.001_f32, 0.003, 0.002]).unwrap();
+    let Stored(previous_time_step) = bincode::deserialize(&history).unwrap();
+    assert_eq!(previous_time_step, Some(0.002));
 }
 
 #[test]

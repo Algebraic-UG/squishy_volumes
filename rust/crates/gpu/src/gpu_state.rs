@@ -18,7 +18,6 @@
 
 use std::{
     collections::BTreeMap,
-    iter::repeat_n,
     mem::{swap, take},
     num::NonZeroU32,
     path::PathBuf,
@@ -35,15 +34,15 @@ use squishy_volumes_file_input::{
     OwnedFrameBulk,
 };
 use squishy_volumes_util::{
-    AnimatedGlobals, ParticleFlags, ParticleParameters, SplitParameters, TIME_STEP_HISTORY_LENGTH,
-    attribute, cap_max_time_step, latest_time_step_limits, limit_time_step_by_collider_velocities,
+    AnimatedGlobals, ParticleFlags, ParticleParameters, SplitParameters, attribute,
+    cap_max_time_step, limit_time_step_by_collider_velocities,
 };
 use squishy_volumes_xpu::{FrameInput, Harness, SolverError};
 
 use crate::{
     elastic::Elastic,
+    limit_time_step::previous_time_step_allocation,
     step::{VariableParticleInput, VariableParticleInputData},
-    time_step_limits::TimeStepLimits,
 };
 
 use super::*;
@@ -110,7 +109,7 @@ pub struct GpuState {
     max_time_step: f32,
     steps_per_frame: u32,
     recorded_steps: u32,
-    time_step_history: Vec<f32>,
+    previous_time_step: Option<f32>,
     last_frame_substeps: u32,
 
     frame_input: FrameInput,
@@ -243,7 +242,7 @@ impl GpuState {
         io_state.convert_to_simulation_units(input_reader.header().consts.simulation_scale);
         let time = io_state.time;
         let animated_globals = io_state.animated_globals;
-        let time_step_history = latest_time_step_limits(&io_state.time_step_history).to_vec();
+        let previous_time_step = io_state.previous_time_step;
 
         let frame_input = FrameInput::new(input_reader, take(&mut io_state.collider), frame, time)
             .map_err(SolverError::PrepareInput)?;
@@ -298,7 +297,6 @@ impl GpuState {
                 forget_distance: consts.forget_distance(),
                 accept_distance: consts.accept_distance(),
                 max_time_step,
-                time_step_history_length: TIME_STEP_HISTORY_LENGTH,
                 table_tries: 50, // TODO: make configurable?
                 domain_min: consts.scaled_domain_min().into(),
                 domain_max: consts.scaled_domain_max().into(),
@@ -361,8 +359,7 @@ impl GpuState {
 
             let collider_input = get_collider_input(device, &frame_input)?;
 
-            let limits_over_time =
-                limits_over_time_starting_with(device, &time_step_history, steps_per_frame)?;
+            let time_step = previous_time_step_allocation(device, previous_time_step)?;
 
             step::Input {
                 time,
@@ -379,7 +376,7 @@ impl GpuState {
 
                 collider_input,
 
-                limits_over_time,
+                time_step,
             }
         };
 
@@ -401,7 +398,7 @@ impl GpuState {
             max_num_grid_nodes,
             recorded_steps: 0,
             max_time_step,
-            time_step_history,
+            previous_time_step,
             last_frame_substeps: 0,
             steps_per_frame,
             frame_input,
@@ -556,11 +553,8 @@ impl GpuState {
     ) -> Result<(squishy_volumes_file_frame::IoState, Result<(), Error>), Error> {
         self.step_input.time = Allocation::new(self.gpu_context.device(), "time", &[start_time])?;
         self.step_input.step = Allocation::new(self.gpu_context.device(), "step", &[0])?;
-        self.step_input.limits_over_time = limits_over_time_starting_with(
-            self.gpu_context.device(),
-            &self.time_step_history,
-            self.steps_per_frame,
-        )?;
+        self.step_input.time_step =
+            previous_time_step_allocation(self.gpu_context.device(), self.previous_time_step)?;
 
         let mut encoder = self
             .gpu_context
@@ -629,22 +623,6 @@ impl GpuState {
                 Ok(StepOutcome::Continue) => {
                     tracing::info!("Frame wasn't finished");
                     self.steps_per_frame *= 2;
-                    let limits_over_time = Allocation::new(
-                        self.gpu_context.device(),
-                        "limits_over_time",
-                        &vec![
-                            TimeStepLimits::default();
-                            limits_over_time_len(self.steps_per_frame)
-                        ],
-                    )?;
-                    encoder.copy_buffer_to_buffer(
-                        self.step_input.limits_over_time.buffer(),
-                        self.step_input.limits_over_time.offset(),
-                        limits_over_time.buffer(),
-                        limits_over_time.offset(),
-                        Some(self.step_input.limits_over_time.size().get()),
-                    );
-                    self.step_input.limits_over_time = limits_over_time;
                     self.pending_input = Some(pending_input);
                     continue;
                 }
@@ -707,7 +685,7 @@ impl GpuState {
             status: _,
             time,
             step,
-            limits_over_time,
+            time_step,
             indirect_nodes,
             particle_flags,
             particle_parameters,
@@ -722,20 +700,11 @@ impl GpuState {
         self.frame_input
             .set_seconds_into_frame(time as f64 - seconds_per_frame);
         self.last_frame_substeps = step;
-        let history: Vec<f32> = if adaptive_time_steps {
-            let written = self.time_step_history.len() + step as usize;
-            limits_over_time[..written]
-                .iter()
-                .map(TimeStepLimits::time_step)
-                .collect()
+        self.previous_time_step = Some(if adaptive_time_steps {
+            time_step
         } else {
-            self.time_step_history
-                .iter()
-                .copied()
-                .chain(repeat_n(self.max_time_step, step as usize))
-                .collect()
-        };
-        self.time_step_history = latest_time_step_limits(&history).to_vec();
+            self.max_time_step
+        });
         for HostUpdate { offset, values } in pending_input.host_updates {
             match values {
                 HostValues::InitialPositions(values) => {
@@ -935,7 +904,7 @@ impl GpuState {
             animated_globals: self.animated_globals,
             particle_objects,
             collider,
-            time_step_history: self.time_step_history.clone(),
+            previous_time_step: self.previous_time_step,
             bvh,
             grid_nodes,
         };
@@ -1061,7 +1030,6 @@ impl GpuState {
                 self.step_input.clone(),
                 step::Parameters {
                     max_num_grid_nodes: self.max_num_grid_nodes,
-                    current_step: self.time_step_history.len() as u32 + self.recorded_steps,
                     adaptive_time_steps,
                 },
             )?;
@@ -1147,7 +1115,7 @@ impl Downloads {
                 gpu_state.gpu_context.status(),
                 gpu_state.step_input.time.clone(),
                 gpu_state.step_input.step.clone(),
-                gpu_state.step_input.limits_over_time.clone(),
+                gpu_state.step_input.time_step.clone(),
                 gpu_state.step_input.indirect_grid_nodes.clone(),
                 gpu_state
                     .step_input
@@ -1215,7 +1183,7 @@ impl DownloadsReady<'_> {
             status,
             time,
             step,
-            limits_over_time,
+            time_step,
             indirect_nodes,
             particle_flags,
             particle_parameters,
@@ -1238,7 +1206,7 @@ impl DownloadsReady<'_> {
 
         Ok(MappedDownloads {
             status: status.to_vec()?[0],
-            limits_over_time: limits_over_time.to_vec()?,
+            time_step: time_step.to_vec()?[0],
             time: time.to_vec()?[0],
             step: step.to_vec()?[0],
             indirect_nodes: indirect_nodes.to_vec()?[0],
@@ -1257,7 +1225,7 @@ struct MappedDownloads {
     status: GpuStatus,
     time: f32,
     step: u32,
-    limits_over_time: Vec<TimeStepLimits>,
+    time_step: f32,
     indirect_nodes: Indirect,
     particle_flags: Vec<ParticleFlags>,
     particle_parameters: Vec<ParticleParameters>,
@@ -1272,27 +1240,6 @@ struct MappedDownloads {
 struct MappedDownloadsGrid {
     node_ids_and_collider_bits: Vec<NodeIdAndColliderBits>,
     node_momentums: Vec<Vector4<f32>>,
-}
-
-fn limits_over_time_len(steps_per_frame: u32) -> usize {
-    (steps_per_frame + TIME_STEP_HISTORY_LENGTH) as usize
-}
-
-fn limits_over_time_starting_with(
-    device: &wgpu::Device,
-    time_step_history: &[f32],
-    steps_per_frame: u32,
-) -> Result<Allocation, Error> {
-    let mut limits_over_time =
-        vec![TimeStepLimits::default(); limits_over_time_len(steps_per_frame)];
-    for (limits, &time_step) in limits_over_time.iter_mut().zip(time_step_history) {
-        *limits = TimeStepLimits::from_time_step(time_step);
-    }
-    Ok(Allocation::new(
-        device,
-        "limits_over_time",
-        &limits_over_time,
-    )?)
 }
 
 enum PendingUpdateError {

@@ -29,7 +29,7 @@ impl CpuState {
         profile!("limit_time_step");
 
         if !self.adaptive_time_step_state.adaptive_time_steps {
-            self.adaptive_time_step_state.push_current_limit();
+            self.adaptive_time_step_state.choose_time_step();
             return;
         }
 
@@ -44,7 +44,7 @@ impl CpuState {
         self.adaptive_time_step_state.time_step_by_deformation =
             self.limit_time_step_by_deformation();
 
-        self.adaptive_time_step_state.push_current_limit();
+        self.adaptive_time_step_state.choose_time_step();
     }
 
     fn limit_time_step_by_sound_and_isolated_particles(
