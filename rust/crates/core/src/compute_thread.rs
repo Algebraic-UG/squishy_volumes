@@ -90,15 +90,20 @@ impl ComputeThread {
                 let io_state = if next_frame == 0 {
                     info!("creating initial state");
                     let io_state = initialize_io_state(&harness, &mut input_reader)?;
+                    let result = validate_frame(&io_state, &header, 0);
                     frame_store
                         .store_frame(
                             Frame {
                                 io_state: io_state.clone(),
-                                error_chain: None,
+                                error_chain: result
+                                    .as_ref()
+                                    .err()
+                                    .map(|error| StoredCause::chain(error)),
                             },
                             make_stats(&io_state, None),
                         )
                         .map_err(SimulationError::StoreFrame)?;
+                    result?;
                     next_frame += 1;
                     harness.step()?;
                     io_state
@@ -463,28 +468,36 @@ mod tests {
         }
     }
 
-    #[test]
-    fn invalid_input_of_a_later_frame_stops_the_bake_after_storing_that_frame() {
+    fn solid() -> FrameBulk<'static> {
+        particle_bulk(
+            FrameBulkParticles::Flags,
+            InputBulk::Ints(vec![ParticleFlags::IS_SOLID.bits() as i32; 2].into()),
+        )
+    }
+
+    fn incompressible() -> FrameBulk<'static> {
+        particle_bulk(
+            FrameBulkParticles::PoissonsRatio,
+            InputBulk::Floats(vec![0.5].into()),
+        )
+    }
+
+    fn assert_bake_stops_after_storing_invalid_frame(
+        frames: Vec<Vec<FrameBulk<'static>>>,
+        invalid_frame: usize,
+    ) {
         let directory = TempDir::new().unwrap();
         let particles = InputObject::Particles(InputObjectParticles {
             num_particles: 1,
             alembic_attributes: [attribute::Key::Position].into(),
         });
-        let solid = particle_bulk(
-            FrameBulkParticles::Flags,
-            InputBulk::Ints(vec![ParticleFlags::IS_SOLID.bits() as i32; 2].into()),
-        );
-        let incompressible = particle_bulk(
-            FrameBulkParticles::PoissonsRatio,
-            InputBulk::Floats(vec![0.5].into()),
-        );
+        let number_of_frames = NonZero::new(frames.len()).unwrap();
         write_test_input_frames(
             simulation_input_path(directory.path()),
             InputHeader::test_input([("particles".to_string(), particles)]),
-            [
-                (AnimatedGlobals::default(), vec![solid]),
-                (AnimatedGlobals::default(), vec![incompressible]),
-            ],
+            frames
+                .into_iter()
+                .map(|bulks| (AnimatedGlobals::default(), bulks)),
         );
         let directory_lock = DirectoryLock::new(directory.path().to_path_buf()).unwrap();
         let cache = Arc::new(Cache::new(directory_lock, 0).unwrap());
@@ -492,7 +505,7 @@ mod tests {
         let bake = ComputeThread::new(ComputeThreadSettings {
             cache: cache.clone(),
             max_time_step: 0.01,
-            number_of_frames: NonZero::new(2).unwrap(),
+            number_of_frames,
             next_frame: 0,
             gpu: None,
             adaptive_time_steps: true,
@@ -511,17 +524,36 @@ mod tests {
             matches!(
                 error,
                 SimulationError::InvalidInput {
-                    frame: 1,
+                    frame,
                     source: InvalidState::Particle {
                         particle_index: 0,
                         source: InvalidParticle::Energy(EnergyError::PoissonsRatioOutOfBounds(0.5)),
                         ..
                     },
-                }
+                } if frame == invalid_frame
             ),
             "{error:?}"
         );
-        assert!(cache.fetch_frame(1).unwrap().error_chain.is_some());
+        assert!(
+            cache
+                .fetch_frame(invalid_frame)
+                .unwrap()
+                .error_chain
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn invalid_input_of_the_first_frame_stops_the_bake_after_storing_it() {
+        assert_bake_stops_after_storing_invalid_frame(vec![vec![solid(), incompressible()]], 0);
+    }
+
+    #[test]
+    fn invalid_input_of_a_later_frame_stops_the_bake_after_storing_that_frame() {
+        assert_bake_stops_after_storing_invalid_frame(
+            vec![vec![solid()], vec![incompressible()]],
+            1,
+        );
     }
 
     #[test]

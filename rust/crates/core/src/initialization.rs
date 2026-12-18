@@ -32,8 +32,6 @@ use squishy_volumes_xpu::Harness;
 use strum::IntoEnumIterator as _;
 use thiserror::Error;
 
-use crate::validation::{InvalidState, validate_state};
-
 #[derive(Error, Debug)]
 pub enum InitializationError {
     #[error("failed to set up the initial particles")]
@@ -45,8 +43,6 @@ pub enum InitializationError {
     #[error(transparent)]
     Canceled(#[from] squishy_volumes_xpu::Canceled),
 
-    #[error("input frame 0 is invalid")]
-    InvalidInput(#[source] InvalidState),
     #[error("expected {expected} values for {name}, but found {actual}")]
     ValueCount {
         name: &'static str,
@@ -187,8 +183,6 @@ pub fn initialize_io_state(
 
         harness.step()?;
     }
-
-    validate_state(&io_state, input_reader.header()).map_err(InitializationError::InvalidInput)?;
 
     Ok(io_state)
 }
