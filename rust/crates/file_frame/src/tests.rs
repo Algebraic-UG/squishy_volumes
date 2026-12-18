@@ -95,16 +95,6 @@ fn round_trip() {
 }
 
 #[test]
-fn previous_time_step_is_the_latest_of_a_stored_history() {
-    #[derive(serde::Deserialize)]
-    struct Stored(#[serde(with = "io_state::previous_time_step_as_history")] Option<f32>);
-
-    let history = bincode::serialize(&vec![0.001_f32, 0.003, 0.002]).unwrap();
-    let Stored(previous_time_step) = bincode::deserialize(&history).unwrap();
-    assert_eq!(previous_time_step, Some(0.002));
-}
-
-#[test]
 fn reading_a_missing_file_names_it() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("missing.bin");
