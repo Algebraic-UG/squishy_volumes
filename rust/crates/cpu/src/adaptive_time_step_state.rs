@@ -16,9 +16,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use std::iter::once;
-
-use squishy_volumes_util::{TIME_STEP_HISTORY_LENGTH, latest_time_step_limits};
+use squishy_volumes_util::limit_time_step_by_growth;
 
 pub struct AdaptiveTimeStepState {
     pub max_time_step: f32,
@@ -28,7 +26,7 @@ pub struct AdaptiveTimeStepState {
     pub time_step_by_isolated: Option<f32>,
     pub time_step_by_sound: Option<f32>,
     pub time_step_by_collider: Option<f32>,
-    pub time_step_prior: std::collections::VecDeque<f32>,
+    pub time_step: Option<f32>,
 }
 
 impl Default for AdaptiveTimeStepState {
@@ -41,55 +39,40 @@ impl Default for AdaptiveTimeStepState {
             time_step_by_isolated: Default::default(),
             time_step_by_sound: Default::default(),
             time_step_by_collider: Default::default(),
-            time_step_prior: Default::default(),
+            time_step: Default::default(),
         }
     }
 }
 
 impl AdaptiveTimeStepState {
-    pub fn from_history(history: &[f32]) -> Self {
+    pub fn from_previous_time_step(previous_time_step: Option<f32>) -> Self {
         Self {
-            time_step_prior: latest_time_step_limits(history).iter().copied().collect(),
+            time_step: previous_time_step,
             ..Default::default()
         }
     }
 
-    pub fn history(&self) -> Vec<f32> {
-        self.time_step_prior.iter().copied().collect()
-    }
-
-    fn allowed_time_step_without_prior(&self) -> f32 {
-        [
-            self.time_step_by_velocity.unwrap_or(f32::MAX),
-            self.time_step_by_deformation.unwrap_or(f32::MAX),
-            self.time_step_by_sound.unwrap_or(f32::MAX),
-            self.time_step_by_isolated.unwrap_or(f32::MAX),
-        ]
-        .into_iter()
-        .min_by(f32::total_cmp)
-        .unwrap()
-    }
-
     pub fn allowed_time_step(&self) -> f32 {
-        if !self.adaptive_time_steps {
-            return self.max_time_step;
-        }
-        once(self.max_time_step)
-            .chain(self.time_step_by_collider)
-            .chain(self.time_step_prior.iter().cloned())
+        self.time_step.unwrap_or(self.max_time_step)
+    }
+
+    pub fn choose_time_step(&mut self) {
+        let time_step = if self.adaptive_time_steps {
+            [
+                self.max_time_step,
+                self.time_step_by_collider.unwrap_or(f32::MAX),
+                self.time_step_by_velocity.unwrap_or(f32::MAX),
+                self.time_step_by_deformation.unwrap_or(f32::MAX),
+                self.time_step_by_sound.unwrap_or(f32::MAX),
+                self.time_step_by_isolated.unwrap_or(f32::MAX),
+                limit_time_step_by_growth(self.time_step),
+            ]
+            .into_iter()
             .min_by(f32::total_cmp)
             .unwrap()
-    }
-
-    pub fn push_current_limit(&mut self) {
-        let limit = if self.adaptive_time_steps {
-            self.allowed_time_step_without_prior()
         } else {
             self.max_time_step
         };
-        if self.time_step_prior.len() >= TIME_STEP_HISTORY_LENGTH as usize {
-            self.time_step_prior.pop_front();
-        }
-        self.time_step_prior.push_back(limit);
+        self.time_step = Some(time_step);
     }
 }

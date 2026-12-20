@@ -65,7 +65,7 @@ impl CpuState {
         let particles = Self::read_particles(&mut io_state, n).map_err(SolverError::ReadState)?;
 
         let adaptive_time_step_state =
-            AdaptiveTimeStepState::from_history(&io_state.time_step_history);
+            AdaptiveTimeStepState::from_previous_time_step(io_state.previous_time_step);
 
         let frame_input = FrameInput::new(input_reader, io_state.collider, frame, time)
             .map_err(SolverError::PrepareInput)?;
@@ -318,7 +318,7 @@ impl CpuState {
             animated_globals,
             particle_objects,
             collider,
-            time_step_history: self.adaptive_time_step_state.history(),
+            previous_time_step: self.adaptive_time_step_state.time_step,
             bvh,
             grid_nodes,
         };

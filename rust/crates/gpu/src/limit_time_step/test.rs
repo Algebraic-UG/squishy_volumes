@@ -27,20 +27,27 @@ use crate::{
     test_data::{test_inviscid_parameters, test_lame_parameters, test_position_gradients_random},
 };
 
+use squishy_volumes_util::limit_time_step_by_growth;
+
 use super::*;
 
 struct GpuResult {
-    limits_over_time: Vec<TimeStepLimits>,
     time_step: f32,
     status: GpuStatus,
 }
 
-fn expected_limits_over_time(
-    Settings { grid_node_size, .. }: &Settings,
+fn expected_time_step(
+    Settings {
+        grid_node_size,
+        max_time_step,
+        ..
+    }: &Settings,
     input_data: &InputData,
-    Parameters { current_step, .. }: &Parameters,
-) -> Vec<TimeStepLimits> {
-    let current_limits = time_step_limits_on_cpu(
+    Parameters {
+        time_step_by_collider,
+    }: &Parameters,
+) -> f32 {
+    let particle_limit = time_step_limits_on_cpu(
         *grid_node_size,
         limit_time_step_per_particle::InputData {
             particle_flags: input_data.particle_flags,
@@ -52,50 +59,26 @@ fn expected_limits_over_time(
     )
     .into_iter()
     .reduce(|a, b| a.min(&b))
-    .unwrap();
+    .unwrap()
+    .time_step();
 
-    let mut limits_over_time = input_data.limits_over_time.to_vec();
-    limits_over_time[*current_step as usize] = current_limits;
-    limits_over_time
-}
-
-fn expected_time_step(
-    Settings {
-        max_time_step,
-        time_step_history_length,
-        ..
-    }: &Settings,
-    limits_over_time: &[TimeStepLimits],
-    Parameters {
-        current_step,
-        time_step_by_collider,
-    }: &Parameters,
-) -> f32 {
-    let end = *current_step as usize + 1;
-    let start = end.saturating_sub(*time_step_history_length as usize);
-    limits_over_time[start..end]
-        .iter()
-        .map(TimeStepLimits::time_step)
-        .fold(max_time_step.min(*time_step_by_collider), f32::min)
+    [
+        *max_time_step,
+        *time_step_by_collider,
+        particle_limit,
+        limit_time_step_by_growth(input_data.previous_time_step),
+    ]
+    .into_iter()
+    .fold(f32::MAX, f32::min)
 }
 
 fn check(settings: Settings, input_data: InputData, parameters: Parameters) -> f32 {
-    let expected_limits_over_time = expected_limits_over_time(&settings, &input_data, &parameters);
-    let expected_time_step = expected_time_step(&settings, &expected_limits_over_time, &parameters);
+    let expected_time_step = expected_time_step(&settings, &input_data, &parameters);
 
-    let GpuResult {
-        limits_over_time,
-        time_step,
-        status,
-    } = run(settings, input_data, parameters);
-    println!("limits_over_time: {limits_over_time:#?}");
+    let GpuResult { time_step, status } = run(settings, input_data, parameters);
     println!("time_step: {time_step:?}");
 
     assert!(status.to_result(&get_shared_context()).is_ok());
-    assert_eq!(limits_over_time.len(), expected_limits_over_time.len());
-    for (expected, actual) in expected_limits_over_time.iter().zip(&limits_over_time) {
-        assert_time_step_limits_eq(expected, actual);
-    }
     assert_relative_eq!(
         expected_time_step,
         time_step,
@@ -111,7 +94,6 @@ fn settings(max_time_step: f32) -> Settings {
         dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
         grid_node_size: 1.,
         max_time_step,
-        time_step_history_length: 10,
     }
 }
 
@@ -138,7 +120,7 @@ fn single_undeformed_gradients() -> ([Matrix4x3<f32>; 1], [Matrix4x3<f32>; 1]) {
 
 fn check_single_undeformed(
     settings: Settings,
-    limits_over_time: &[TimeStepLimits],
+    previous_time_step: Option<f32>,
     parameters: Parameters,
 ) -> f32 {
     let particle_parameters = single_undeformed_parameters();
@@ -151,7 +133,7 @@ fn check_single_undeformed(
             particle_position_gradients: &particle_position_gradients,
             particle_velocities: &SINGLE_UNDEFORMED_VELOCITIES,
             particle_velocity_gradients: &particle_velocity_gradients,
-            limits_over_time,
+            previous_time_step,
         },
         parameters,
     )
@@ -161,30 +143,38 @@ fn check_single_undeformed(
 fn single_undeformed() {
     check_single_undeformed(
         settings(1.),
-        &[Default::default(), Default::default()],
+        None,
         Parameters {
-            current_step: 1,
             time_step_by_collider: f32::MAX,
         },
     );
 }
 
 #[test]
-fn history_window_ignores_older_steps() {
-    let inside_window = 0.005;
-    let mut limits_over_time = vec![TimeStepLimits::default(); 12];
-    limits_over_time[0] = TimeStepLimits::from_time_step(0.0001);
-    limits_over_time[1] = TimeStepLimits::from_time_step(0.0002);
-    limits_over_time[2] = TimeStepLimits::from_time_step(inside_window);
+fn growth_is_capped_by_previous_time_step() {
+    let previous_time_step = 0.0001;
     let time_step = check_single_undeformed(
         settings(1.),
-        &limits_over_time,
+        Some(previous_time_step),
         Parameters {
-            current_step: 11,
             time_step_by_collider: f32::MAX,
         },
     );
-    assert_eq!(time_step, inside_window);
+    assert_eq!(time_step, previous_time_step * TIME_STEP_GROWTH_FACTOR);
+}
+
+#[test]
+fn shrinking_is_not_capped_by_previous_time_step() {
+    let previous_time_step = 0.5;
+    let time_step_by_collider = 0.0003;
+    let time_step = check_single_undeformed(
+        settings(1.),
+        Some(previous_time_step),
+        Parameters {
+            time_step_by_collider,
+        },
+    );
+    assert_eq!(time_step, time_step_by_collider);
 }
 
 #[test]
@@ -192,9 +182,8 @@ fn clamped_by_max_time_step() {
     let max_time_step = 0.001;
     let time_step = check_single_undeformed(
         settings(max_time_step),
-        &[Default::default()],
+        None,
         Parameters {
-            current_step: 0,
             time_step_by_collider: f32::MAX,
         },
     );
@@ -206,9 +195,8 @@ fn limited_by_collider() {
     let time_step_by_collider = 0.0003;
     let time_step = check_single_undeformed(
         settings(1.),
-        &[Default::default()],
+        None,
         Parameters {
-            current_step: 0,
             time_step_by_collider,
         },
     );
@@ -227,10 +215,9 @@ fn zero_time_step_is_reported() {
             particle_position_gradients: &particle_position_gradients,
             particle_velocities: &SINGLE_UNDEFORMED_VELOCITIES,
             particle_velocity_gradients: &particle_velocity_gradients,
-            limits_over_time: &[Default::default()],
+            previous_time_step: None,
         },
         Parameters {
-            current_step: 0,
             time_step_by_collider: 0.,
         },
     );
@@ -305,10 +292,9 @@ fn many_random_props() {
             particle_position_gradients: &position_gradients,
             particle_velocities: &velocities,
             particle_velocity_gradients: &velocity_gradients,
-            limits_over_time: &[Default::default()],
+            previous_time_step: None,
         },
         Parameters {
-            current_step: 0,
             time_step_by_collider: f32::MAX,
         },
     );
@@ -318,7 +304,6 @@ fn run(settings: Settings, input_data: InputData<'_>, parameters: Parameters) ->
     let mut context = get_shared_context();
 
     let input = Input::new(context.device(), settings.clone(), input_data).unwrap();
-    let limits_over_time = input.limits_over_time.clone();
     let limit_time_step = LimitTimeStep::new(&mut context, settings).unwrap();
 
     let mut encoder = context.device().create_command_encoder(&Default::default());
@@ -327,7 +312,7 @@ fn run(settings: Settings, input_data: InputData<'_>, parameters: Parameters) ->
         .record(&mut context, &mut (&mut encoder).into(), input, parameters)
         .unwrap();
 
-    let downloads = DownloadsToHost::new(&context, [limits_over_time, time_step, context.status()]);
+    let downloads = DownloadsToHost::new(&context, [time_step, context.status()]);
     downloads.copy(&mut encoder);
 
     context.queue().submit([encoder.finish()]);
@@ -339,10 +324,9 @@ fn run(settings: Settings, input_data: InputData<'_>, parameters: Parameters) ->
         .poll(wgpu::PollType::wait_indefinitely())
         .unwrap();
 
-    let [limits_over_time, time_step, status] = downloads.try_into().unwrap();
+    let [time_step, status] = downloads.try_into().unwrap();
 
     GpuResult {
-        limits_over_time: limits_over_time.to_vec().unwrap(),
         time_step: time_step.to_vec().unwrap()[0],
         status: status.to_vec().unwrap()[0],
     }

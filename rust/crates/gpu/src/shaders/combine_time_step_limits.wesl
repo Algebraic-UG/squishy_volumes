@@ -16,12 +16,13 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import package::util::consts::F32_MAX;
 import package::util::dispatch::get_global_index;
 import package::util::status::TIME_STEP_ZERO;
 import package::util::time_step_limits::TimeStepLimits;
 
 @group(0) @binding(0)
-var<storage, read_write> limits: array<TimeStepLimits>;
+var<storage, read_write> limits: TimeStepLimits;
 
 @group(0) @binding(1)
 var<storage, read_write> time_step: f32;
@@ -29,15 +30,10 @@ var<storage, read_write> time_step: f32;
 @group(0) @binding(2)
 var<storage, read_write> status: atomic<u32>;
 
-struct Immediates {
-    current_step: u32,
-    time_step_by_collider: f32,
-}
-
-var<immediate> immediates: Immediates;
+var<immediate> time_step_by_collider: f32;
 
 override MAX_TIME_STEP: f32;
-override TIME_STEP_HISTORY_LENGTH: u32;
+override TIME_STEP_GROWTH_FACTOR: f32;
 
 override WORKGROUP_SIZE: u32;
 override SHADER_ID: u32;
@@ -51,31 +47,19 @@ fn main(
         return;
     }
     let global_index = get_global_index(WORKGROUP_SIZE, num_workgroups, global_invocation_id);
-    if global_index == 0 {
-        set_shader_id();
-    }
-
-    let valid_entries = immediates.current_step + 1;
-    let size = min(valid_entries, TIME_STEP_HISTORY_LENGTH);
-    let offset = valid_entries - size;
-
-    if global_index >= size {
-        return;
-    }
-
-    let my_limits = limits[offset + global_index];
-
-    let my_limit = min(
-        min(my_limits.time_step_by_velocity, my_limits.time_step_by_deformation),
-        min(my_limits.time_step_by_isolated, my_limits.time_step_by_sound),
-    );
-    let limit = subgroupMin(my_limit);
-
     if global_index != 0 {
         return;
     }
+    set_shader_id();
 
-    time_step = min(min(MAX_TIME_STEP, immediates.time_step_by_collider), limit);
+    let limit = min(
+        min(limits.time_step_by_velocity, limits.time_step_by_deformation),
+        min(limits.time_step_by_isolated, limits.time_step_by_sound),
+    );
+    let previous_time_step = time_step;
+    let grown = min(previous_time_step, F32_MAX / TIME_STEP_GROWTH_FACTOR) * TIME_STEP_GROWTH_FACTOR;
+
+    time_step = min(min(MAX_TIME_STEP, time_step_by_collider), min(limit, grown));
 
     if time_step == 0. {
         atomicOr(&status, TIME_STEP_ZERO);

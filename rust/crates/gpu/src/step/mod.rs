@@ -26,7 +26,7 @@ use squishy_volumes_util::{
     AnimatedGlobals, ParticleFlags, ParticleParameters, limit_time_step_by_collider_velocities,
 };
 
-use crate::time_step_limits::TimeStepLimits;
+use crate::limit_time_step::previous_time_step_allocation;
 
 use super::*;
 
@@ -56,7 +56,6 @@ pub struct Settings {
     pub forget_distance: f32,
     pub accept_distance: f32,
     pub max_time_step: f32,
-    pub time_step_history_length: u32,
     pub table_tries: u32,
     pub domain_min: Vector3<f32>,
     pub domain_max: Vector3<f32>,
@@ -64,7 +63,6 @@ pub struct Settings {
 
 pub struct Parameters {
     pub max_num_grid_nodes: NonZeroU32,
-    pub current_step: u32,
     pub adaptive_time_steps: bool,
 }
 
@@ -113,7 +111,7 @@ pub struct Input {
 
     pub collider_input: Option<ColliderInput>,
 
-    pub limits_over_time: Allocation,
+    pub time_step: Allocation,
 }
 
 #[derive(Clone)]
@@ -360,8 +358,7 @@ impl Input {
             })
             .transpose()?;
 
-        let limits_over_time =
-            Allocation::new(device, "limits_over_time", &[TimeStepLimits::default()])?;
+        let time_step = previous_time_step_allocation(device, None)?;
 
         Ok(Self {
             time,
@@ -378,7 +375,7 @@ impl Input {
 
             collider_input,
 
-            limits_over_time,
+            time_step,
         })
     }
 }
@@ -414,7 +411,6 @@ impl PipelinePart for Step {
             forget_distance,
             accept_distance,
             max_time_step,
-            time_step_history_length,
             table_tries,
             domain_min,
             domain_max,
@@ -435,7 +431,6 @@ impl PipelinePart for Step {
                 dispatch_limit,
                 grid_node_size,
                 max_time_step,
-                time_step_history_length,
             },
         )?;
         let external_force = ExternalForce::new(
@@ -560,11 +555,10 @@ impl PipelinePart for Step {
                     particle_velocity_gradients,
                 },
             collider_input,
-            limits_over_time,
+            time_step,
         }: Input,
         Parameters {
             max_num_grid_nodes,
-            current_step,
             adaptive_time_steps,
         }: Parameters,
     ) -> Result<Output, Error> {
@@ -583,10 +577,9 @@ impl PipelinePart for Step {
                     particle_position_gradients: particle_position_gradients.clone(),
                     particle_velocities: particle_velocities.clone(),
                     particle_velocity_gradients: particle_velocity_gradients.clone(),
-                    limits_over_time,
+                    time_step,
                 },
                 limit_time_step::Parameters {
-                    current_step,
                     time_step_by_collider,
                 },
             )?;

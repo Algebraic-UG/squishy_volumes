@@ -45,6 +45,7 @@ fn small_frame() -> Frame {
     };
     let mut frame = Frame::default();
     frame.io_state.time = 1.5;
+    frame.io_state.previous_time_step = Some(0.004);
     frame
         .io_state
         .particle_objects
@@ -77,6 +78,7 @@ fn round_trip() {
 
     let frame = Frame::read(&path).unwrap();
     assert_eq!(frame.io_state.time, 1.5);
+    assert_eq!(frame.io_state.previous_time_step, Some(0.004));
     assert_eq!(
         frame.error_chain,
         Some(vec!["outer".to_string(), "inner".to_string()])
