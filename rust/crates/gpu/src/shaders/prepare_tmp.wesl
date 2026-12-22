@@ -18,11 +18,16 @@
 
 import package::util::dispatch::get_global_index;
 import package::util::status::PARTICLE_CLOSE_TO_INVERTED;
+import package::util::damage::tensile_strain_squared;
 import package::util::particle_flags::{
+    DAMAGE_IS_PERMANENT,
+    DAMAGE_TO_LIQUID,
     FAILED,
     IS_ACTIVE,
+    IS_BROKEN,
     IS_FLUID,
     IS_SOLID,
+    USE_DAMAGE,
     USE_SAND_ALPHA,
     USE_VISCOSITY,
 };
@@ -109,6 +114,26 @@ fn main(
                 position_gradient,
             );
             position_gradients[global_index] = position_gradient;
+        }
+
+        if (flag & USE_DAMAGE) > 0 {
+            let stays_broken = (flag & DAMAGE_IS_PERMANENT) > 0 && (flag & IS_BROKEN) > 0;
+            let breaks = tensile_strain_squared(parameter.poissons_ratio, position_gradient)
+                >= parameter.failure_strain * parameter.failure_strain;
+            if stays_broken || breaks {
+                flags[global_index] |= IS_BROKEN;
+                if (flag & DAMAGE_TO_LIQUID) > 0 {
+                    position_gradient = fluid_plasticity(position_gradient);
+                } else {
+                    position_gradient = sand_plasticity(
+                        mu(parameter),
+                        lambda(parameter),
+                        parameter.sand_alpha,
+                        position_gradient,
+                    );
+                }
+                position_gradients[global_index] = position_gradient;
+            }
         }
 
         stress = first_piola_stress_neo_hookean(mu(parameter), lambda(parameter), position_gradient);

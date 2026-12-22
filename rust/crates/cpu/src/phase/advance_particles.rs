@@ -18,8 +18,8 @@
 
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefMutIterator, ParallelIterator};
 use squishy_volumes_util::{
-    ParticleFlags, fluid_plasticity, profile, sand_plasticity, try_elastic_energy_inviscid,
-    try_elastic_energy_neo_hookean,
+    ParticleFlags, damage_plasticity, fluid_plasticity, profile, sand_plasticity,
+    try_elastic_energy_inviscid, try_elastic_energy_neo_hookean,
 };
 
 use super::*;
@@ -59,6 +59,11 @@ impl CpuState {
                                 parameters.sand_alpha,
                                 position_gradient,
                             );
+                        }
+
+                        if flags.contains(ParticleFlags::USE_DAMAGE) {
+                            *position_gradient =
+                                damage_plasticity(flags, parameters, position_gradient);
                         }
 
                         try_elastic_energy_neo_hookean(

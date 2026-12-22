@@ -116,6 +116,11 @@ class ParticleParameters(CustomGeometryGroup):
         viscosity = items.boolean("Viscosity").output
         sand_alpha = items.boolean("Sand Alpha").output
         size = items.float("Size").output
+        damage = items.boolean("Damage").output
+        failure_strain = items.float("Failure Strain").output
+        permanent = items.boolean("Permanent").output
+        breaks_into = items.integer("Breaks Into").output
+        friction_after_breaking = items.float("Friction After Breaking").output
 
         trans = g.SelfObject().o.self_object.matrix()
         pos = g.Position().o.position
@@ -165,7 +170,13 @@ class ParticleParameters(CustomGeometryGroup):
                 )
                 >> g.StoreNamedAttribute.point.float(
                     name=names.inputs.PARTICLE_SAND_ALPHA.name,
-                    value=sand_alpha_value,
+                    value=sand_alpha.switch.float(
+                        false=friction_after_breaking, true=sand_alpha_value
+                    ),
+                )
+                >> g.StoreNamedAttribute.point.float(
+                    name=names.inputs.PARTICLE_FAILURE_STRAIN.name,
+                    value=failure_strain,
                 )
             )
 
@@ -191,6 +202,9 @@ class ParticleParameters(CustomGeometryGroup):
                 >> StoreFlag(flag="IS_FLUID", value=material_type == 1)
                 >> StoreFlag(flag="USE_VISCOSITY", value=viscosity)
                 >> StoreFlag(flag="USE_SAND_ALPHA", value=sand_alpha)
+                >> StoreFlag(flag="USE_DAMAGE", value=damage)
+                >> StoreFlag(flag="DAMAGE_IS_PERMANENT", value=permanent)
+                >> StoreFlag(flag="DAMAGE_TO_LIQUID", value=breaks_into == 1)
             )
 
         geometry >> tree.outputs.geometry()
@@ -325,6 +339,47 @@ class GenerateParticles(CustomGeometryGroup):
                         max_value=1.0,
                         subtype="FACTOR",
                         description="Shear limit before material gives way.",
+                    )
+                )
+
+            with tree.inputs.panel(name="Damage"):
+                parameters["Damage"] = tree.inputs.boolean(
+                    name="Damage", is_panel_toggle=True
+                )
+                parameters["Failure Strain"] = tree.inputs.float(
+                    "Failure Strain",
+                    default_value=1.0,
+                    min_value=0.01,
+                    description="How much shear the material takes before it breaks, "
+                    "independent of its stiffness. "
+                    "Pure compression never breaks it.",
+                )
+                parameters["Permanent"] = tree.inputs.boolean(
+                    "Permanent",
+                    True,
+                    description="Broken particles stay sand or liquid. "
+                    "Otherwise they only lose their current deformation.",
+                )
+                breaks_into = (
+                    tree.inputs.menu(
+                        name="Breaks Into",
+                        default_value="Sand",
+                        description="Sand falls apart, liquid holds together.",
+                    )
+                    >> g.MenuSwitch.integer()
+                )
+                into_sand = breaks_into.items.new(0, "Sand").output
+                breaks_into.items.new(1, "Liquid")
+                parameters["Breaks Into"] = breaks_into.o.output
+                parameters["Friction After Breaking"] = into_sand.switch.float(
+                    true=tree.inputs.float(
+                        "Friction After Breaking",
+                        default_value=0.3,
+                        min_value=0.0,
+                        max_value=1.0,
+                        subtype="FACTOR",
+                        description="Shear limit of the broken material. "
+                        "Sand Alpha replaces this if it's enabled.",
                     )
                 )
 

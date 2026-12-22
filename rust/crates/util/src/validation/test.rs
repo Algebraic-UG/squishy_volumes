@@ -140,8 +140,8 @@ fn a_particle_must_be_either_solid_or_fluid() {
 #[test]
 fn unknown_flags_are_invalid() {
     assert!(matches!(
-        validate(SOLID | ParticleFlags(1 << 7), |_| {}),
-        Err(InvalidParticle::UnknownFlags(0b1000_0000))
+        validate(SOLID | ParticleFlags(1 << 31), |_| {}),
+        Err(InvalidParticle::UnknownFlags(0x8000_0000))
     ));
 }
 

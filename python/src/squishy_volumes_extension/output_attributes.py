@@ -78,6 +78,11 @@ EXPONENT = OutputAttribute(
     name="exponent",
     default=2.0,
 )
+FAILURE_STRAIN = OutputAttribute(
+    key="FailureStrain",
+    name="failure_strain",
+    default=1.0,
+)
 ELASTIC_ENERGY = OutputAttribute(
     key="ElasticEnergy",
     name="elastic_energy",
@@ -152,4 +157,8 @@ PARTICLE_FLAG_BITS = {
     "HAS_GOAL": 4,
     "IS_ACTIVE": 5,
     "FAILED": 6,
+    "USE_DAMAGE": 7,
+    "DAMAGE_IS_PERMANENT": 8,
+    "DAMAGE_TO_LIQUID": 9,
+    "IS_BROKEN": 10,
 }
