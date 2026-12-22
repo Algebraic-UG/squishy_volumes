@@ -28,6 +28,7 @@ use super::*;
 /// Registers particles with the grid nodes they contribute to via hash table lookups, inspired by
 /// [Farrell 2020, "A Simple GPU Hash Table"](https://nosferalatu.com/SimpleGPUHashTable.html).
 pub struct RegisterContributors {
+    clear_buffer: ClearBuffer,
     count_contributors: CompiledModule,
     prefix_sum: PrefixSum,
     register_contributors: CompiledModule,
@@ -121,6 +122,14 @@ impl PipelinePart for RegisterContributors {
             table_tries,
         }: Settings,
     ) -> Result<Self, PipelineError> {
+        let clear_buffer = ClearBuffer::new(
+            context,
+            clear_buffer::Settings {
+                workgroup_size,
+                dispatch_limit,
+            },
+        )?;
+
         let_compiled_module!(
             count_contributors,
             CompiledModuleSettings {
@@ -172,6 +181,7 @@ impl PipelinePart for RegisterContributors {
         );
 
         Ok(Self {
+            clear_buffer,
             count_contributors,
             prefix_sum,
             register_contributors,
@@ -206,13 +216,14 @@ impl PipelinePart for RegisterContributors {
             .allocator()?
             .allocate::<AtomicU32>("contributor_counts", num_grid_nodes)?;
 
-        encoder
-            .scope(Some("clear_contributor_counts"))
-            .clear_buffer(
-                contributor_counts.buffer(),
-                contributor_counts.offset(),
-                Some(contributor_counts.size().get()),
-            );
+        self.clear_buffer.record(
+            context,
+            &mut encoder.scope(Some("clear_contributor_counts")),
+            clear_buffer::Input {
+                buffer: contributor_counts.clone(),
+            },
+            clear_buffer::Parameters,
+        )?;
 
         context
             .enter_module(
@@ -247,13 +258,14 @@ impl PipelinePart for RegisterContributors {
             (num_particles.get() * 27).try_into().unwrap(),
         )?;
 
-        encoder
-            .scope(Some("clear_contributor_counts_again"))
-            .clear_buffer(
-                contributor_counts.buffer(),
-                contributor_counts.offset(),
-                Some(contributor_counts.size().get()),
-            );
+        self.clear_buffer.record(
+            context,
+            &mut encoder.scope(Some("clear_contributor_counts_again")),
+            clear_buffer::Input {
+                buffer: contributor_counts.clone(),
+            },
+            clear_buffer::Parameters,
+        )?;
 
         context
             .enter_module(

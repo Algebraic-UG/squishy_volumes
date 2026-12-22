@@ -26,6 +26,7 @@ use super::*;
 /// Assigns each grid node to one owning particle via a lock-free hash table, inspired by
 /// [Farrell 2020, "A Simple GPU Hash Table"](https://nosferalatu.com/SimpleGPUHashTable.html).
 pub struct PartitionNodes {
+    clear_buffer: ClearBuffer,
     partition_nodes: CompiledModule,
 
     workgroup_size: NonZeroU32,
@@ -84,6 +85,14 @@ impl PipelinePart for PartitionNodes {
             table_tries,
         }: Settings,
     ) -> Result<Self, PipelineError> {
+        let clear_buffer = ClearBuffer::new(
+            context,
+            clear_buffer::Settings {
+                workgroup_size,
+                dispatch_limit,
+            },
+        )?;
+
         let_compiled_module!(
             partition_nodes,
             CompiledModuleSettings {
@@ -103,6 +112,7 @@ impl PipelinePart for PartitionNodes {
         );
 
         Ok(Self {
+            clear_buffer,
             partition_nodes,
 
             workgroup_size,
@@ -138,13 +148,14 @@ impl PipelinePart for PartitionNodes {
                 .unwrap(),
         )?;
 
-        encoder
-            .scope(Some("clear_hash_table_particles"))
-            .clear_buffer(
-                hash_table.buffer(),
-                hash_table.offset(),
-                Some(hash_table.size().get()),
-            );
+        self.clear_buffer.record(
+            context,
+            &mut encoder.scope(Some("clear_hash_table_particles")),
+            clear_buffer::Input {
+                buffer: hash_table.clone(),
+            },
+            clear_buffer::Parameters,
+        )?;
 
         context
             .enter_module(

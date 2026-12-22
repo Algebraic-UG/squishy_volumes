@@ -29,12 +29,14 @@ use super::*;
 /// Builds the grid node hash tables with lock-free linear probing, inspired by
 /// [Farrell 2020, "A Simple GPU Hash Table"](https://nosferalatu.com/SimpleGPUHashTable.html).
 pub struct BuildHashTables {
+    clear_buffer: ClearBuffer,
     build_hash_tables: CompiledModule,
 }
 
 #[derive(Clone)]
 pub struct Settings {
     pub workgroup_size: NonZeroU32,
+    pub dispatch_limit: NonZeroU32,
     pub table_tries: u32,
 }
 
@@ -60,8 +62,11 @@ pub struct OutputData {
 impl Input {
     pub fn new(
         device: &wgpu::Device,
-        dispatch_limit: NonZeroU32,
-        Settings { workgroup_size, .. }: Settings,
+        Settings {
+            workgroup_size,
+            dispatch_limit,
+            ..
+        }: Settings,
         node_ids_and_collider_bits: &[NodeIdAndColliderBits],
     ) -> Result<Self, AllocatorError> {
         let indirect_nodes = Indirect::new(DispatchSettings {
@@ -95,9 +100,18 @@ impl PipelinePart for BuildHashTables {
         context: &mut GpuContext,
         Settings {
             workgroup_size,
+            dispatch_limit,
             table_tries,
         }: Settings,
     ) -> Result<Self, PipelineError> {
+        let clear_buffer = ClearBuffer::new(
+            context,
+            clear_buffer::Settings {
+                workgroup_size,
+                dispatch_limit,
+            },
+        )?;
+
         let_compiled_module!(
             build_hash_tables,
             CompiledModuleSettings {
@@ -115,7 +129,10 @@ impl PipelinePart for BuildHashTables {
             }
         );
 
-        Ok(Self { build_hash_tables })
+        Ok(Self {
+            clear_buffer,
+            build_hash_tables,
+        })
     }
 
     fn record(
@@ -143,21 +160,30 @@ impl PipelinePart for BuildHashTables {
             .allocator()?
             .allocate::<AtomicU32>("multi_counts", max_num_nodes)?;
 
-        encoder.scope(Some("clear_hash_table")).clear_buffer(
-            hash_table.buffer(),
-            hash_table.offset(),
-            Some(hash_table.size().get()),
-        );
-        encoder.scope(Some("clear_hash_table_multi")).clear_buffer(
-            hash_table_multi.buffer(),
-            hash_table_multi.offset(),
-            Some(hash_table_multi.size().get()),
-        );
-        encoder.scope(Some("clear_multi_counts")).clear_buffer(
-            multi_counts.buffer(),
-            multi_counts.offset(),
-            Some(multi_counts.size().get()),
-        );
+        self.clear_buffer.record(
+            context,
+            &mut encoder.scope(Some("clear_hash_table")),
+            clear_buffer::Input {
+                buffer: hash_table.clone(),
+            },
+            clear_buffer::Parameters,
+        )?;
+        self.clear_buffer.record(
+            context,
+            &mut encoder.scope(Some("clear_hash_table_multi")),
+            clear_buffer::Input {
+                buffer: hash_table_multi.clone(),
+            },
+            clear_buffer::Parameters,
+        )?;
+        self.clear_buffer.record(
+            context,
+            &mut encoder.scope(Some("clear_multi_counts")),
+            clear_buffer::Input {
+                buffer: multi_counts.clone(),
+            },
+            clear_buffer::Parameters,
+        )?;
 
         context
             .enter_module(

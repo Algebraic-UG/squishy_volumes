@@ -24,6 +24,7 @@ mod test;
 use super::*;
 
 pub struct PrepareGrid {
+    clear_buffer: ClearBuffer,
     partition_nodes: PartitionNodes,
     bits_to_pops: BitsToPops,
     prefix_sum: PrefixSum,
@@ -119,6 +120,14 @@ impl PipelinePart for PrepareGrid {
             table_tries,
         }: Settings,
     ) -> Result<Self, PipelineError> {
+        let clear_buffer = ClearBuffer::new(
+            context,
+            clear_buffer::Settings {
+                workgroup_size,
+                dispatch_limit,
+            },
+        )?;
+
         let partition_nodes = PartitionNodes::new(
             context,
             partition_nodes::Settings {
@@ -164,6 +173,7 @@ impl PipelinePart for PrepareGrid {
             context,
             build_hash_tables::Settings {
                 workgroup_size,
+                dispatch_limit,
                 table_tries,
             },
         )?;
@@ -187,6 +197,7 @@ impl PipelinePart for PrepareGrid {
         );
 
         Ok(Self {
+            clear_buffer,
             partition_nodes,
             bits_to_pops,
             prefix_sum,
@@ -317,13 +328,14 @@ impl PipelinePart for PrepareGrid {
             unreachable!("we didn't ask for the total sum");
         };
 
-        encoder
-            .scope(Some("clear_multi_counts_again"))
-            .clear_buffer(
-                multi_counts.buffer(),
-                multi_counts.offset(),
-                Some(multi_counts.size().get()),
-            );
+        self.clear_buffer.record(
+            context,
+            &mut encoder.scope(Some("clear_multi_counts_again")),
+            clear_buffer::Input {
+                buffer: multi_counts.clone(),
+            },
+            clear_buffer::Parameters,
+        )?;
 
         let multi = context
             .allocator()?
