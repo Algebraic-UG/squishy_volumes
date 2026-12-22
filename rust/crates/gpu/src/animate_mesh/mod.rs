@@ -27,6 +27,7 @@ use squishy_volumes_mesh_util::{Triangle, compute_triangle_lists};
 use super::*;
 
 pub struct AnimateMesh {
+    clear_buffer: ClearBuffer,
     move_vertices: CompiledModule,
     compute_triangle_normals: CompiledModule,
     compute_vertex_normals: CompiledModule,
@@ -136,6 +137,14 @@ impl PipelinePart for AnimateMesh {
             frames_per_second,
         }: Settings,
     ) -> Result<Self, PipelineError> {
+        let clear_buffer = ClearBuffer::new(
+            context,
+            clear_buffer::Settings {
+                workgroup_size,
+                dispatch_limit,
+            },
+        )?;
+
         let_compiled_module!(
             move_vertices,
             CompiledModuleSettings {
@@ -186,6 +195,7 @@ impl PipelinePart for AnimateMesh {
         );
 
         Ok(Self {
+            clear_buffer,
             move_vertices,
             compute_triangle_normals,
             compute_vertex_normals,
@@ -285,11 +295,14 @@ impl PipelinePart for AnimateMesh {
                 )
                 .dispatch_workgroups(x, y, z);
         } else {
-            encoder.scope(Some("zero_vertex_normals")).clear_buffer(
-                vertex_normals.buffer(),
-                vertex_normals.offset(),
-                Some(vertex_normals.size().get()),
-            );
+            self.clear_buffer.record(
+                context,
+                &mut encoder.scope(Some("zero_vertex_normals")),
+                clear_buffer::Input {
+                    buffer: vertex_normals.clone(),
+                },
+                clear_buffer::Parameters,
+            )?;
         }
 
         Ok(Output {

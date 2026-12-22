@@ -76,6 +76,7 @@ fn test_single() {
     check(
         Settings {
             workgroup_size: 64.try_into().unwrap(),
+            dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
             table_tries: 50,
         },
         &node_ids_and_collider_bits,
@@ -108,6 +109,7 @@ fn test_simple() {
     check(
         Settings {
             workgroup_size: 64.try_into().unwrap(),
+            dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
             table_tries: 50,
         },
         &node_ids_and_collider_bits,
@@ -124,6 +126,7 @@ fn single_with_collider_bits() {
     check(
         Settings {
             workgroup_size: 64.try_into().unwrap(),
+            dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
             table_tries: 50,
         },
         &node_ids_and_collider_bits,
@@ -157,6 +160,7 @@ fn simple_with_collider_bits() {
     check(
         Settings {
             workgroup_size: 64.try_into().unwrap(),
+            dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
             table_tries: 50,
         },
         &node_ids_and_collider_bits,
@@ -168,7 +172,6 @@ fn run(settings: Settings, node_id_and_collider_bits: &[NodeIdAndColliderBits]) 
 
     let input = Input::new(
         context.device(),
-        (u16::MAX as u32).try_into().unwrap(),
         settings.clone(),
         node_id_and_collider_bits,
     )
