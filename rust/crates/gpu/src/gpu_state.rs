@@ -700,6 +700,7 @@ impl GpuState {
         self.frame_input
             .set_seconds_into_frame(time as f64 - seconds_per_frame);
         self.last_frame_substeps = step;
+        self.steps_per_frame = step + step.div_ceil(4);
         self.previous_time_step = Some(if adaptive_time_steps {
             time_step
         } else {
