@@ -127,15 +127,30 @@ Ordinary library dependencies are not listed here.
 
   The single-particle time step restriction, which the viscous limit extends to damping.
 
+### Linear Algebra
+
+- Robert van de Geijn, Margaret Myers.
+  **Advanced Linear Algebra: Foundations to Frontiers.**
+  Online textbook, section 11.3.3.
+  [cs.utexas.edu](https://www.cs.utexas.edu/~flame/laff/alaff/chapter11-one-sided-Jacobi-method.html)
+
+  The one-sided Jacobi method behind the 3x3 SVD, step by step.
+
+- Magnus R. Hestenes.
+  **Inversion of Matrices by Biorthogonalization and Related Results.**
+  Journal of the Society for Industrial and Applied Mathematics 6(1), 1958.
+  [doi:10.1137/0106005](https://doi.org/10.1137/0106005)
+
+  The origin of the one-sided Jacobi method.
+
+- James Demmel, Krešimir Veselić.
+  **Jacobi's Method is More Accurate than QR.**
+  SIAM Journal on Matrix Analysis and Applications 13(4), 1992.
+  [doi:10.1137/0613074](https://doi.org/10.1137/0613074)
+
+  The stopping criterion of the SVD and its accuracy.
+
 ### GPU Algorithms
-
-- Aleka McAdams, Andrew Selle, Rasmus Tamstorf, Joseph Teran, Eftychios Sifakis.
-  **Computing the Singular Value Decomposition of 3x3 Matrices with Minimal Branching and Elementary Floating Point Operations.**
-  Technical Report 1690, Computer Sciences Department, University of Wisconsin-Madison, 2011.
-  [TR1690.pdf](https://research.cs.wisc.edu/techreports/2011/TR1690.pdf),
-  [project page](https://pages.cs.wisc.edu/~sifakis/project_pages/svd.html)
-
-  The algorithm behind the GPU 3x3 SVD, see wgebra and tbtSVD below.
 
 - Takahiro Harada, Lee Howes.
   **Introduction to GPU Radix Sort.**
@@ -167,19 +182,6 @@ Ordinary library dependencies are not listed here.
   Copying the properties of a Blender property group.
 
 ## Code and Algorithms
-
-- **wgebra**, part of wgmath by Sébastien Crozet.
-  [github.com/wgmath/wgmath](https://github.com/wgmath/wgmath),
-  licensed under MIT or Apache-2.0.
-
-  The GPU 3x3 SVD and quaternion shaders are copied from wgebra, with formatting and imports adjusted.
-  The license texts are in `rust/crates/gpu/src/shaders/external/wgebra/`.
-
-- **tbtSVD** by wi-re.
-  [github.com/wi-re/tbtSVD](https://github.com/wi-re/tbtSVD),
-  licensed under MIT.
-
-  wgebra's `svd3.wgsl` is a WGSL port of its `SVD.h`, an implementation of McAdams et al. 2011.
 
 - **MurmurHash3** by Austin Appleby.
   [github.com/aappleby/smhasher](https://github.com/aappleby/smhasher),

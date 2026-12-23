@@ -34,8 +34,14 @@ pub struct Svd {
 }
 
 impl Svd {
-    /// One-sided Jacobi: rotates pairs of columns of `F` until all are perpendicular,
+    /// One-sided Jacobi, rotates pairs of columns of `F` until all are perpendicular,
     /// which leaves `U Σ`.
+    /// The steps are those in
+    /// [van de Geijn and Myers, "Advanced Linear Algebra: Foundations to Frontiers", section 11.3.3](https://www.cs.utexas.edu/~flame/laff/alaff/chapter11-one-sided-Jacobi-method.html),
+    /// the method goes back to
+    /// [Hestenes 1958, "Inversion of Matrices by Biorthogonalization and Related Results"](https://doi.org/10.1137/0106005).
+    /// The stopping criterion relative to the column lengths follows
+    /// [Demmel and Veselić 1992, "Jacobi's Method is More Accurate than QR"](https://doi.org/10.1137/0613074).
     ///
     /// Working on `F` instead of `FᵀF` keeps the rounding error near machine precision,
     /// and an undeformed `F` is returned exactly.
