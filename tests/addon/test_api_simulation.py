@@ -40,6 +40,35 @@ class AddSimulationTest(AddonTestCase):
         self.assertNotEqual(sim_obj.squishy_volumes.uuid, "")
         self.assertEqual(api().simulations(), [sim_obj])
 
+    def test_is_hidden_in_every_view_layer_that_contains_it(self):
+        scene = bpy.context.scene
+        second_layer = scene.view_layers.new("Second")
+        excluding_layer = scene.view_layers.new("Excluding")
+        collection = bpy.data.collections.new("Simulations")
+        scene.collection.children.link(collection)
+        excluding_layer.layer_collection.children["Simulations"].exclude = True
+        active_layer = bpy.context.view_layer
+        active_layer.active_layer_collection = active_layer.layer_collection.children[
+            "Simulations"
+        ]
+
+        sim_obj = api().add_simulation()
+
+        self.assertTrue(sim_obj.hide_get(view_layer=active_layer))
+        self.assertTrue(sim_obj.hide_get(view_layer=second_layer))
+        self.assertNotIn(sim_obj.name, excluding_layer.objects)
+
+    def test_keyframed_settings_still_animate(self):
+        sim_obj = api().add_simulation()
+        sim_props = sim_obj.squishy_volumes
+        for frame, gravity in ((1, -10.0), (2, 10.0)):
+            sim_props.gravity = (0.0, 0.0, gravity)
+            sim_obj.keyframe_insert("squishy_volumes.gravity", frame=frame)
+
+        for frame, gravity in ((1, -10.0), (2, 10.0)):
+            bpy.context.scene.frame_set(frame)
+            self.assertAlmostEqual(sim_props.gravity[2], gravity)
+
     def test_survives_saving_and_reopening(self):
         api().add_simulation("Jelly")
         bpy.ops.wm.save_mainfile()
