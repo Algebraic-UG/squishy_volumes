@@ -117,9 +117,10 @@ _simulations: dict[str, "SimulationHandle"] = {}
 
 
 class SimulationHandle:
-    def __init__(self, *, handle: squishy_volumes_wrap.Simulation):
+    def __init__(self, *, handle: squishy_volumes_wrap.Simulation, directory: str):
         _simulations[handle.uuid()] = self
         self.handle = handle
+        self.absolute_directory = absolute_cache_directory(directory)
         self.last_error = None
         self.poll_info = None
         self.bake_errors: list[RuntimeError] = []
@@ -134,8 +135,10 @@ class SimulationHandle:
 
     @hint_at_info
     @staticmethod
-    def new() -> "SimulationHandle":
-        return SimulationHandle(handle=squishy_volumes_wrap.Simulation.new())
+    def new(*, directory: str) -> "SimulationHandle":
+        return SimulationHandle(
+            handle=squishy_volumes_wrap.Simulation.new(), directory=directory
+        )
 
     @hint_at_info
     @staticmethod
@@ -144,7 +147,8 @@ class SimulationHandle:
             handle=squishy_volumes_wrap.Simulation.load(
                 uuid=uuid,
                 directory=str(absolute_cache_directory(directory)),
-            )
+            ),
+            directory=directory,
         )
 
     @hint_at_info

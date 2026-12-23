@@ -21,7 +21,11 @@ import re
 import bpy
 
 from ..bridge import DETECTED_DEVICES, SimulationHandle
-from ..cache_paths import first_frame_file, normalize_directory
+from ..cache_paths import (
+    absolute_cache_directory,
+    first_frame_file,
+    normalize_directory,
+)
 from ..get_preferences import get_default_cache_location
 from .cache_file import get_output_cache_files
 
@@ -101,8 +105,22 @@ def update_directory(self, context):
     if sim is not None:
         sim.drop()
 
-    for cache_file in get_output_cache_files(self.uuid):
-        cache_file.filepath = first_frame_file(self.directory)
+    point_outputs_at_directory(self)
+
+
+def point_outputs_at_directory(sim_props):
+    for cache_file in get_output_cache_files(sim_props.uuid):
+        cache_file.filepath = first_frame_file(sim_props.directory)
+
+
+def follow_blend_file(sim_props):
+    sim = SimulationHandle.get(uuid=sim_props.uuid)
+    if sim is not None and sim.absolute_directory != absolute_cache_directory(
+        sim_props.directory
+    ):
+        sim.drop()
+
+    point_outputs_at_directory(sim_props)
 
 
 class Squishy_Volumes_Properties_Simulation(bpy.types.PropertyGroup):
