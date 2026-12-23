@@ -25,6 +25,7 @@ use crate::{ParticleFlags, ParticleParameters, T, fluid_plasticity, sand_plastic
 
 /// Breaks particles whose tensile energy reaches `mu / 2 * failure_strain^2`
 /// and projects the deformation of broken ones like sand or liquid.
+/// Permanent liquid turns the particle into a fluid with its own bulk modulus and exponent.
 pub fn damage_plasticity(
     flags: &mut ParticleFlags,
     parameters: &ParticleParameters,
@@ -40,6 +41,10 @@ pub fn damage_plasticity(
 
     flags.insert(ParticleFlags::IS_BROKEN);
     if flags.contains(ParticleFlags::DAMAGE_TO_LIQUID) {
+        if flags.contains(ParticleFlags::DAMAGE_IS_PERMANENT) {
+            flags.remove(ParticleFlags::IS_SOLID);
+            flags.insert(ParticleFlags::IS_FLUID);
+        }
         fluid_plasticity(position_gradient)
     } else {
         sand_plasticity(

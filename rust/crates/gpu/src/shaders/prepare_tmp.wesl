@@ -87,7 +87,7 @@ fn main(
         return;
     }
 
-    let flag = flags[global_index];
+    var flag = flags[global_index];
     if (flag & IS_ACTIVE) == 0 {
         return;
     }
@@ -121,8 +121,11 @@ fn main(
             let breaks = tensile_strain_squared(parameter.poissons_ratio, position_gradient)
                 >= parameter.failure_strain * parameter.failure_strain;
             if stays_broken || breaks {
-                flags[global_index] |= IS_BROKEN;
+                flag |= IS_BROKEN;
                 if (flag & DAMAGE_TO_LIQUID) > 0 {
+                    if (flag & DAMAGE_IS_PERMANENT) > 0 {
+                        flag = (flag & ~IS_SOLID) | IS_FLUID;
+                    }
                     position_gradient = fluid_plasticity(position_gradient);
                 } else {
                     position_gradient = sand_plasticity(
@@ -132,10 +135,12 @@ fn main(
                         position_gradient,
                     );
                 }
+                flags[global_index] = flag;
                 position_gradients[global_index] = position_gradient;
             }
         }
-
+    }
+    if (flag & IS_SOLID) > 0 {
         stress = first_piola_stress_neo_hookean(mu(parameter), lambda(parameter), position_gradient);
     }
     if (flag & IS_FLUID) > 0 {

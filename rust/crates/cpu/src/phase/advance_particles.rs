@@ -51,7 +51,7 @@ impl CpuState {
                     *position += velocity * time_step;
                     *position_gradient += velocity_gradient * *position_gradient * time_step;
 
-                    *elastic_energy = if flags.contains(ParticleFlags::IS_SOLID) {
+                    if flags.contains(ParticleFlags::IS_SOLID) {
                         if flags.contains(ParticleFlags::USE_SAND_ALPHA) {
                             *position_gradient = sand_plasticity(
                                 parameters.mu(),
@@ -65,7 +65,12 @@ impl CpuState {
                             *position_gradient =
                                 damage_plasticity(flags, parameters, position_gradient);
                         }
+                    }
+                    if flags.contains(ParticleFlags::IS_FLUID) {
+                        *position_gradient = fluid_plasticity(position_gradient);
+                    }
 
+                    *elastic_energy = if flags.contains(ParticleFlags::IS_SOLID) {
                         try_elastic_energy_neo_hookean(
                             parameters.mu(),
                             parameters.lambda(),
@@ -73,7 +78,6 @@ impl CpuState {
                         )
                         .inspect_err(|_| *flags |= ParticleFlags::FAILED)?
                     } else if flags.contains(ParticleFlags::IS_FLUID) {
-                        *position_gradient = fluid_plasticity(position_gradient);
                         try_elastic_energy_inviscid(
                             parameters.bulk_modulus,
                             parameters.exponent,

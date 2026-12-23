@@ -100,6 +100,21 @@ fn only_permanent_damage_keeps_projecting_small_deformations() {
 }
 
 #[test]
+fn only_permanent_liquid_becomes_a_fluid() {
+    let turns_fluid = |flags| {
+        let mut flags = DAMAGE | flags;
+        damage_plasticity(&mut flags, &parameters(), &simple_shear(1.));
+        flags.contains(ParticleFlags::IS_FLUID) && !flags.contains(ParticleFlags::IS_SOLID)
+    };
+    let permanent = ParticleFlags::DAMAGE_IS_PERMANENT;
+    let liquid = ParticleFlags::DAMAGE_TO_LIQUID;
+
+    assert!(turns_fluid(permanent | liquid));
+    assert!(!turns_fluid(liquid));
+    assert!(!turns_fluid(permanent));
+}
+
+#[test]
 fn sand_releases_expansion_and_liquid_keeps_the_volume() {
     let expanded = Matrix3::from_diagonal_element(1.5);
     let project = |flags| damage_plasticity(&mut { flags }, &parameters(), &expanded).determinant();

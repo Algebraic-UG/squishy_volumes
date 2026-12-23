@@ -104,7 +104,14 @@ pub fn validate_particle(
                 InvalidParticle::FailureStrainOutOfBounds(parameters.failure_strain),
             );
         }
-    } else {
+    }
+
+    let becomes_fluid = flags.contains(
+        ParticleFlags::USE_DAMAGE
+            | ParticleFlags::DAMAGE_IS_PERMANENT
+            | ParticleFlags::DAMAGE_TO_LIQUID,
+    );
+    if !is_solid || becomes_fluid {
         bulk_modulus_in_bounds(parameters.bulk_modulus)?;
         exponent_in_bounds(parameters.exponent)?;
     }
