@@ -25,6 +25,10 @@ import bpy
 from . import api, get_preferences
 from .append_handler import register_append_handler, unregister_append_handler
 from .assets import reload_assets
+from .blend_file_handler import (
+    register_blend_file_handler,
+    unregister_blend_file_handler,
+)
 from .bridge import (
     SimulationHandle,
     build_info,
@@ -78,6 +82,7 @@ def register():
     register_progress_update()
     register_progress_update_toggle()
     register_append_handler()
+    register_blend_file_handler()
     register_prune_simulation_handles()
     register_drop_simulation_handles_on_load()
 
@@ -91,6 +96,7 @@ def unregister():
         del sys.modules[SCRIPTING_ALIAS]
     unregister_drop_simulation_handles_on_load()
     unregister_prune_simulation_handles()
+    unregister_blend_file_handler()
     unregister_append_handler()
     unregister_progress_update_toggle()
     unregister_progress_update()

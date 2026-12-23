@@ -95,7 +95,7 @@ def iter_record_input(
         finally:
             scene.frame_set(prior_frame)
         release_cache_files(sim_props)
-        SimulationHandle.new()
+        SimulationHandle.new(directory=sim_props.directory)
     except BaseException:
         if input_handle is not None:
             input_handle.drop()
