@@ -104,48 +104,33 @@ fn main(
         return;
     }
 
-    var stress = mat3x3f();
-    if (flag & IS_SOLID) > 0 {
-        if (flag & USE_SAND_ALPHA) > 0 {
-            position_gradient = sand_plasticity(
-                mu(parameter),
-                lambda(parameter),
-                parameter.sand_alpha,
-                position_gradient,
-            );
-            position_gradients[global_index] = position_gradient;
+    let is_damaged = is_damaged(flag, parameter, position_gradient);
+    if is_damaged {
+        flag |= IS_BROKEN;
+        if (flag & DAMAGE_IS_PERMANENT) > 0 && (flag & DAMAGE_TO_LIQUID) > 0 {
+            flag = (flag & ~IS_SOLID) | IS_FLUID;
         }
-
-        if (flag & USE_DAMAGE) > 0 {
-            let stays_broken = (flag & DAMAGE_IS_PERMANENT) > 0 && (flag & IS_BROKEN) > 0;
-            let breaks = tensile_strain_squared(parameter.poissons_ratio, position_gradient)
-                >= parameter.failure_strain * parameter.failure_strain;
-            if stays_broken || breaks {
-                flag |= IS_BROKEN;
-                if (flag & DAMAGE_TO_LIQUID) > 0 {
-                    if (flag & DAMAGE_IS_PERMANENT) > 0 {
-                        flag = (flag & ~IS_SOLID) | IS_FLUID;
-                    }
-                    position_gradient = fluid_plasticity(position_gradient);
-                } else {
-                    position_gradient = sand_plasticity(
-                        mu(parameter),
-                        lambda(parameter),
-                        parameter.sand_alpha,
-                        position_gradient,
-                    );
-                }
-                flags[global_index] = flag;
-                position_gradients[global_index] = position_gradient;
-            }
-        }
+        flags[global_index] = flag;
     }
+
+    let breaks_into_liquid = is_damaged && (flag & DAMAGE_TO_LIQUID) > 0;
+    if (flag & IS_FLUID) > 0 || breaks_into_liquid {
+        position_gradient = fluid_plasticity(position_gradient);
+    } else if (flag & USE_SAND_ALPHA) > 0 || is_damaged {
+        position_gradient = sand_plasticity(
+            mu(parameter),
+            lambda(parameter),
+            parameter.sand_alpha,
+            position_gradient,
+        );
+    }
+    position_gradients[global_index] = position_gradient;
+
+    var stress = mat3x3f();
     if (flag & IS_SOLID) > 0 {
         stress = first_piola_stress_neo_hookean(mu(parameter), lambda(parameter), position_gradient);
     }
     if (flag & IS_FLUID) > 0 {
-        position_gradient = fluid_plasticity(position_gradient);
-        position_gradients[global_index] = position_gradient;
         stress = first_piola_stress_inviscid(parameter.bulk_modulus, parameter.exponent, position_gradient);
     }
 
@@ -168,6 +153,15 @@ fn main(
         vec4f(matrix_part[2], position.z / GRID_NODE_SIZE),
         vec4f(vector_part, mass(parameter)),
     );
+}
+
+fn is_damaged(flag: u32, parameter: ParticleParameters, position_gradient: mat3x3f) -> bool {
+    if (flag & IS_SOLID) == 0 || (flag & USE_DAMAGE) == 0 {
+        return false;
+    }
+    let stays_broken = (flag & DAMAGE_IS_PERMANENT) > 0 && (flag & IS_BROKEN) > 0;
+    return stays_broken || tensile_strain_squared(parameter.poissons_ratio, position_gradient)
+        >= parameter.failure_strain * parameter.failure_strain;
 }
 
 fn is_error() -> bool {

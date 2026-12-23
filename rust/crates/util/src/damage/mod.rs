@@ -23,37 +23,50 @@ use nalgebra::Matrix3;
 
 use crate::{ParticleFlags, ParticleParameters, T, fluid_plasticity, sand_plasticity};
 
-/// Breaks particles whose tensile energy reaches `mu / 2 * failure_strain^2`
-/// and projects the deformation of broken ones like sand or liquid.
+/// Projects the deformation like sand or fluid if the particle is one or breaks into one.
+///
+/// Damage breaks solids whose tensile energy reaches `mu / 2 * failure_strain^2`.
 /// Permanent liquid turns the particle into a fluid with its own bulk modulus and exponent.
-pub fn damage_plasticity(
+pub fn plasticity(
     flags: &mut ParticleFlags,
     parameters: &ParticleParameters,
     position_gradient: &Matrix3<T>,
 ) -> Matrix3<T> {
-    let stays_broken =
-        flags.contains(ParticleFlags::DAMAGE_IS_PERMANENT | ParticleFlags::IS_BROKEN);
-    let breaks = tensile_strain_squared(parameters.poissons_ratio, position_gradient)
-        >= parameters.failure_strain * parameters.failure_strain;
-    if !stays_broken && !breaks {
-        return *position_gradient;
-    }
-
-    flags.insert(ParticleFlags::IS_BROKEN);
-    if flags.contains(ParticleFlags::DAMAGE_TO_LIQUID) {
-        if flags.contains(ParticleFlags::DAMAGE_IS_PERMANENT) {
+    let is_damaged = is_damaged(*flags, parameters, position_gradient);
+    if is_damaged {
+        flags.insert(ParticleFlags::IS_BROKEN);
+        if flags.contains(ParticleFlags::DAMAGE_IS_PERMANENT | ParticleFlags::DAMAGE_TO_LIQUID) {
             flags.remove(ParticleFlags::IS_SOLID);
             flags.insert(ParticleFlags::IS_FLUID);
         }
+    }
+
+    let breaks_into_liquid = is_damaged && flags.contains(ParticleFlags::DAMAGE_TO_LIQUID);
+    if flags.contains(ParticleFlags::IS_FLUID) || breaks_into_liquid {
         fluid_plasticity(position_gradient)
-    } else {
+    } else if flags.contains(ParticleFlags::USE_SAND_ALPHA) || is_damaged {
         sand_plasticity(
             parameters.mu(),
             parameters.lambda(),
             parameters.sand_alpha,
             position_gradient,
         )
+    } else {
+        *position_gradient
     }
+}
+
+fn is_damaged(
+    flags: ParticleFlags,
+    parameters: &ParticleParameters,
+    position_gradient: &Matrix3<T>,
+) -> bool {
+    if !flags.contains(ParticleFlags::IS_SOLID | ParticleFlags::USE_DAMAGE) {
+        return false;
+    }
+    flags.contains(ParticleFlags::DAMAGE_IS_PERMANENT | ParticleFlags::IS_BROKEN)
+        || tensile_strain_squared(parameters.poissons_ratio, position_gradient)
+            >= parameters.failure_strain * parameters.failure_strain
 }
 
 /// Twice the tensile part of the neo-Hookean energy divided by `mu`, which only depends on

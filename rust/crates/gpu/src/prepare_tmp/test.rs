@@ -23,7 +23,7 @@ use nalgebra::{Matrix1x3, Matrix3, Vector3, stack};
 use rand::{RngExt as _, SeedableRng as _, rngs::ChaCha8Rng};
 
 use squishy_volumes_util::{
-    damage_plasticity,
+    plasticity,
     test_data::{assert_relative_norm_close, test_general_deformations},
 };
 
@@ -194,18 +194,22 @@ fn run(settings: Settings, input_data: InputData<'_>) -> Vec<Matrix4<f32>> {
 }
 
 #[test]
-fn damage_matches_the_cpu() {
-    let damage = ParticleFlags::IS_SOLID | ParticleFlags::IS_ACTIVE | ParticleFlags::USE_DAMAGE;
+fn plasticity_matches_the_cpu() {
+    let solid = ParticleFlags::IS_SOLID | ParticleFlags::IS_ACTIVE;
+    let damage = solid | ParticleFlags::USE_DAMAGE;
+    let permanent = damage | ParticleFlags::DAMAGE_IS_PERMANENT;
     let particle_flags = [
-        ParticleFlags::empty(),
-        ParticleFlags::DAMAGE_TO_LIQUID,
-        ParticleFlags::IS_BROKEN,
-        ParticleFlags::IS_BROKEN | ParticleFlags::DAMAGE_IS_PERMANENT,
-        ParticleFlags::IS_BROKEN
-            | ParticleFlags::DAMAGE_IS_PERMANENT
-            | ParticleFlags::DAMAGE_TO_LIQUID,
-    ]
-    .map(|flags| damage | flags);
+        solid,
+        solid | ParticleFlags::USE_SAND_ALPHA,
+        ParticleFlags::IS_FLUID | ParticleFlags::IS_ACTIVE,
+        damage,
+        damage | ParticleFlags::DAMAGE_TO_LIQUID,
+        damage | ParticleFlags::DAMAGE_TO_LIQUID | ParticleFlags::USE_SAND_ALPHA,
+        damage | ParticleFlags::IS_BROKEN,
+        permanent | ParticleFlags::IS_BROKEN,
+        permanent | ParticleFlags::DAMAGE_TO_LIQUID,
+        permanent | ParticleFlags::DAMAGE_TO_LIQUID | ParticleFlags::IS_BROKEN,
+    ];
     let (flags, (parameters, deformations)): (Vec<_>, (Vec<_>, Vec<_>)) = particle_flags
         .into_iter()
         .cartesian_product([0.1, 1., 100.])
@@ -270,7 +274,7 @@ fn damage_matches_the_cpu() {
 
     for i in 0..n {
         let mut cpu_flags = flags[i];
-        let cpu = damage_plasticity(&mut cpu_flags, &parameters[i], &deformations[i]);
+        let cpu = plasticity(&mut cpu_flags, &parameters[i], &deformations[i]);
         assert_eq!(cpu_flags, gpu_flags[i], "particle {i}");
         let gpu = gpu_deformations[i].fixed_view::<3, 3>(0, 0).into_owned();
         assert_relative_norm_close(&cpu, &gpu, 1e-3);

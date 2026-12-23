@@ -66,7 +66,7 @@ fn tensile_strain_is_the_energy_without_compression() {
 fn breaks_at_the_failure_strain_in_simple_shear() {
     for (shear, is_broken) in [(0.49, false), (0.51, true)] {
         let mut flags = DAMAGE;
-        damage_plasticity(&mut flags, &parameters(), &simple_shear(shear));
+        plasticity(&mut flags, &parameters(), &simple_shear(shear));
         assert_eq!(flags.contains(ParticleFlags::IS_BROKEN), is_broken);
     }
 }
@@ -79,7 +79,7 @@ fn uniform_compression_never_breaks() {
     };
     for deformation in test_pure_compressions() {
         let mut flags = DAMAGE;
-        damage_plasticity(&mut flags, &parameters, &deformation.position_gradient());
+        plasticity(&mut flags, &parameters, &deformation.position_gradient());
         assert!(!flags.contains(ParticleFlags::IS_BROKEN), "{deformation:?}");
     }
 }
@@ -87,7 +87,7 @@ fn uniform_compression_never_breaks() {
 #[test]
 fn only_permanent_damage_keeps_projecting_small_deformations() {
     let small = simple_shear(0.1);
-    let released = |flags| damage_plasticity(&mut { flags }, &parameters(), &small);
+    let released = |flags| plasticity(&mut { flags }, &parameters(), &small);
     let broken = DAMAGE | ParticleFlags::IS_BROKEN;
 
     assert_eq!(released(broken), small);
@@ -103,7 +103,7 @@ fn only_permanent_damage_keeps_projecting_small_deformations() {
 fn only_permanent_liquid_becomes_a_fluid() {
     let turns_fluid = |flags| {
         let mut flags = DAMAGE | flags;
-        damage_plasticity(&mut flags, &parameters(), &simple_shear(1.));
+        plasticity(&mut flags, &parameters(), &simple_shear(1.));
         flags.contains(ParticleFlags::IS_FLUID) && !flags.contains(ParticleFlags::IS_SOLID)
     };
     let permanent = ParticleFlags::DAMAGE_IS_PERMANENT;
@@ -117,12 +117,17 @@ fn only_permanent_liquid_becomes_a_fluid() {
 #[test]
 fn sand_releases_expansion_and_liquid_keeps_the_volume() {
     let expanded = Matrix3::from_diagonal_element(1.5);
-    let project = |flags| damage_plasticity(&mut { flags }, &parameters(), &expanded).determinant();
+    let project = |flags| plasticity(&mut { flags }, &parameters(), &expanded).determinant();
 
     assert_relative_close(1., project(DAMAGE), TOLERANCE);
     assert_relative_close(
         expanded.determinant(),
         project(DAMAGE | ParticleFlags::DAMAGE_TO_LIQUID),
+        TOLERANCE,
+    );
+    assert_relative_close(
+        expanded.determinant(),
+        project(DAMAGE | ParticleFlags::DAMAGE_TO_LIQUID | ParticleFlags::USE_SAND_ALPHA),
         TOLERANCE,
     );
 }
