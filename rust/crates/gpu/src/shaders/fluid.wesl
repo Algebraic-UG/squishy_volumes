@@ -17,7 +17,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import package::util::dispatch::get_global_index;
-import package::external::wgebra::svd3::{svd, recompose};
+import package::util::svd::{svd, recompose};
 
 @group(0) @binding(0)
 var<storage, read_write> particle_position_gradients: array<mat3x3f>;

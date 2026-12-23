@@ -17,7 +17,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use crate::{
-    ParticleFlags, ParticleParameters, SINGULAR_VALUE_SEPARATION, T,
+    ParticleFlags, ParticleParameters, SINGULAR_VALUE_SEPARATION, Svd, T,
     double_partial_elastic_energy_inviscid_by_invariant_3,
     first_piola_stress_inviscid_svd_in_diagonal_space,
     first_piola_stress_neo_hookean_svd_in_diagonal_space,
@@ -45,7 +45,7 @@ pub fn limit_time_step_by_growth(previous_time_step: Option<f32>) -> f32 {
 }
 
 pub fn principal_stretches(position_gradient: &Matrix3<T>) -> Vector3<T> {
-    position_gradient.svd(false, false).singular_values
+    Svd::new(position_gradient).stretches
 }
 
 /// CFL restriction by the sound speed of the deformed material,

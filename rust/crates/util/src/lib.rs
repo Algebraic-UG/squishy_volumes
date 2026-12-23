@@ -32,6 +32,7 @@ mod particle_flags;
 mod particle_parameters;
 mod safe_inverse;
 mod sand;
+mod svd;
 pub mod test_data;
 mod typedefs;
 mod validation;
@@ -52,6 +53,7 @@ pub use particle_flags::*;
 pub use particle_parameters::*;
 pub use safe_inverse::*;
 pub use sand::*;
+pub use svd::*;
 pub use typedefs::*;
 pub use validation::*;
 

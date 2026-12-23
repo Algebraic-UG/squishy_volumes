@@ -17,7 +17,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import package::util::dispatch::get_global_index;
-import package::external::wgebra::svd3::{Svd, svd};
+import package::util::svd::{Svd, svd};
 
 @group(0) @binding(0)
 var<storage, read_write> matrices: array<mat3x3f>;

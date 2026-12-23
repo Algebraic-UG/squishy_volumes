@@ -30,7 +30,7 @@ import package::util::elastic::{
     second_derivative_inviscid_svd_in_diagonal_space,
     second_derivative_neo_hookean_svd_in_diagonal_space,
 };
-import package::external::wgebra::svd3::svd;
+import package::util::svd::svd;
 
 @group(0) @binding(0)
 var<storage, read_write> flags: array<u32>;

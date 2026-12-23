@@ -54,12 +54,12 @@ fn check(matrices: &[Matrix4x3<f32>]) {
         assert_relative_eq!(
             Matrix3::identity(),
             gpu_u.transpose() * gpu_u,
-            epsilon = 1e-4
+            epsilon = 2e-6
         );
         assert_relative_eq!(
             Matrix3::identity(),
             gpu_v_t * gpu_v_t.transpose(),
-            epsilon = 1e-4
+            epsilon = 2e-6
         );
 
         let cpu_uv = cpu.u.unwrap() * cpu.v_t.unwrap();
@@ -69,7 +69,11 @@ fn check(matrices: &[Matrix4x3<f32>]) {
         check_iters_by_norm(&cpu_uv, &gpu_uv);
 
         println!("singular values");
-        check_iters_by_norm(&cpu.singular_values, &gpu.s.xyz());
+        let mut gpu_singular_values = gpu.s.xyz();
+        gpu_singular_values
+            .as_mut_slice()
+            .sort_by(|a, b| b.total_cmp(a));
+        check_iters_by_norm(&cpu.singular_values, &gpu_singular_values);
     }
 }
 
@@ -82,6 +86,22 @@ fn random() {
             .map(|m| stack![m; Matrix1x3::zeros()])
             .collect::<Vec<_>>(),
     );
+}
+
+#[test]
+fn undeformed_stays_exact() {
+    let identity = Matrix3::<f32>::identity();
+    let settings = Settings {
+        workgroup_size: 64.try_into().unwrap(),
+        dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
+    };
+    let [svd] = run(settings, &[identity.insert_row(3, 0.)])[..] else {
+        unreachable!()
+    };
+
+    assert_eq!(svd.u.fixed_view::<3, 3>(0, 0), identity);
+    assert_eq!(svd.v_t.fixed_view::<3, 3>(0, 0), identity);
+    assert_eq!(svd.s.xyz(), nalgebra::Vector3::repeat(1.));
 }
 
 fn run(settings: Settings, matrices: &[Matrix4x3<f32>]) -> Vec<Svd> {

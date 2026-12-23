@@ -64,11 +64,6 @@ cd -
 echo "checking shader files"
 cd rust
 git ls-files "*.wesl" "*.wgsl" | while read -r file; do
-    # Skip files with an "external" directory component.
-    if [[ "/$file/" == */external/* ]]; then
-        echo "external: $file"
-        continue
-    fi
     apply_header "$file" "$RS_HEADER"
 done
 cd -

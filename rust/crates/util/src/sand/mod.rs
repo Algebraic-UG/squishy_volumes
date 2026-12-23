@@ -21,7 +21,7 @@ mod test;
 
 use nalgebra::{Matrix3, Vector3};
 
-use crate::T;
+use crate::{Svd, T};
 
 /// Drucker–Prager return mapping in Hencky strain for sand,
 /// following [Klár et al. 2016, "Drucker-Prager Elastoplasticity for Sand Animation"](https://doi.org/10.1145/2897824.2925906).
@@ -37,13 +37,13 @@ pub fn sand_plasticity(
     sand_alpha: T,
     position_gradient: &Matrix3<T>,
 ) -> Matrix3<T> {
-    let mut svd = position_gradient.svd(true, true);
-    let hencky_strain = svd.singular_values.map(T::ln);
+    let mut svd = Svd::new(position_gradient);
+    let hencky_strain = svd.stretches.map(T::ln);
     let volumetric_strain = hencky_strain.sum();
 
     let projects_to_cone_tip = mu <= 0. || volumetric_strain >= 0.;
     if projects_to_cone_tip {
-        return svd.u.unwrap() * svd.v_t.unwrap();
+        return svd.rotation();
     }
 
     let deviatoric_strain = hencky_strain - Vector3::repeat(volumetric_strain / 3.);
@@ -62,6 +62,6 @@ pub fn sand_plasticity(
 
     let projected_strain =
         hencky_strain - plastic_multiplier / deviatoric_strain_norm * deviatoric_strain;
-    svd.singular_values = projected_strain.map(T::exp);
-    svd.recompose().unwrap()
+    svd.stretches = projected_strain.map(T::exp);
+    svd.recompose()
 }
