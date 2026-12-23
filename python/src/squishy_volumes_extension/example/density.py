@@ -18,14 +18,13 @@
 
 import bpy
 
+from .. import api as sv
 from .staging import stage_example
 
 EXAMPLE_DENSITY = "Density"
 
 
 def setup_example_density(context: bpy.types.Context, density: float):
-    import squishy_volumes as sv
-
     sim_obj = sv.add_simulation(EXAMPLE_DENSITY, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 

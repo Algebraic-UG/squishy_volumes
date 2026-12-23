@@ -18,6 +18,7 @@
 
 import bpy
 
+from .. import api as sv
 from ..get_preferences import get_preferences
 from .staging import stage_example
 
@@ -25,8 +26,6 @@ EXAMPLE_DAMPING = "Damping"
 
 
 def setup_example_damping(context: bpy.types.Context, damping: float):
-    import squishy_volumes as sv
-
     get_preferences().allow_scaled_input = True
 
     sim_obj = sv.add_simulation(EXAMPLE_DAMPING, scene=context.scene)

@@ -20,6 +20,7 @@ import math
 
 import bpy
 
+from .. import api as sv
 from .staging import stage_example
 
 EXAMPLE_GRID_NODE_SIZE = "Grid Node Size"
@@ -27,8 +28,6 @@ FRAMES = 100
 
 
 def setup_example_grid_node_size(context: bpy.types.Context, grid_node_size: float):
-    import squishy_volumes as sv
-
     sim_obj = sv.add_simulation(EXAMPLE_GRID_NODE_SIZE, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 
@@ -57,8 +56,6 @@ def setup_example_grid_node_size(context: bpy.types.Context, grid_node_size: flo
 
 
 def add_particles(sim_obj: bpy.types.Object, obj: bpy.types.Object):
-    import squishy_volumes as sv
-
     sv.add_input(sim_obj, obj, sv.PARTICLES)
     sv.add_output(obj)
     generator = obj.modifiers["Squishy Volumes Input"]

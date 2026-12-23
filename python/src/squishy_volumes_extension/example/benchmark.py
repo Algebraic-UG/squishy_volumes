@@ -20,14 +20,13 @@ import math
 
 import bpy
 
+from .. import api as sv
 from .staging import stage_example
 
 EXAMPLE_BENCHMARK = "Benchmark"
 
 
 def setup_example_benchmark(context: bpy.types.Context):
-    import squishy_volumes as sv
-
     sim_obj = sv.add_simulation(EXAMPLE_BENCHMARK, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 

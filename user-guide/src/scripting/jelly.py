@@ -1,5 +1,5 @@
 import bpy
-import squishy_volumes as sv
+from bl_ext.user_default.squishy_volumes_extension import api as sv
 
 sim_obj = sv.add_simulation("Jelly")
 

@@ -18,14 +18,13 @@
 
 import bpy
 
+from .. import api as sv
 from .staging import stage_example
 
 EXAMPLE_YOUNGS_MODULUS = "Young's Modulus"
 
 
 def setup_example_youngs_modulus(context: bpy.types.Context, youngs_modulus: float):
-    import squishy_volumes as sv
-
     sim_obj = sv.add_simulation(EXAMPLE_YOUNGS_MODULUS, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 

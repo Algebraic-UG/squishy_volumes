@@ -8,7 +8,7 @@ This works in Blender's Python console and Text Editor as well as headless with 
 While Squishy Volumes is enabled, its scripting API can be imported as `squishy_volumes`:
 
 ```python
-import squishy_volumes as sv
+from bl_ext.user_default.squishy_volumes_extension import api as sv
 ```
 
 `sv.__all__` lists everything the API offers, and `help(sv.add_input)` shows the parameters of a single function.

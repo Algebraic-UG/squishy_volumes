@@ -16,29 +16,15 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import importlib
-import sys
-
-import bpy
+import addon_utils
 
 from .bootstrap import ADDON_MODULE
-from .support import AddonTestCase, api
-
-ALIAS = "squishy_volumes"
+from .support import AddonTestCase
 
 
-class ScriptingAliasTest(AddonTestCase):
-    def test_imports_the_api(self):
-        import squishy_volumes
+class ExtensionPolicyTest(AddonTestCase):
+    def test_blender_reports_no_policy_violation(self):
+        addon_utils._is_first_reset()
+        warnings = addon_utils._extensions_warnings_get()
 
-        self.assertIs(squishy_volumes, api())
-        sim_obj = squishy_volumes.add_simulation("Jelly")
-        self.assertEqual(api().simulations(), [sim_obj])
-
-    def test_unregister_removes_the_alias(self):
-        self.addCleanup(bpy.ops.preferences.addon_enable, module=ADDON_MODULE)
-        bpy.ops.preferences.addon_disable(module=ADDON_MODULE)
-
-        self.assertNotIn(ALIAS, sys.modules)
-        with self.assertRaises(ModuleNotFoundError):
-            importlib.import_module(ALIAS)
+        self.assertEqual(warnings.get(ADDON_MODULE, []), [])

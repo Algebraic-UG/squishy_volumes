@@ -18,6 +18,7 @@
 
 import bpy
 
+from .. import api as sv
 from .staging import stage_example
 
 EXAMPLE_SIMULATION_SCALE = "Simulation Scale"
@@ -27,8 +28,6 @@ YOUNGS_MODULUS_MPA = 0.1
 def setup_example_simulation_scale(
     context: bpy.types.Context, simulation_scale: float, *, geometric: bool = False
 ):
-    import squishy_volumes as sv
-
     sim_obj = sv.add_simulation(EXAMPLE_SIMULATION_SCALE, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 
