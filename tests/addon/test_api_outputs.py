@@ -63,6 +63,11 @@ print("SHOWN_FRAMES" + json.dumps(shown))
 """
 
 
+def save_as(path: Path, **kwargs):
+    path.parent.mkdir()
+    bpy.ops.wm.save_as_mainfile(filepath=str(path), **kwargs)
+
+
 def add_cube() -> bpy.types.Object:
     bpy.ops.mesh.primitive_cube_add(size=2)
     return bpy.context.active_object
@@ -194,6 +199,45 @@ class OutputCacheFilesTest(OutputTestCase):
 
         with self.assertRaises(api().InvalidInput):
             api().add_output(plane)
+
+
+class SavedElsewhereTest(OutputTestCase):
+    def setUp(self):
+        super().setUp()
+        api().add_output(self.cube, still=True, offset=3)
+        self.record_from(1)
+        self.elsewhere = self.work_dir / "elsewhere" / "test.blend"
+
+    def assert_outputs_load_from_next_to(self, blend_file: Path):
+        [sim_obj] = api().simulations()
+        cache_files = api().output_cache_files(sim_obj)
+        self.assertEqual(len(cache_files), 2)
+        for cache_file in cache_files:
+            cache_path = Path(bpy.path.abspath(cache_file.filepath))
+            self.assertEqual(cache_path.parent, cache_directory(sim_obj))
+            self.assertEqual(cache_path.parent.parent, blend_file.parent)
+
+    def test_outputs_follow_the_saved_file(self):
+        save_as(self.elsewhere)
+
+        self.assert_outputs_load_from_next_to(self.elsewhere)
+
+    def test_outputs_of_a_saved_copy_follow_the_copy(self):
+        original = Path(bpy.data.filepath)
+
+        save_as(self.elsewhere, copy=True)
+
+        self.assert_outputs_load_from_next_to(original)
+        bpy.ops.wm.open_mainfile(filepath=str(self.elsewhere))
+        self.assert_outputs_load_from_next_to(self.elsewhere)
+
+    def test_only_moving_the_file_unloads_the_simulation(self):
+        bpy.ops.wm.save_mainfile()
+        self.assertIsNotNone(simulation_handle(self.sim_obj))
+
+        save_as(self.elsewhere)
+
+        self.assertIsNone(simulation_handle(self.sim_obj))
 
 
 def without_the_addon(blend_file: Path) -> list[str]:
