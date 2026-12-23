@@ -17,6 +17,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import uuid
+from contextlib import suppress
 
 import bpy
 
@@ -83,6 +84,7 @@ def add_simulation(
 
     sim_obj = _new_simulation_object(name)
     _collection_for_new_objects(scene).objects.link(sim_obj)
+    _hide_in_view_layers(scene, sim_obj)
     sim_props = sim_obj.squishy_volumes
     sim_props.is_simulation = True
     sim_props.uuid = simulation_uuid
@@ -172,6 +174,13 @@ def _collection_for_new_objects(scene: bpy.types.Scene) -> bpy.types.Collection:
         return scene.collection
     active = bpy.context.view_layer.active_layer_collection.collection
     return active if active.is_editable else scene.collection
+
+
+def _hide_in_view_layers(scene: bpy.types.Scene, obj: bpy.types.Object):
+    for view_layer in scene.view_layers:
+        # raised where the collection is excluded, view_layer.objects is outdated here
+        with suppress(RuntimeError):
+            obj.hide_set(True, view_layer=view_layer)
 
 
 def _unused_directory(directory: str) -> str:
