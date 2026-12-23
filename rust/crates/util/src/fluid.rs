@@ -21,13 +21,13 @@ mod test;
 
 use nalgebra::Matrix3;
 
-use crate::T;
+use crate::{Svd, T};
 
 /// Removes all shear from `F = U Σ Vᵀ` and keeps only its volume change:
 /// the stretches become `(det Σ)^(1/3)`, the rotation `U Vᵀ` stays.
 pub fn fluid_plasticity(position_gradient: &Matrix3<T>) -> Matrix3<T> {
-    let mut svd = position_gradient.svd(true, true);
-    let volume_preserving_stretch = svd.singular_values.product().powf(1. / 3.);
-    svd.singular_values.fill(volume_preserving_stretch);
-    svd.recompose().unwrap()
+    let mut svd = Svd::new(position_gradient);
+    let volume_preserving_stretch = svd.stretches.product().powf(1. / 3.);
+    svd.stretches.fill(volume_preserving_stretch);
+    svd.recompose()
 }

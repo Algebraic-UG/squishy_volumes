@@ -18,7 +18,7 @@
 
 import package::util::dispatch::get_global_index;
 import package::util::particle_parameters::{ParticleParameters, lambda, mu};
-import package::external::wgebra::svd3::{svd, recompose};
+import package::util::svd::{svd, recompose};
 
 @group(0) @binding(0)
 var<storage, read_write> particle_parameters: array<ParticleParameters>;
