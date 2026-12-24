@@ -18,8 +18,14 @@
 
 use std::iter::repeat;
 
+use itertools::Itertools as _;
 use nalgebra::{Matrix1x3, Matrix3, Vector3, stack};
 use rand::{RngExt as _, SeedableRng as _, rngs::ChaCha8Rng};
+
+use squishy_volumes_util::{
+    plasticity,
+    test_data::{assert_relative_norm_close, test_general_deformations},
+};
 
 use crate::test_data::{
     test_inviscid_parameters, test_lame_parameters, test_position_gradients_random,
@@ -185,4 +191,92 @@ fn run(settings: Settings, input_data: InputData<'_>) -> Vec<Matrix4<f32>> {
         .unwrap();
 
     download.to_vec().unwrap()
+}
+
+#[test]
+fn plasticity_matches_the_cpu() {
+    let solid = ParticleFlags::IS_SOLID | ParticleFlags::IS_ACTIVE;
+    let damage = solid | ParticleFlags::USE_DAMAGE;
+    let permanent = damage | ParticleFlags::DAMAGE_IS_PERMANENT;
+    let particle_flags = [
+        solid,
+        solid | ParticleFlags::USE_SAND_ALPHA,
+        ParticleFlags::IS_FLUID | ParticleFlags::IS_ACTIVE,
+        damage,
+        damage | ParticleFlags::DAMAGE_TO_LIQUID,
+        damage | ParticleFlags::DAMAGE_TO_LIQUID | ParticleFlags::USE_SAND_ALPHA,
+        damage | ParticleFlags::IS_BROKEN,
+        permanent | ParticleFlags::IS_BROKEN,
+        permanent | ParticleFlags::DAMAGE_TO_LIQUID,
+        permanent | ParticleFlags::DAMAGE_TO_LIQUID | ParticleFlags::IS_BROKEN,
+    ];
+    let (flags, (parameters, deformations)): (Vec<_>, (Vec<_>, Vec<_>)) = particle_flags
+        .into_iter()
+        .cartesian_product([0.1, 1., 100.])
+        .cartesian_product(test_general_deformations())
+        .map(|((flags, failure_strain), deformation)| {
+            let parameters = ParticleParameters {
+                failure_strain,
+                ..Default::default()
+            };
+            (flags, (parameters, deformation.position_gradient()))
+        })
+        .unzip();
+    let n = flags.len();
+
+    let mut context = get_shared_context();
+    let input = Input::new(
+        context.device(),
+        InputData {
+            time_step: 0.001,
+            particle_flags: &flags,
+            particle_parameters: &parameters,
+            particle_positions_and_collider_bits: &vec![
+                PositionAndColliderBits {
+                    position: Vector3::zeros(),
+                    collider_bits: 0,
+                };
+                n
+            ],
+            particle_position_gradients: &deformations
+                .iter()
+                .map(|m| m.insert_row(3, 0.))
+                .collect::<Vec<_>>(),
+            particle_velocities: &vec![Vector4::zeros(); n],
+            particle_velocity_gradients: &vec![Matrix4x3::zeros(); n],
+        },
+    )
+    .unwrap();
+    let settings = Settings {
+        workgroup_size: 64.try_into().unwrap(),
+        dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
+        grid_node_size: 1.,
+    };
+    let download_flags = DownloadToHost::new(&context, input.particle_flags.clone());
+    let download_deformations =
+        DownloadToHost::new(&context, input.particle_position_gradients.clone());
+    let prepare_tmp = PrepareTmp::new(&mut context, settings).unwrap();
+    let mut encoder = context.device().create_command_encoder(&Default::default());
+    prepare_tmp
+        .record(&mut context, &mut (&mut encoder).into(), input, Parameters)
+        .unwrap();
+    download_flags.copy(&mut encoder);
+    download_deformations.copy(&mut encoder);
+    context.queue().submit([encoder.finish()]);
+    let (download_flags, download_deformations) =
+        (download_flags.prep(), download_deformations.prep());
+    context
+        .device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
+    let gpu_flags: Vec<ParticleFlags> = download_flags.to_vec().unwrap();
+    let gpu_deformations: Vec<Matrix4x3<f32>> = download_deformations.to_vec().unwrap();
+
+    for i in 0..n {
+        let mut cpu_flags = flags[i];
+        let cpu = plasticity(&mut cpu_flags, &parameters[i], &deformations[i]);
+        assert_eq!(cpu_flags, gpu_flags[i], "particle {i}");
+        let gpu = gpu_deformations[i].fixed_view::<3, 3>(0, 0).into_owned();
+        assert_relative_norm_close(&cpu, &gpu, 1e-3);
+    }
 }

@@ -79,6 +79,10 @@ PARTICLE_SAND_ALPHA = InputAttribute(
     key="SandAlpha",
     name="sv_sand_alpha",
 )
+PARTICLE_FAILURE_STRAIN = InputAttribute(
+    key="FailureStrain",
+    name="sv_failure_strain",
+)
 PARTICLE_GOAL_POSITION = InputAttribute(
     key="GoalPosition",
     name="sv_goal_position",
@@ -118,6 +122,7 @@ PARTICLE_ATTRIBUTES = (
     PARTICLE_EXPONENT,
     PARTICLE_BULK_MODULUS,
     PARTICLE_SAND_ALPHA,
+    PARTICLE_FAILURE_STRAIN,
     PARTICLE_GOAL_POSITION,
     PARTICLE_GOAL_STIFFNESS,
 )

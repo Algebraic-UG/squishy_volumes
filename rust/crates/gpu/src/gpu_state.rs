@@ -186,6 +186,7 @@ impl VariableParticleInputBackup {
             sand_alpha: io_state.collect::<attribute::SandAlpha>()?.collect(),
             bulk_modulus: io_state.collect::<attribute::BulkModulus>()?.collect(),
             exponent: io_state.collect::<attribute::Exponent>()?.collect(),
+            failure_strain: io_state.collect::<attribute::FailureStrain>()?.collect(),
         }
         .to_zipped()
         .collect::<Vec<_>>();
@@ -805,6 +806,9 @@ impl GpuState {
                     )?;
                     pt.insert_attr::<a::Exponent>(
                         ps.parameters[r()].iter().map(|p| p.exponent as f32),
+                    )?;
+                    pt.insert_attr::<a::FailureStrain>(
+                        ps.parameters[r()].iter().map(|p| p.failure_strain),
                     )?;
 
                     pt.insert_attr::<a::Position>(
@@ -1478,6 +1482,9 @@ fn pending_particle_updates(
         }
         FrameBulkParticles::SandAlpha => {
             sink.push(parameter!(sand_alpha), bulk.assume_floats::<f32>()?)
+        }
+        FrameBulkParticles::FailureStrain => {
+            sink.push(parameter!(failure_strain), bulk.assume_floats::<f32>()?)
         }
         FrameBulkParticles::Exponent => sink.push(parameter!(exponent), bulk.assume_ints::<i32>()?),
         FrameBulkParticles::Velocity => sink.push(

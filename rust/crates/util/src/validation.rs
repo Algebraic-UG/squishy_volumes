@@ -50,6 +50,9 @@ pub enum InvalidParticle {
     #[error("sand alpha must be finite and at least 0, but is {0}")]
     SandAlphaOutOfBounds(T),
 
+    #[error("failure strain must be finite and at least 0, but is {0}")]
+    FailureStrainOutOfBounds(T),
+
     #[error("goal stiffness must be finite, but is {0}")]
     GoalStiffnessNotFinite(f32),
 
@@ -89,13 +92,26 @@ pub fn validate_particle(
     if is_solid {
         youngs_modulus_in_bounds(parameters.youngs_modulus)?;
         poissons_ratio_in_bounds(parameters.poissons_ratio)?;
-        if flags.contains(ParticleFlags::USE_SAND_ALPHA) {
+        if flags.intersects(ParticleFlags::USE_SAND_ALPHA | ParticleFlags::USE_DAMAGE) {
             ensure_err!(
                 is_finite_and_at_least_zero(parameters.sand_alpha),
                 InvalidParticle::SandAlphaOutOfBounds(parameters.sand_alpha),
             );
         }
-    } else {
+        if flags.contains(ParticleFlags::USE_DAMAGE) {
+            ensure_err!(
+                is_finite_and_at_least_zero(parameters.failure_strain),
+                InvalidParticle::FailureStrainOutOfBounds(parameters.failure_strain),
+            );
+        }
+    }
+
+    let becomes_fluid = flags.contains(
+        ParticleFlags::USE_DAMAGE
+            | ParticleFlags::DAMAGE_IS_PERMANENT
+            | ParticleFlags::DAMAGE_TO_LIQUID,
+    );
+    if !is_solid || becomes_fluid {
         bulk_modulus_in_bounds(parameters.bulk_modulus)?;
         exponent_in_bounds(parameters.exponent)?;
     }

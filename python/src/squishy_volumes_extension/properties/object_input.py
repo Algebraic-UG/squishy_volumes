@@ -32,6 +32,7 @@ PARTICLE_ATTRIBUTE_MAPPING = {
     "Sand Alpha": ["SandAlpha"],
     "Bulk Modulus": ["BulkModulus"],
     "Exponent": ["Exponent"],
+    "Failure Strain": ["FailureStrain"],
     "Elastic Energy": ["ElasticEnergy"],
     "Collider Bits": ["ColliderBits"],
     # "Position": ["Position"],

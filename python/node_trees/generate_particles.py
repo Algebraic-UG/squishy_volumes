@@ -95,6 +95,20 @@ class SampleParticles(CustomGeometryGroup):
         )
 
 
+def store_fluid_parameters(geometry, bulk_modulus, exponent):
+    return (
+        geometry
+        >> g.StoreNamedAttribute.point.float(
+            name=names.inputs.PARTICLE_BULK_MODULUS.name,
+            value=bulk_modulus,
+        )
+        >> g.StoreNamedAttribute.point.integer(
+            name=names.inputs.PARTICLE_EXPONENT.name,
+            value=exponent,
+        )
+    )
+
+
 class ParticleParameters(CustomGeometryGroup):
     _name = names.versioned("Particle Parameters")
 
@@ -116,6 +130,13 @@ class ParticleParameters(CustomGeometryGroup):
         viscosity = items.boolean("Viscosity").output
         sand_alpha = items.boolean("Sand Alpha").output
         size = items.float("Size").output
+        damage = items.boolean("Damage").output
+        failure_strain = items.float("Failure Strain").output
+        permanent = items.boolean("Permanent").output
+        breaks_into = items.integer("Breaks Into").output
+        becomes_fluid = items.boolean("Becomes Fluid").output
+        broken_bulk_modulus = items.float("Broken Bulk Modulus").output
+        broken_exponent = items.integer("Broken Exponent").output
 
         trans = g.SelfObject().o.self_object.matrix()
         pos = g.Position().o.position
@@ -169,18 +190,24 @@ class ParticleParameters(CustomGeometryGroup):
                 )
             )
 
-        with g.Frame("Fluid Parameters"):
-            fluid = (
-                geometry
+        with g.Frame("Damage Parameters"):
+            solid = damage.switch.geometry(
+                false=solid,
+                true=solid
                 >> g.StoreNamedAttribute.point.float(
-                    name=names.inputs.PARTICLE_BULK_MODULUS.name,
-                    value=bulk_modulus,
-                )
-                >> g.StoreNamedAttribute.point.integer(
-                    name=names.inputs.PARTICLE_EXPONENT.name,
-                    value=exponent,
-                )
+                    name=names.inputs.PARTICLE_FAILURE_STRAIN.name,
+                    value=failure_strain,
+                ),
             )
+            solid = becomes_fluid.switch.geometry(
+                false=solid,
+                true=store_fluid_parameters(
+                    solid, broken_bulk_modulus, broken_exponent
+                ),
+            )
+
+        with g.Frame("Fluid Parameters"):
+            fluid = store_fluid_parameters(geometry, bulk_modulus, exponent)
 
         geometry = g.IndexSwitch.geometry(material_type, [solid, fluid])
 
@@ -191,6 +218,9 @@ class ParticleParameters(CustomGeometryGroup):
                 >> StoreFlag(flag="IS_FLUID", value=material_type == 1)
                 >> StoreFlag(flag="USE_VISCOSITY", value=viscosity)
                 >> StoreFlag(flag="USE_SAND_ALPHA", value=sand_alpha)
+                >> StoreFlag(flag="USE_DAMAGE", value=damage)
+                >> StoreFlag(flag="DAMAGE_IS_PERMANENT", value=permanent)
+                >> StoreFlag(flag="DAMAGE_TO_LIQUID", value=breaks_into == 1)
             )
 
         geometry >> tree.outputs.geometry()
@@ -317,15 +347,93 @@ class GenerateParticles(CustomGeometryGroup):
                     name="Sand Alpha", is_panel_toggle=True
                 )
                 parameters["Sand Alpha"] = sand_alpha
-                parameters["Sand Alpha Value"] = sand_alpha.switch.float(
+                sand_alpha_value = tree.inputs.float(
+                    "Sand Alpha Value",
+                    default_value=0.3,
+                    min_value=0.0,
+                    max_value=1.0,
+                    subtype="FACTOR",
+                    description="Shear limit before material gives way.",
+                )
+
+            with tree.inputs.panel(name="Damage"):
+                damage = tree.inputs.boolean(name="Damage", is_panel_toggle=True)
+                parameters["Damage"] = damage
+                parameters["Failure Strain"] = damage.switch.float(
                     true=tree.inputs.float(
-                        "Sand Alpha Value",
-                        default_value=0.3,
-                        min_value=0.0,
-                        max_value=1.0,
-                        subtype="FACTOR",
-                        description="Shear limit before material gives way.",
+                        "Failure Strain",
+                        default_value=1.0,
+                        min_value=0.01,
+                        description="How much shear the material takes before it "
+                        "breaks, independent of its stiffness. "
+                        "Pure compression never breaks it.",
                     )
+                )
+                permanent = tree.inputs.boolean(
+                    "Permanent",
+                    True,
+                    description="Broken particles stay sand or fluid. "
+                    "Otherwise they only lose their current deformation.",
+                )
+                parameters["Permanent"] = damage.switch.boolean(true=permanent)
+                breaks_into = (
+                    tree.inputs.menu(
+                        name="Breaks Into",
+                        default_value="Sand",
+                        description="Depending on the choice, different parameters "
+                        "are available.",
+                    )
+                    >> g.MenuSwitch.integer()
+                )
+                into_sand = breaks_into.items.new(0, "Sand").output
+                into_fluid = breaks_into.items.new(1, "Fluid").output
+                parameters["Breaks Into"] = damage.switch.integer(
+                    true=breaks_into.o.output
+                )
+                broken_sand_alpha = damage.switch.float(
+                    true=into_sand.switch.float(
+                        true=tree.inputs.float(
+                            "Broken Sand Alpha",
+                            default_value=0.3,
+                            min_value=0.0,
+                            max_value=1.0,
+                            subtype="FACTOR",
+                            description="Shear limit of the broken material. "
+                            "Sand Alpha replaces this if it's enabled.",
+                        )
+                    )
+                )
+                becomes_fluid = damage.switch.boolean(
+                    true=permanent.switch.boolean(true=into_fluid)
+                )
+                parameters["Becomes Fluid"] = becomes_fluid
+                parameters["Broken Bulk Modulus"] = damage.switch.float(
+                    true=permanent.switch.float(
+                        true=into_fluid.switch.float(
+                            true=tree.inputs.float(
+                                "Broken Bulk Modulus",
+                                default_value=1000.0,
+                                min_value=0.0,
+                                description=STIFFNESS,
+                            )
+                        )
+                    )
+                )
+                parameters["Broken Exponent"] = damage.switch.integer(
+                    true=permanent.switch.integer(
+                        true=into_fluid.switch.integer(
+                            true=tree.inputs.integer(
+                                "Broken Exponent",
+                                default_value=2,
+                                min_value=2,
+                                description="How sharp resistance to compression "
+                                "ramps up.",
+                            )
+                        )
+                    )
+                )
+                parameters["Sand Alpha Value"] = sand_alpha.switch.float(
+                    false=broken_sand_alpha, true=sand_alpha_value
                 )
 
             with tree.inputs.panel(name="Velocity"):

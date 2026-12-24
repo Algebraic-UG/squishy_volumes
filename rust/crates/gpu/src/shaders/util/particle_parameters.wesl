@@ -26,6 +26,7 @@ struct ParticleParameters {
     sand_alpha: f32,
     bulk_modulus: f32,
     exponent: i32,
+    failure_strain: f32,
 }
 
 fn initial_volume(p: ParticleParameters) -> f32 {

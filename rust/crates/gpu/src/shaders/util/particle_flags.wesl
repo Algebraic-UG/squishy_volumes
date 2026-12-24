@@ -23,3 +23,7 @@ const USE_SAND_ALPHA: u32 = 1 << 3;
 const HAS_GOAL: u32 = 1 << 4;
 const IS_ACTIVE: u32 = 1 << 5;
 const FAILED: u32 = 1 << 6;
+const USE_DAMAGE: u32 = 1 << 7;
+const DAMAGE_IS_PERMANENT: u32 = 1 << 8;
+const DAMAGE_TO_LIQUID: u32 = 1 << 9;
+const IS_BROKEN: u32 = 1 << 10;
