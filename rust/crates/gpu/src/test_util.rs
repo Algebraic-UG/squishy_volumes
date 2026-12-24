@@ -174,7 +174,7 @@ pub fn count_subkeys_on_cpu(
 }
 
 pub fn get_subgroup_size() -> NonZeroU32 {
-    GpuContext::new(None).unwrap().subgroup_size().unwrap()
+    get_shared_context().subgroup_size().unwrap()
 }
 
 pub fn sort_on_cpu_by_bits(
