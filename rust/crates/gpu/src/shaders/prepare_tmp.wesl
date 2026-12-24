@@ -115,12 +115,15 @@ fn main(
     if (flag & IS_FLUID) > 0 {
         position_gradient = fluid_plasticity(position_gradient);
     } else if (flag & USE_SAND_ALPHA) > 0 || is_breaking {
+        var volume_gain = parameter.volume_gain;
         position_gradient = sand_plasticity(
             mu(parameter),
             lambda(parameter),
             parameter.sand_alpha,
+            &volume_gain,
             position_gradient,
         );
+        parameters[global_index].volume_gain = volume_gain;
     }
     position_gradients[global_index] = position_gradient;
 

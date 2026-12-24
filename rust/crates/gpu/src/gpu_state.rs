@@ -184,6 +184,7 @@ impl VariableParticleInputBackup {
             youngs_modulus: io_state.collect::<attribute::YoungsModulus>()?.collect(),
             poissons_ratio: io_state.collect::<attribute::PoissonsRatio>()?.collect(),
             sand_alpha: io_state.collect::<attribute::SandAlpha>()?.collect(),
+            volume_gain: io_state.collect::<attribute::VolumeGain>()?.collect(),
             bulk_modulus: io_state.collect::<attribute::BulkModulus>()?.collect(),
             exponent: io_state.collect::<attribute::Exponent>()?.collect(),
             failure_strain: io_state.collect::<attribute::FailureStrain>()?.collect(),
@@ -800,6 +801,9 @@ impl GpuState {
                     )?;
                     pt.insert_attr::<a::SandAlpha>(
                         ps.parameters[r()].iter().map(|p| p.sand_alpha),
+                    )?;
+                    pt.insert_attr::<a::VolumeGain>(
+                        ps.parameters[r()].iter().map(|p| p.volume_gain),
                     )?;
                     pt.insert_attr::<a::BulkModulus>(
                         ps.parameters[r()].iter().map(|p| p.bulk_modulus),
@@ -1454,7 +1458,8 @@ fn pending_particle_updates(
                     },
                 ),
                 &gradients,
-            )
+            )?;
+            sink.push(parameter!(volume_gain), &vec![0f32; transforms.len()])
         }
         FrameBulkParticles::Size => {
             let sizes: Vec<f32> = bulk

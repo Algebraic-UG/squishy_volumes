@@ -148,6 +148,11 @@ GOAL_STIFFNESS = OutputAttribute(
     name="goal_stiffness",
     default=1000.0,
 )
+VOLUME_GAIN = OutputAttribute(
+    key="VolumeGain",
+    name="volume_gain",
+    default=0.0,
+)
 
 PARTICLE_FLAG_BITS = {
     "IS_SOLID": 0,

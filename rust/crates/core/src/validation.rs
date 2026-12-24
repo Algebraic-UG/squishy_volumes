@@ -122,6 +122,7 @@ fn validate_particles(name: &str, particles: &ParticlesObject) -> Result<(), Inv
     let youngs_modulus = view::<attribute::YoungsModulus>(name, particles)?;
     let poissons_ratio = view::<attribute::PoissonsRatio>(name, particles)?;
     let sand_alpha = view::<attribute::SandAlpha>(name, particles)?;
+    let volume_gain = view::<attribute::VolumeGain>(name, particles)?;
     let bulk_modulus = view::<attribute::BulkModulus>(name, particles)?;
     let exponent = view::<attribute::Exponent>(name, particles)?;
     let failure_strain = view::<attribute::FailureStrain>(name, particles)?;
@@ -138,6 +139,7 @@ fn validate_particles(name: &str, particles: &ParticlesObject) -> Result<(), Inv
                 youngs_modulus: youngs_modulus[index],
                 poissons_ratio: poissons_ratio[index],
                 sand_alpha: sand_alpha[index],
+                volume_gain: volume_gain[index],
                 bulk_modulus: bulk_modulus[index],
                 exponent: exponent[index] as i32,
                 failure_strain: failure_strain[index],

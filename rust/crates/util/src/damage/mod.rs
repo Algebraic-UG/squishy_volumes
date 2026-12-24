@@ -29,7 +29,7 @@ use crate::{ParticleFlags, ParticleParameters, T, fluid_plasticity, sand_plastic
 /// either just this once or permanently.
 pub fn plasticity(
     flags: &mut ParticleFlags,
-    parameters: &ParticleParameters,
+    parameters: &mut ParticleParameters,
     position_gradient: &Matrix3<T>,
 ) -> Matrix3<T> {
     let is_breaking = breaks(*flags, parameters, position_gradient);
@@ -47,6 +47,7 @@ pub fn plasticity(
             parameters.mu(),
             parameters.lambda(),
             parameters.sand_alpha,
+            &mut parameters.volume_gain,
             position_gradient,
         )
     } else {

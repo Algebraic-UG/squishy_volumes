@@ -31,7 +31,7 @@ impl CpuState {
         self.particles
             .elastic_energies
             .par_iter_mut()
-            .zip(&self.particles.parameters)
+            .zip(&mut self.particles.parameters)
             .zip(&mut self.particles.positions)
             .zip(&mut self.particles.position_gradients)
             .zip(&self.particles.velocities)

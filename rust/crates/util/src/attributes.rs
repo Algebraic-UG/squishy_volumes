@@ -128,5 +128,6 @@ pub mod attribute {
         (InitialPosition,       "initial_position",         [f32;3],    [0.;3],        true,  ),
         (GoalPosition,          "goal_position",            [f32;3],    [0.;3],        true,  ),
         (GoalStiffness,         "goal_stiffness",           f32,        1000.,         false, ),
+        (VolumeGain,            "volume_gain",              f32,        0.,            false, ),
     }
 }
