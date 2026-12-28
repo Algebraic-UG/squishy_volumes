@@ -124,6 +124,7 @@ fn validate_particles(name: &str, particles: &ParticlesObject) -> Result<(), Inv
     let sand_alpha = view::<attribute::SandAlpha>(name, particles)?;
     let bulk_modulus = view::<attribute::BulkModulus>(name, particles)?;
     let exponent = view::<attribute::Exponent>(name, particles)?;
+    let failure_strain = view::<attribute::FailureStrain>(name, particles)?;
     let goal_stiffness = view::<attribute::GoalStiffness>(name, particles)?;
 
     let first_invalid = (0..particles.num_particles)
@@ -139,6 +140,7 @@ fn validate_particles(name: &str, particles: &ParticlesObject) -> Result<(), Inv
                 sand_alpha: sand_alpha[index],
                 bulk_modulus: bulk_modulus[index],
                 exponent: exponent[index] as i32,
+                failure_strain: failure_strain[index],
             };
             validate_particle(
                 ParticleFlags(two_f32_to_u32(flags[index])),

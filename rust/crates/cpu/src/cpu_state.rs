@@ -105,6 +105,7 @@ impl CpuState {
             sand_alpha: io_state.collect::<attribute::SandAlpha>()?.collect(),
             bulk_modulus: io_state.collect::<attribute::BulkModulus>()?.collect(),
             exponent: io_state.collect::<attribute::Exponent>()?.collect(),
+            failure_strain: io_state.collect::<attribute::FailureStrain>()?.collect(),
         }
         .to_zipped()
         .collect();
@@ -246,6 +247,7 @@ impl CpuState {
                     ps.insert_attr::<a::SandAlpha>(p.it(parameters).map(|p| p.sand_alpha))?;
                     ps.insert_attr::<a::BulkModulus>(p.it(parameters).map(|p| p.bulk_modulus))?;
                     ps.insert_attr::<a::Exponent>(p.it(parameters).map(|p| p.exponent as f32))?;
+                    ps.insert_attr::<a::FailureStrain>(p.it(parameters).map(|p| p.failure_strain))?;
 
                     ps.insert_attr::<a::Position>(p.it(positions).cloned().map(Into::into))?;
                     ps.insert_attr::<a::PositionGradientX>(
@@ -481,6 +483,9 @@ fn apply_particle_bulk(
         }
         FrameBulkParticles::SandAlpha => {
             overwrite_floats(parameters, indices, bulk, |p, v| p.sand_alpha = v)?
+        }
+        FrameBulkParticles::FailureStrain => {
+            overwrite_floats(parameters, indices, bulk, |p, v| p.failure_strain = v)?
         }
         FrameBulkParticles::Exponent => overwrite(
             parameters,

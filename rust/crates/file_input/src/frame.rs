@@ -86,6 +86,7 @@ pub enum FrameBulkParticles {
     Exponent,
     BulkModulus,
     SandAlpha,
+    FailureStrain,
     GoalPosition,
     GoalStiffness,
 }
@@ -103,6 +104,7 @@ impl FrameBulkParticles {
             | Self::Exponent
             | Self::BulkModulus
             | Self::SandAlpha
+            | Self::FailureStrain
             | Self::GoalStiffness => 1,
             Self::Flags => 2,
             Self::InitialPosition | Self::Velocity | Self::GoalPosition => 3,

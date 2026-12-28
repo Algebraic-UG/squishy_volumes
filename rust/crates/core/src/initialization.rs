@@ -347,6 +347,10 @@ fn apply_particle_bulk(
             particles
                 .replace_attr::<attribute::SandAlpha>(bulk.assume_floats()?.iter().cloned())?;
         }
+        FrameBulkParticles::FailureStrain => {
+            particles
+                .replace_attr::<attribute::FailureStrain>(bulk.assume_floats()?.iter().cloned())?;
+        }
         FrameBulkParticles::GoalPosition => {
             particles
                 .replace_attr::<attribute::GoalPosition>(bulk.assume_floats()?.iter().cloned())?;
