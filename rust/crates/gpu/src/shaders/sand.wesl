@@ -49,24 +49,30 @@ fn main(
     }
 
     let parameters = particle_parameters[global_index];
+    var volume_gain = parameters.volume_gain;
 
     particle_position_gradients[global_index] = sand_plasticity(
         mu(parameters),
         lambda(parameters),
         parameters.sand_alpha,
+        &volume_gain,
         particle_position_gradients[global_index],
     );
+    particle_parameters[global_index].volume_gain = volume_gain;
 }
 
 fn sand_plasticity(
     mu: f32,
     lambda: f32,
     sand_alpha: f32,
+    volume_gain: ptr<function, f32>,
     position_gradient: mat3x3f
 ) -> mat3x3f {
     var svd = svd(position_gradient);
-    let hencky_strain = log(svd.S);
+    let recovered_strain = *volume_gain / 3.;
+    let hencky_strain = log(svd.S) + recovered_strain;
     let volumetric_strain = hencky_strain.x + hencky_strain.y + hencky_strain.z;
+    *volume_gain = max(volumetric_strain, 0.);
 
     let projects_to_cone_tip = mu <= 0. || volumetric_strain >= 0.;
     if projects_to_cone_tip {
@@ -77,14 +83,14 @@ fn sand_plasticity(
     let deviatoric_strain_norm = length(deviatoric_strain);
     let is_pure_compression = deviatoric_strain_norm == 0.;
     if is_pure_compression {
-        return position_gradient;
+        return position_gradient * exp(recovered_strain);
     }
 
     let plastic_multiplier = deviatoric_strain_norm
         + (3. * lambda + 2. * mu) / (2. * mu) * volumetric_strain * sand_alpha;
     let is_inside_cone = plastic_multiplier <= 0.;
     if is_inside_cone {
-        return position_gradient;
+        return position_gradient * exp(recovered_strain);
     }
 
     let projected_strain = hencky_strain - plastic_multiplier / deviatoric_strain_norm * deviatoric_strain;

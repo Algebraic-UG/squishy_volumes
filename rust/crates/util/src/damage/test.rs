@@ -96,14 +96,14 @@ fn only_permanent_damage_changes_the_material() {
         (permanent, permanent | ParticleFlags::USE_SAND_ALPHA),
     ] {
         let mut flags = initial;
-        assert_eq!(plasticity(&mut flags, &parameters(), &small), small);
+        assert_eq!(plasticity(&mut flags, &mut parameters(), &small), small);
         assert_eq!(flags, initial);
 
-        let released = plasticity(&mut flags, &parameters(), &simple_shear(1.));
+        let released = plasticity(&mut flags, &mut parameters(), &simple_shear(1.));
         assert_eq!(flags, expected | ParticleFlags::IS_BROKEN);
         assert_unsheared(&released);
 
-        let later = plasticity(&mut flags, &parameters(), &small);
+        let later = plasticity(&mut flags, &mut parameters(), &small);
         if initial.contains(permanent) {
             assert_unsheared(&later);
         } else {

@@ -31,15 +31,23 @@ use crate::{Svd, T};
 ///   to the cone tip, leaving only the rotation `U Vᵀ`.
 /// - Pure compression (`ε̂ = 0`) lies on the cone axis, so it is returned unchanged.
 /// - Otherwise the strain is projected back onto the cone if it lies outside.
+///
+/// The volume lost at the cone tip is remembered as `volume_gain ≥ 0` and added to the strain of
+/// the next projection, so sand gets back to its initial volume before it resists compression,
+/// following [Tampubolon et al. 2017, "Multi-species simulation of porous sand and water mixtures"](https://doi.org/10.1145/3072959.3073651), Sec. 4.3.4.
+/// Eq. 26 is used with the opposite sign: as printed, it would push expanded sand further apart.
 pub fn sand_plasticity(
     mu: T,
     lambda: T,
     sand_alpha: T,
+    volume_gain: &mut T,
     position_gradient: &Matrix3<T>,
 ) -> Matrix3<T> {
     let mut svd = Svd::new(position_gradient);
-    let hencky_strain = svd.stretches.map(T::ln);
+    let recovered_strain = *volume_gain / 3.;
+    let hencky_strain = svd.stretches.map(T::ln).add_scalar(recovered_strain);
     let volumetric_strain = hencky_strain.sum();
+    *volume_gain = volumetric_strain.max(0.);
 
     let projects_to_cone_tip = mu <= 0. || volumetric_strain >= 0.;
     if projects_to_cone_tip {
@@ -50,14 +58,14 @@ pub fn sand_plasticity(
     let deviatoric_strain_norm = deviatoric_strain.norm();
     let is_pure_compression = deviatoric_strain_norm == 0.;
     if is_pure_compression {
-        return *position_gradient;
+        return position_gradient * recovered_strain.exp();
     }
 
     let plastic_multiplier = deviatoric_strain_norm
         + (3. * lambda + 2. * mu) / (2. * mu) * volumetric_strain * sand_alpha;
     let is_inside_cone = plastic_multiplier <= 0.;
     if is_inside_cone {
-        return *position_gradient;
+        return position_gradient * recovered_strain.exp();
     }
 
     let projected_strain =

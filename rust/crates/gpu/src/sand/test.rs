@@ -32,7 +32,7 @@ use super::*;
 
 const RELATIVE_TOLERANCE: f32 = 1e-4;
 
-fn check(cases: &[SandPlasticityCase]) {
+fn check(cases: &[SandPlasticityCase]) -> Vec<ParticleParameters> {
     let particle_parameters: Vec<ParticleParameters> =
         cases.iter().map(|case| case.parameters).collect();
     let padded_position_gradients: Vec<Matrix4x3<f32>> = cases
@@ -40,7 +40,7 @@ fn check(cases: &[SandPlasticityCase]) {
         .map(|case| case.position_gradient.insert_row(3, 0.))
         .collect();
 
-    let gpu_position_gradients = run(
+    let (gpu_position_gradients, gpu_particle_parameters) = run(
         Settings {
             workgroup_size: 64.try_into().unwrap(),
             dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
@@ -53,25 +53,40 @@ fn check(cases: &[SandPlasticityCase]) {
         let actual = gpu.fixed_view::<3, 3>(0, 0).into();
         assert_relative_norm_close(&case.expected, &actual, RELATIVE_TOLERANCE);
     }
+    gpu_particle_parameters
 }
 
 #[test]
 fn random_matches_cpu() {
-    let cases: Vec<SandPlasticityCase> = test_solid_parameters()
+    let (cases, cpu_volume_gains): (Vec<SandPlasticityCase>, Vec<f32>) = test_solid_parameters()
+        .flat_map(|parameters| {
+            [0., 0.1, 1.].map(|volume_gain| ParticleParameters {
+                volume_gain,
+                ..parameters
+            })
+        })
         .cycle()
         .zip(test_position_gradients_random(1000))
-        .map(|(parameters, position_gradient)| SandPlasticityCase {
-            parameters,
-            position_gradient,
-            expected: sand_plasticity(
+        .map(|(parameters, position_gradient)| {
+            let mut volume_gain = parameters.volume_gain;
+            let expected = sand_plasticity(
                 parameters.mu(),
                 parameters.lambda(),
                 parameters.sand_alpha,
+                &mut volume_gain,
                 &position_gradient,
-            ),
+            );
+            let case = SandPlasticityCase {
+                parameters,
+                position_gradient,
+                expected,
+            };
+            (case, volume_gain)
         })
-        .collect();
-    check(&cases);
+        .unzip();
+    for (cpu, gpu) in cpu_volume_gains.into_iter().zip(check(&cases)) {
+        assert!((cpu - gpu.volume_gain).abs() <= RELATIVE_TOLERANCE);
+    }
 }
 
 #[test]
@@ -98,7 +113,7 @@ fn run(
     settings: Settings,
     particle_parameters: &[ParticleParameters],
     particle_position_gradients: &[Matrix4x3<f32>],
-) -> Vec<Matrix4x3<f32>> {
+) -> (Vec<Matrix4x3<f32>>, Vec<ParticleParameters>) {
     let mut context = get_shared_context();
 
     let input = Input::new(
@@ -107,7 +122,10 @@ fn run(
         particle_position_gradients,
     )
     .unwrap();
-    let particle_position_gradients = input.particle_position_gradients.clone();
+    let outputs = [
+        input.particle_position_gradients.clone(),
+        input.particle_parameters.clone(),
+    ];
 
     let sand = Sand::new(&mut context, settings).unwrap();
     let mut encoder = context.device().create_command_encoder(&Default::default());
@@ -116,7 +134,7 @@ fn run(
         .record(&mut context, &mut (&mut encoder).into(), input, Parameters)
         .unwrap();
 
-    let download = DownloadToHost::new(&context, particle_position_gradients);
+    let download = DownloadsToHost::new(&context, outputs);
     download.copy(&mut encoder);
 
     context.queue().submit([encoder.finish()]);
@@ -126,5 +144,9 @@ fn run(
         .poll(wgpu::PollType::wait_indefinitely())
         .unwrap();
 
-    download.to_vec().unwrap()
+    let [position_gradients, parameters] = download.try_into().unwrap();
+    (
+        position_gradients.to_vec().unwrap(),
+        parameters.to_vec().unwrap(),
+    )
 }

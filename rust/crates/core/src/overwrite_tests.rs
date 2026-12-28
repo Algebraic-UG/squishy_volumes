@@ -18,6 +18,7 @@
 
 use std::{borrow::Cow, num::NonZero, path::Path};
 
+use nalgebra::Matrix3;
 use squishy_volumes_api::InputBulk;
 use squishy_volumes_cpu::{CpuRunParameters, CpuState};
 use squishy_volumes_file_frame::{IoState, two_f32_to_u32, u32_to_two_f32};
@@ -74,6 +75,9 @@ const BULK_MODULI: [f32; 3] = [5e4, 6e4, 7e4];
 const SAND_ALPHAS: [f32; 3] = [0.1, 0.2, 0.3];
 const COLLIDER_BITS: [u32; 3] = [1, 2, 0b101];
 const POSITIONS: [[f32; 3]; 3] = [[0.5, 1., 0.], [1., 1., 0.], [1.5, 1., 0.]];
+const VOLUME_GAIN: f32 = 0.5;
+const SAND_STRETCH: f32 = 1.1;
+const NEGLIGIBLE_YOUNGS_MODULUS: f32 = 0.01;
 const GRADIENT_COLUMNS: [[f32; 3]; 3] = [[1.1, 0., 0.], [0.1, 0.9, 0.], [0., 0., 1.]];
 
 fn globals() -> AnimatedGlobals {
@@ -149,6 +153,28 @@ fn first_frame(object: &str, positions: &[[f32; 3]]) -> Vec<FrameBulk<'static>> 
     ]
 }
 
+fn stretched_sand() -> [FrameBulk<'static>; 3] {
+    let flags = ParticleFlags::IS_SOLID | ParticleFlags::IS_ACTIVE | ParticleFlags::USE_SAND_ALPHA;
+    let stretch = Matrix3::from_diagonal_element(SAND_STRETCH);
+    [
+        particle_bulk(
+            "sand",
+            FrameBulkParticles::Flags,
+            ints([ParticleFlags::all(), flags].map(|flags| flags.bits())),
+        ),
+        particle_bulk(
+            "sand",
+            FrameBulkParticles::Transform,
+            floats([transform([-20., 0., 0.], stretch.into())]),
+        ),
+        particle_bulk(
+            "sand",
+            FrameBulkParticles::YoungsModulus,
+            floats([NEGLIGIBLE_YOUNGS_MODULUS]),
+        ),
+    ]
+}
+
 fn second_frame() -> Vec<FrameBulk<'static>> {
     use FrameBulkParticles as P;
     vec![
@@ -189,6 +215,7 @@ fn record(path: &Path) -> InputReader {
     let mut header = InputHeader::test_input([
         ("a".to_string(), particles(2)),
         ("b".to_string(), particles(3)),
+        ("sand".to_string(), particles(1)),
     ]);
     header.consts.simulation_scale = SIMULATION_SCALE;
 
@@ -197,6 +224,7 @@ fn record(path: &Path) -> InputReader {
         "b",
         &[[2., 0., 0.], [1.5, 0., 0.], [1., 0., 0.]],
     ));
+    frame_0.extend(stretched_sand());
     write_test_input_frames(
         path,
         header,
@@ -210,6 +238,14 @@ fn harness() -> Harness {
 
 fn initial_state(input_reader: &mut InputReader) -> IoState {
     let mut io_state = initialize_io_state(&harness(), input_reader).unwrap();
+    for object in ["a", "b"] {
+        io_state
+            .get_particle_object_mut(object)
+            .unwrap()
+            .view_attr_mut::<attribute::VolumeGain>()
+            .unwrap()
+            .fill(VOLUME_GAIN);
+    }
     let flags = io_state
         .get_particle_object_mut("b")
         .unwrap()
@@ -345,6 +381,20 @@ fn assert_overwritten(io_state: &IoState, backend: &str) {
         .map(two_f32_to_u32)
         .collect();
     assert_eq!(collider_bits, COLLIDER_BITS, "{backend} collider bits");
+
+    for (object, expected) in [
+        ("a", VOLUME_GAIN),
+        ("b", 0.),
+        ("sand", 3. * SAND_STRETCH.ln()),
+    ] {
+        for volume_gain in view::<attribute::VolumeGain>(io_state, object) {
+            assert_close(
+                &[[volume_gain]],
+                &[[expected]],
+                &format!("{backend} volume gain of {object}"),
+            );
+        }
+    }
 }
 
 fn assert_pulled_towards_goal(io_state: &IoState, backend: &str) {

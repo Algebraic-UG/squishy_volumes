@@ -213,6 +213,7 @@ fn plasticity_matches_the_cpu() {
         .map(|((flags, failure_strain), deformation)| {
             let parameters = ParticleParameters {
                 failure_strain,
+                volume_gain: 0.1,
                 ..Default::default()
             };
             (flags, (parameters, deformation.position_gradient()))
@@ -249,6 +250,7 @@ fn plasticity_matches_the_cpu() {
         grid_node_size: 1.,
     };
     let download_flags = DownloadToHost::new(&context, input.particle_flags.clone());
+    let download_parameters = DownloadToHost::new(&context, input.particle_parameters.clone());
     let download_deformations =
         DownloadToHost::new(&context, input.particle_position_gradients.clone());
     let prepare_tmp = PrepareTmp::new(&mut context, settings).unwrap();
@@ -257,21 +259,30 @@ fn plasticity_matches_the_cpu() {
         .record(&mut context, &mut (&mut encoder).into(), input, Parameters)
         .unwrap();
     download_flags.copy(&mut encoder);
+    download_parameters.copy(&mut encoder);
     download_deformations.copy(&mut encoder);
     context.queue().submit([encoder.finish()]);
-    let (download_flags, download_deformations) =
-        (download_flags.prep(), download_deformations.prep());
+    let download_flags = download_flags.prep();
+    let download_parameters = download_parameters.prep();
+    let download_deformations = download_deformations.prep();
     context
         .device()
         .poll(wgpu::PollType::wait_indefinitely())
         .unwrap();
     let gpu_flags: Vec<ParticleFlags> = download_flags.to_vec().unwrap();
+    let gpu_parameters: Vec<ParticleParameters> = download_parameters.to_vec().unwrap();
     let gpu_deformations: Vec<Matrix4x3<f32>> = download_deformations.to_vec().unwrap();
 
     for i in 0..n {
         let mut cpu_flags = flags[i];
-        let cpu = plasticity(&mut cpu_flags, &parameters[i], &deformations[i]);
+        let mut cpu_parameters = parameters[i];
+        let cpu = plasticity(&mut cpu_flags, &mut cpu_parameters, &deformations[i]);
         assert_eq!(cpu_flags, gpu_flags[i], "particle {i}");
+        let (cpu_gain, gpu_gain) = (cpu_parameters.volume_gain, gpu_parameters[i].volume_gain);
+        assert!(
+            (cpu_gain - gpu_gain).abs() < 1e-3,
+            "particle {i}: {cpu_gain} {gpu_gain}"
+        );
         let gpu = gpu_deformations[i].fixed_view::<3, 3>(0, 0).into_owned();
         assert_relative_norm_close(&cpu, &gpu, 1e-3);
     }

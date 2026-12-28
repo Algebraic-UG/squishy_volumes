@@ -56,7 +56,10 @@ fn decomposes_to_machine_precision() {
 fn plasticity_keeps_undeformed_particles_undeformed() {
     let undeformed = Matrix3::identity();
 
-    assert_eq!(sand_plasticity(1., 1., 0., &undeformed), undeformed);
+    assert_eq!(
+        sand_plasticity(1., 1., 0., &mut 0., &undeformed),
+        undeformed
+    );
     assert_eq!(fluid_plasticity(&undeformed), undeformed);
 }
 

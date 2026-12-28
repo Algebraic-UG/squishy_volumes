@@ -103,6 +103,7 @@ impl CpuState {
             youngs_modulus: io_state.collect::<attribute::YoungsModulus>()?.collect(),
             poissons_ratio: io_state.collect::<attribute::PoissonsRatio>()?.collect(),
             sand_alpha: io_state.collect::<attribute::SandAlpha>()?.collect(),
+            volume_gain: io_state.collect::<attribute::VolumeGain>()?.collect(),
             bulk_modulus: io_state.collect::<attribute::BulkModulus>()?.collect(),
             exponent: io_state.collect::<attribute::Exponent>()?.collect(),
             failure_strain: io_state.collect::<attribute::FailureStrain>()?.collect(),
@@ -245,6 +246,7 @@ impl CpuState {
                     ps.insert_attr::<a::YoungsModulus>(p.it(parameters).map(|p| p.youngs_modulus))?;
                     ps.insert_attr::<a::PoissonsRatio>(p.it(parameters).map(|p| p.poissons_ratio))?;
                     ps.insert_attr::<a::SandAlpha>(p.it(parameters).map(|p| p.sand_alpha))?;
+                    ps.insert_attr::<a::VolumeGain>(p.it(parameters).map(|p| p.volume_gain))?;
                     ps.insert_attr::<a::BulkModulus>(p.it(parameters).map(|p| p.bulk_modulus))?;
                     ps.insert_attr::<a::Exponent>(p.it(parameters).map(|p| p.exponent as f32))?;
                     ps.insert_attr::<a::FailureStrain>(p.it(parameters).map(|p| p.failure_strain))?;
@@ -458,6 +460,7 @@ fn apply_particle_bulk(
                 let transform = Matrix4::from(*transform);
                 particles.positions[index] = transform.fixed_view::<3, 1>(0, 3) * inv_scale;
                 particles.position_gradients[index] = transform.fixed_view::<3, 3>(0, 0).into();
+                parameters[index].volume_gain = 0.;
             }
         }
         FrameBulkParticles::Size => overwrite_floats(parameters, indices, bulk, |p, v| {
