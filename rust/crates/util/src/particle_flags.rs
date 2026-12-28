@@ -40,7 +40,7 @@ bitflags::bitflags! {
         const FAILED = 1 << 6;
         const USE_DAMAGE = 1 << 7;
         const DAMAGE_IS_PERMANENT = 1 << 8;
-        const DAMAGE_TO_LIQUID = 1 << 9;
+        const DAMAGE_TO_FLUID = 1 << 9;
         const IS_BROKEN = 1 << 10;
     }
 }

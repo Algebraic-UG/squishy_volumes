@@ -203,12 +203,12 @@ fn plasticity_matches_the_cpu() {
         solid | ParticleFlags::USE_SAND_ALPHA,
         ParticleFlags::IS_FLUID | ParticleFlags::IS_ACTIVE,
         damage,
-        damage | ParticleFlags::DAMAGE_TO_LIQUID,
-        damage | ParticleFlags::DAMAGE_TO_LIQUID | ParticleFlags::USE_SAND_ALPHA,
+        damage | ParticleFlags::DAMAGE_TO_FLUID,
+        damage | ParticleFlags::DAMAGE_TO_FLUID | ParticleFlags::USE_SAND_ALPHA,
         damage | ParticleFlags::IS_BROKEN,
         permanent | ParticleFlags::IS_BROKEN,
-        permanent | ParticleFlags::DAMAGE_TO_LIQUID,
-        permanent | ParticleFlags::DAMAGE_TO_LIQUID | ParticleFlags::IS_BROKEN,
+        permanent | ParticleFlags::DAMAGE_TO_FLUID,
+        permanent | ParticleFlags::DAMAGE_TO_FLUID | ParticleFlags::IS_BROKEN,
     ];
     let (flags, (parameters, deformations)): (Vec<_>, (Vec<_>, Vec<_>)) = particle_flags
         .into_iter()

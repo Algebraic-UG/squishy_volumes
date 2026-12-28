@@ -109,7 +109,7 @@ pub fn validate_particle(
     let becomes_fluid = flags.contains(
         ParticleFlags::USE_DAMAGE
             | ParticleFlags::DAMAGE_IS_PERMANENT
-            | ParticleFlags::DAMAGE_TO_LIQUID,
+            | ParticleFlags::DAMAGE_TO_FLUID,
     );
     if !is_solid || becomes_fluid {
         bulk_modulus_in_bounds(parameters.bulk_modulus)?;

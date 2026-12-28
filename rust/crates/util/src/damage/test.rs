@@ -100,34 +100,34 @@ fn only_permanent_damage_keeps_projecting_small_deformations() {
 }
 
 #[test]
-fn only_permanent_liquid_becomes_a_fluid() {
+fn only_permanent_fluid_damage_becomes_a_fluid() {
     let turns_fluid = |flags| {
         let mut flags = DAMAGE | flags;
         plasticity(&mut flags, &parameters(), &simple_shear(1.));
         flags.contains(ParticleFlags::IS_FLUID) && !flags.contains(ParticleFlags::IS_SOLID)
     };
     let permanent = ParticleFlags::DAMAGE_IS_PERMANENT;
-    let liquid = ParticleFlags::DAMAGE_TO_LIQUID;
+    let fluid = ParticleFlags::DAMAGE_TO_FLUID;
 
-    assert!(turns_fluid(permanent | liquid));
-    assert!(!turns_fluid(liquid));
+    assert!(turns_fluid(permanent | fluid));
+    assert!(!turns_fluid(fluid));
     assert!(!turns_fluid(permanent));
 }
 
 #[test]
-fn sand_releases_expansion_and_liquid_keeps_the_volume() {
+fn sand_releases_expansion_and_fluid_keeps_the_volume() {
     let expanded = Matrix3::from_diagonal_element(1.5);
     let project = |flags| plasticity(&mut { flags }, &parameters(), &expanded).determinant();
 
     assert_relative_close(1., project(DAMAGE), TOLERANCE);
     assert_relative_close(
         expanded.determinant(),
-        project(DAMAGE | ParticleFlags::DAMAGE_TO_LIQUID),
+        project(DAMAGE | ParticleFlags::DAMAGE_TO_FLUID),
         TOLERANCE,
     );
     assert_relative_close(
         expanded.determinant(),
-        project(DAMAGE | ParticleFlags::DAMAGE_TO_LIQUID | ParticleFlags::USE_SAND_ALPHA),
+        project(DAMAGE | ParticleFlags::DAMAGE_TO_FLUID | ParticleFlags::USE_SAND_ALPHA),
         TOLERANCE,
     );
 }

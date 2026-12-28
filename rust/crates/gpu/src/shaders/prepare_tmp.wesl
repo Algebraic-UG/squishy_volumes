@@ -21,7 +21,7 @@ import package::util::status::PARTICLE_CLOSE_TO_INVERTED;
 import package::util::damage::tensile_strain_squared;
 import package::util::particle_flags::{
     DAMAGE_IS_PERMANENT,
-    DAMAGE_TO_LIQUID,
+    DAMAGE_TO_FLUID,
     FAILED,
     IS_ACTIVE,
     IS_BROKEN,
@@ -107,14 +107,14 @@ fn main(
     let is_damaged = is_damaged(flag, parameter, position_gradient);
     if is_damaged {
         flag |= IS_BROKEN;
-        if (flag & DAMAGE_IS_PERMANENT) > 0 && (flag & DAMAGE_TO_LIQUID) > 0 {
+        if (flag & DAMAGE_IS_PERMANENT) > 0 && (flag & DAMAGE_TO_FLUID) > 0 {
             flag = (flag & ~IS_SOLID) | IS_FLUID;
         }
         flags[global_index] = flag;
     }
 
-    let breaks_into_liquid = is_damaged && (flag & DAMAGE_TO_LIQUID) > 0;
-    if (flag & IS_FLUID) > 0 || breaks_into_liquid {
+    let breaks_into_fluid = is_damaged && (flag & DAMAGE_TO_FLUID) > 0;
+    if (flag & IS_FLUID) > 0 || breaks_into_fluid {
         position_gradient = fluid_plasticity(position_gradient);
     } else if (flag & USE_SAND_ALPHA) > 0 || is_damaged {
         position_gradient = sand_plasticity(

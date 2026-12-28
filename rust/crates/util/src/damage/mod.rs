@@ -26,7 +26,7 @@ use crate::{ParticleFlags, ParticleParameters, T, fluid_plasticity, sand_plastic
 /// Projects the deformation like sand or fluid if the particle is one or breaks into one.
 ///
 /// Damage breaks solids whose tensile energy reaches `mu / 2 * failure_strain^2`.
-/// Permanent liquid turns the particle into a fluid with its own bulk modulus and exponent.
+/// Permanent fluid damage turns the particle into a fluid with its own bulk modulus and exponent.
 pub fn plasticity(
     flags: &mut ParticleFlags,
     parameters: &ParticleParameters,
@@ -35,14 +35,14 @@ pub fn plasticity(
     let is_damaged = is_damaged(*flags, parameters, position_gradient);
     if is_damaged {
         flags.insert(ParticleFlags::IS_BROKEN);
-        if flags.contains(ParticleFlags::DAMAGE_IS_PERMANENT | ParticleFlags::DAMAGE_TO_LIQUID) {
+        if flags.contains(ParticleFlags::DAMAGE_IS_PERMANENT | ParticleFlags::DAMAGE_TO_FLUID) {
             flags.remove(ParticleFlags::IS_SOLID);
             flags.insert(ParticleFlags::IS_FLUID);
         }
     }
 
-    let breaks_into_liquid = is_damaged && flags.contains(ParticleFlags::DAMAGE_TO_LIQUID);
-    if flags.contains(ParticleFlags::IS_FLUID) || breaks_into_liquid {
+    let breaks_into_fluid = is_damaged && flags.contains(ParticleFlags::DAMAGE_TO_FLUID);
+    if flags.contains(ParticleFlags::IS_FLUID) || breaks_into_fluid {
         fluid_plasticity(position_gradient)
     } else if flags.contains(ParticleFlags::USE_SAND_ALPHA) || is_damaged {
         sand_plasticity(

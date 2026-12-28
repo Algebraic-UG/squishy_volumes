@@ -202,7 +202,7 @@ class ParticleParameters(CustomGeometryGroup):
                 >> StoreFlag(flag="USE_SAND_ALPHA", value=sand_alpha)
                 >> StoreFlag(flag="USE_DAMAGE", value=damage)
                 >> StoreFlag(flag="DAMAGE_IS_PERMANENT", value=permanent)
-                >> StoreFlag(flag="DAMAGE_TO_LIQUID", value=breaks_into_fluid)
+                >> StoreFlag(flag="DAMAGE_TO_FLUID", value=breaks_into_fluid)
             )
 
         geometry >> tree.outputs.geometry()
