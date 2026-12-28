@@ -30,7 +30,7 @@ GRAVITY = 9.8
 SEGMENTS = 32
 HALF_HEIGHT = 3.2
 RADIUS = 2.0
-NECK_RADIUS = 0.4
+NECK_RADIUS = 0.6
 
 
 def setup_example_gravity(
