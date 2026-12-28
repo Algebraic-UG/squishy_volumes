@@ -263,11 +263,26 @@ pub fn limit_time_step_by_collider_velocities(
 }
 
 /// Restriction by the change of the deformation gradient, similar to [Sun et al. 2020, "Effective Time Step Restrictions for Explicit MPM Simulation"](https://doi.org/10.1111/cgf.14101), Sec. 4.4.
-pub fn limit_time_step_by_deformation(velocity_gradient: &Matrix3<T>) -> T {
+///
+/// No entry may change by more than `δ = 0.2` per step. For fluids, the paper limits the relative
+/// volume change `|tr ∇v| Δt` by the same `δ` instead. Here they get both limits.
+///
+/// The stiffness of a fluid scales like `J^-γ`, so for exponents `γ > 7` the volume change is
+/// limited to `7 δ / γ`. This isn't part of the paper: 7 is the largest exponent for which `δ`
+/// alone kept the time step from collapsing in our tests.
+pub fn limit_time_step_by_deformation(
+    flags: &ParticleFlags,
+    parameters: &ParticleParameters,
+    velocity_gradient: &Matrix3<T>,
+) -> T {
     const DELTA: T = 0.2;
-    velocity_gradient
-        .iter()
-        .map(|e| DELTA / e.abs().max(1e-8))
-        .min_by(T::total_cmp)
-        .unwrap()
+    const LARGEST_UNSCALED_EXPONENT: T = 7.;
+    let largest_entry_rate = velocity_gradient.abs().max();
+    let largest_rate = if flags.contains(ParticleFlags::IS_FLUID) {
+        let exponent_scale = (parameters.exponent as T / LARGEST_UNSCALED_EXPONENT).max(1.);
+        largest_entry_rate.max(velocity_gradient.trace().abs() * exponent_scale)
+    } else {
+        largest_entry_rate
+    };
+    DELTA / largest_rate.max(1e-8)
 }

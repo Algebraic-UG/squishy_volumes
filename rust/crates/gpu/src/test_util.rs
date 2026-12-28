@@ -83,7 +83,11 @@ pub fn time_step_limits_on_cpu(
             let principal_stretches = principal_stretches(&position_gradient);
             TimeStepLimits {
                 time_step_by_velocity: limit_time_step_by_velocity(&velocity.xyz(), grid_node_size),
-                time_step_by_deformation: limit_time_step_by_deformation(&velocity_gradient),
+                time_step_by_deformation: limit_time_step_by_deformation(
+                    flags,
+                    parameters,
+                    &velocity_gradient,
+                ),
                 time_step_by_isolated: limit_time_step_by_isolated_particles(
                     flags,
                     parameters,
