@@ -113,7 +113,7 @@ pub mod attribute {
         (PoissonsRatio,         "poissons_ratio",           f32,        0.3,           false, ),
         (SandAlpha,             "sand_alpha",               f32,        0.3,           false, ),
         (BulkModulus,           "bulk_modulus",             f32,        10000.,        false, ),
-        (Exponent,              "exponent",                 f32,        2.,            false, ),
+        (Exponent,              "exponent",                 f32,        7.,            false, ),
         (FailureStrain,         "failure_strain",           f32,        1.,            false, ),
         (ElasticEnergy,         "elastic_energy",           f32,        0.,            false, ),
         (ColliderBits,          "collider_bits",            [f32;2],    [0.;2],        false, ),

@@ -76,7 +76,7 @@ BULK_MODULUS = OutputAttribute(
 EXPONENT = OutputAttribute(
     key="Exponent",
     name="exponent",
-    default=2.0,
+    default=7.0,
 )
 FAILURE_STRAIN = OutputAttribute(
     key="FailureStrain",

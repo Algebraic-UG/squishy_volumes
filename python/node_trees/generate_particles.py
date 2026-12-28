@@ -294,7 +294,7 @@ class GenerateParticles(CustomGeometryGroup):
             parameters["Bulk Modulus"] = is_fluid.switch.float(
                 true=tree.inputs.float(
                     "Bulk Modulus",
-                    default_value=1000.0,
+                    default_value=10_000.0,
                     min_value=0.0,
                     description=STIFFNESS,
                 )
@@ -302,7 +302,7 @@ class GenerateParticles(CustomGeometryGroup):
             parameters["Exponent"] = is_fluid.switch.integer(
                 true=tree.inputs.integer(
                     "Exponent",
-                    default_value=2,
+                    default_value=7,
                     min_value=2,
                     description="How sharp resistance to compression ramps up.",
                 )
