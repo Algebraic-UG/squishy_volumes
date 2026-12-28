@@ -18,6 +18,7 @@
 
 import bpy
 
+from .. import api as sv
 from .staging import stage_example
 
 EXAMPLE_POISSONS_RATIO = "Poisson's Ratio"
@@ -27,8 +28,6 @@ BAKE_FRAMES = 100
 
 
 def setup_example_poissons_ratio(context: bpy.types.Context, poissons_ratio: float):
-    import squishy_volumes as sv
-
     sim_obj = sv.add_simulation(EXAMPLE_POISSONS_RATIO, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 

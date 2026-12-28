@@ -20,6 +20,7 @@ import math
 
 import bpy
 
+from .. import api as sv
 from .staging import stage_example
 
 EXAMPLE_FRAMES_PER_SECOND = "Frames per Second"
@@ -28,8 +29,6 @@ CAPTURED_FRAMES = 48
 
 
 def setup_example_frames_per_second(context: bpy.types.Context, frames_per_second: int):
-    import squishy_volumes as sv
-
     sim_obj = sv.add_simulation(EXAMPLE_FRAMES_PER_SECOND, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 

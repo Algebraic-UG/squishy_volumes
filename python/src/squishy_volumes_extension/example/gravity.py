@@ -20,6 +20,7 @@ import math
 
 import bpy
 
+from .. import api as sv
 from .palette import collider_material
 from .staging import stage_example
 
@@ -38,8 +39,6 @@ def setup_example_gravity(
     viewport_culling: bool = False,
     render_culling: bool = True,
 ):
-    import squishy_volumes as sv
-
     sim_obj = sv.add_simulation(EXAMPLE_GRAVITY, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 

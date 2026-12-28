@@ -19,6 +19,7 @@
 import bpy
 from mathutils import Vector
 
+from .. import api as sv
 from .staging import stage_example
 
 EXAMPLE_PULL_APART = "Pull Apart"
@@ -26,8 +27,6 @@ PULL_FRAMES = 24
 
 
 def setup_example_pull_apart(context: bpy.types.Context):
-    import squishy_volumes as sv
-
     sim_obj = sv.add_simulation(EXAMPLE_PULL_APART, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 

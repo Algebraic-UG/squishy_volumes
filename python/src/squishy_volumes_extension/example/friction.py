@@ -21,6 +21,7 @@ import math
 import bpy
 from mathutils import Matrix, Vector
 
+from .. import api as sv
 from .staging import stage_example
 
 EXAMPLE_FRICTION = "Friction"
@@ -28,8 +29,6 @@ SLOPE_ANGLE = math.radians(20)
 
 
 def setup_example_friction(context: bpy.types.Context, friction: float):
-    import squishy_volumes as sv
-
     sim_obj = sv.add_simulation(EXAMPLE_FRICTION, scene=context.scene)
     sim_props = sim_obj.squishy_volumes
 
