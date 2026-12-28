@@ -163,6 +163,13 @@ fn many_random_props() {
                 .zip(repeat(ParticleFlags::IS_FLUID | ParticleFlags::IS_ACTIVE))
                 .collect::<Vec<_>>(),
         )
+        .chain([(
+            ParticleParameters {
+                exponent: 14,
+                ..Default::default()
+            },
+            ParticleFlags::IS_FLUID | ParticleFlags::IS_ACTIVE,
+        )])
         .cycle()
         .take(n)
         .unzip();

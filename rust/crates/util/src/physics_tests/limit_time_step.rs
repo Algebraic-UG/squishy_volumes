@@ -263,13 +263,37 @@ fn deformation_limits_the_largest_entry_change() {
     let maximum_entry_change_per_step = 0.2;
     for position_gradient in position_gradients() {
         let velocity_gradient = position_gradient - Matrix3::identity();
-        let time_step = limit_time_step_by_deformation(&velocity_gradient);
+        let time_step = limit_time_step_by_deformation(
+            &ParticleFlags::IS_SOLID,
+            &ParticleParameters::default(),
+            &velocity_gradient,
+        );
         let largest_rate = velocity_gradient.abs().max();
         assert_relative_close(
             maximum_entry_change_per_step,
             time_step * largest_rate,
             RELATIVE_TOLERANCE,
         );
+    }
+}
+
+#[test]
+fn fluid_volume_change_per_step_shrinks_for_high_exponents() {
+    for (exponent, largest_volume_change) in [(2, 0.2), (7, 0.2), (14, 0.1), (28, 0.05)] {
+        for rate in [-3., 3.] {
+            let velocity_gradient = Matrix3::from_diagonal_element(rate);
+            let time_step = limit_time_step_by_deformation(
+                &ParticleFlags::IS_FLUID,
+                &fluid(1e4, exponent),
+                &velocity_gradient,
+            );
+            let volume_change = velocity_gradient.trace() * time_step;
+            assert_relative_close(
+                largest_volume_change,
+                volume_change.abs(),
+                RELATIVE_TOLERANCE,
+            );
+        }
     }
 }
 
@@ -283,7 +307,11 @@ fn deformation_limit_prevents_inversion_within_a_step() {
     for velocity_gradient in velocity_gradients {
         for rate_scale in [1e-3, 1., 1e3] {
             let velocity_gradient = velocity_gradient * rate_scale;
-            let time_step = limit_time_step_by_deformation(&velocity_gradient);
+            let time_step = limit_time_step_by_deformation(
+                &ParticleFlags::IS_SOLID,
+                &ParticleParameters::default(),
+                &velocity_gradient,
+            );
             let step_deformation = Matrix3::identity() + velocity_gradient * time_step;
             assert!(
                 step_deformation.determinant() > 0.,

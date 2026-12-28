@@ -91,7 +91,7 @@ fn main(
     limits.time_step_by_sound = limit_time_step_by_speed_of_sound(flag, parameter, principal_stretches);
     limits.time_step_by_isolated = limit_time_step_by_isolated(flag, parameter, principal_stretches);
     limits.time_step_by_velocity = limit_time_step_by_velocity(velocity);
-    limits.time_step_by_deformation = limit_time_step_by_deformation(velocity_gradient);
+    limits.time_step_by_deformation = limit_time_step_by_deformation(flag, parameter, velocity_gradient);
 
     time_step_limits[global_index] = limits;
 }
@@ -217,9 +217,16 @@ fn limit_time_step_by_velocity(velocity: vec3f) -> f32 {
     return GRID_NODE_SIZE * 0.5 / max(length(velocity), GRID_NODE_SIZE * 0.5);
 }
 
-fn limit_time_step_by_deformation(velocity_gradient: mat3x3f) -> f32 {
+fn limit_time_step_by_deformation(flag: u32, parameters: ParticleParameters, velocity_gradient: mat3x3f) -> f32 {
     const DELTA: f32 = 0.2;
-    return DELTA / max(mat3x3f_max_elem(mat3x3f_abs(velocity_gradient)), 1e-8);
+    const LARGEST_UNSCALED_EXPONENT: f32 = 7.;
+    var largest_rate = mat3x3f_max_elem(mat3x3f_abs(velocity_gradient));
+    if (flag & IS_FLUID) > 0 {
+        let volume_rate = velocity_gradient[0].x + velocity_gradient[1].y + velocity_gradient[2].z;
+        let exponent_scale = max(f32(parameters.exponent) / LARGEST_UNSCALED_EXPONENT, 1.);
+        largest_rate = max(largest_rate, abs(volume_rate) * exponent_scale);
+    }
+    return DELTA / max(largest_rate, 1e-8);
 }
 
 fn is_error() -> bool {
