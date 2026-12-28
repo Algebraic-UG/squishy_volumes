@@ -38,6 +38,7 @@ pub struct ParticleParameters {
     pub sand_alpha: T,
     pub bulk_modulus: T,
     pub exponent: i32,
+    pub failure_strain: T,
 }
 
 pub struct SplitParameters {
@@ -52,6 +53,8 @@ pub struct SplitParameters {
 
     // TODO: once blender can read ints we can change this
     pub exponent: Vec<T>,
+
+    pub failure_strain: Vec<T>,
 }
 
 impl SplitParameters {
@@ -66,6 +69,7 @@ impl SplitParameters {
             self.sand_alpha,
             self.bulk_modulus,
             self.exponent,
+            self.failure_strain,
         )
         .map(
             |(
@@ -78,6 +82,7 @@ impl SplitParameters {
                 sand_alpha,
                 bulk_modulus,
                 exponent,
+                failure_strain,
             )| {
                 ParticleParameters {
                     density,
@@ -89,6 +94,7 @@ impl SplitParameters {
                     sand_alpha,
                     bulk_modulus,
                     exponent: exponent as i32,
+                    failure_strain,
                 }
             },
         )
@@ -107,6 +113,7 @@ impl Default for ParticleParameters {
             sand_alpha: attribute::SandAlpha::DEFAULT as T,
             bulk_modulus: attribute::BulkModulus::DEFAULT as T,
             exponent: attribute::Exponent::DEFAULT as i32,
+            failure_strain: attribute::FailureStrain::DEFAULT as T,
         }
     }
 }

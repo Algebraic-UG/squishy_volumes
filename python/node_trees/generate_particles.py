@@ -116,6 +116,9 @@ class ParticleParameters(CustomGeometryGroup):
         viscosity = items.boolean("Viscosity").output
         sand_alpha = items.boolean("Sand Alpha").output
         size = items.float("Size").output
+        damage = items.boolean("Damage").output
+        failure_strain = items.float("Failure Strain").output
+        permanent = items.boolean("Permanent").output
 
         trans = g.SelfObject().o.self_object.matrix()
         pos = g.Position().o.position
@@ -167,6 +170,10 @@ class ParticleParameters(CustomGeometryGroup):
                     name=names.inputs.PARTICLE_SAND_ALPHA.name,
                     value=sand_alpha_value,
                 )
+                >> g.StoreNamedAttribute.point.float(
+                    name=names.inputs.PARTICLE_FAILURE_STRAIN.name,
+                    value=failure_strain,
+                )
             )
 
         with g.Frame("Fluid Parameters"):
@@ -191,9 +198,22 @@ class ParticleParameters(CustomGeometryGroup):
                 >> StoreFlag(flag="IS_FLUID", value=material_type == 1)
                 >> StoreFlag(flag="USE_VISCOSITY", value=viscosity)
                 >> StoreFlag(flag="USE_SAND_ALPHA", value=sand_alpha)
+                >> StoreFlag(flag="USE_DAMAGE", value=damage)
+                >> StoreFlag(flag="DAMAGE_IS_PERMANENT", value=permanent)
             )
 
         geometry >> tree.outputs.geometry()
+
+
+def sand_alpha_socket(tree: TreeBuilder[GeometryNodeTree], name: str, description: str):
+    return tree.inputs.float(
+        name,
+        default_value=0.3,
+        min_value=0.0,
+        max_value=1.0,
+        subtype="FACTOR",
+        description=description,
+    )
 
 
 class GenerateParticles(CustomGeometryGroup):
@@ -317,16 +337,47 @@ class GenerateParticles(CustomGeometryGroup):
                     name="Sand Alpha", is_panel_toggle=True
                 )
                 parameters["Sand Alpha"] = sand_alpha
-                parameters["Sand Alpha Value"] = sand_alpha.switch.float(
+                sand_alpha_value = sand_alpha_socket(
+                    tree,
+                    "Sand Alpha Value",
+                    description="Shear limit before material gives way.",
+                )
+
+            with tree.inputs.panel(name="Damage"):
+                damage = is_solid & tree.inputs.boolean(
+                    name="Damage", is_panel_toggle=True
+                )
+                parameters["Damage"] = damage
+                parameters["Failure Strain"] = damage.switch.float(
                     true=tree.inputs.float(
-                        "Sand Alpha Value",
-                        default_value=0.3,
-                        min_value=0.0,
-                        max_value=1.0,
-                        subtype="FACTOR",
-                        description="Shear limit before material gives way.",
+                        "Failure Strain",
+                        default_value=1.0,
+                        min_value=0.01,
+                        description="How much shear the material takes before it "
+                        "breaks, independent of its stiffness. "
+                        "Pure compression never breaks it.",
                     )
                 )
+                parameters["Permanent"] = damage.switch.boolean(
+                    true=tree.inputs.boolean(
+                        "Permanent",
+                        default_value=True,
+                        description="Broken particles stay sand. "
+                        "Otherwise they only lose their current deformation.",
+                    )
+                )
+                broken_sand_alpha = damage.switch.float(
+                    true=sand_alpha_socket(
+                        tree,
+                        "Broken Sand Alpha",
+                        description="Shear limit of the broken material. "
+                        "Sand Alpha replaces this if it's enabled.",
+                    )
+                )
+
+            parameters["Sand Alpha Value"] = sand_alpha.switch.float(
+                false=broken_sand_alpha, true=sand_alpha_value
+            )
 
             with tree.inputs.panel(name="Velocity"):
                 velocity = tree.inputs.boolean(name="Velocity", is_panel_toggle=True)
