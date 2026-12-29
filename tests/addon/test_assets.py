@@ -81,6 +81,17 @@ class AssetsTest(AddonTestCase):
             },
         )
 
+    def test_only_development_builds_schedule_asset_reload(self):
+        for development in (False, True):
+            with mock.patch.object(
+                assets(), "_is_development_build", return_value=development
+            ):
+                assets().schedule_asset_reload()
+            registered = bpy.app.timers.is_registered(assets().reload_assets)
+            if registered:
+                bpy.app.timers.unregister(assets().reload_assets)
+            self.assertEqual(registered, development)
+
     def test_development_builds_link_and_reload_a_rebuilt_asset_file(self):
         asset_file = self.work_dir / "assets.blend"
         shutil.copy(assets().ASSET_FILE_PATH, asset_file)
