@@ -22,7 +22,6 @@ import bpy
 
 from ..bridge import build_info
 
-ASSET_FILE_NAME = "assets.blend"
 ASSET_FILE_PATH = Path(__file__).parent / "assets.blend"
 
 
@@ -92,9 +91,12 @@ def schedule_asset_reload():
 
 
 def reload_assets():
-    if ASSET_FILE_NAME not in bpy.data.libraries:
+    asset_path = ASSET_FILE_PATH.resolve()
+    for library in bpy.data.libraries:
+        if Path(bpy.path.abspath(library.filepath)).resolve() == asset_path:
+            break
+    else:
         return
-    library = bpy.data.libraries[ASSET_FILE_NAME]
     library.reload()
     # Reloading keeps the modifiers' bakes keyed by the old simulation zone ids,
     # and Blender crashes evaluating a zone without a bake. Reassigning the group
