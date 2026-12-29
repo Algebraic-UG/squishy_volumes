@@ -19,11 +19,9 @@
 import tomllib
 from pathlib import Path
 
-import bpy
-
 from . import get_preferences
 from .append_handler import register_append_handler, unregister_append_handler
-from .assets import reload_assets
+from .assets import schedule_asset_reload
 from .blend_file_handler import (
     register_blend_file_handler,
     unregister_blend_file_handler,
@@ -82,8 +80,7 @@ def register():
     register_blend_file_handler()
     register_prune_simulation_handles()
     register_drop_simulation_handles_on_load()
-
-    bpy.app.timers.register(reload_assets, first_interval=0)
+    schedule_asset_reload()
 
 
 def unregister():

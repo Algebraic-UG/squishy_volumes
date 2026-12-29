@@ -81,6 +81,17 @@ class AssetsTest(AddonTestCase):
             },
         )
 
+    def test_only_development_builds_schedule_asset_reload(self):
+        for development in (False, True):
+            with mock.patch.object(
+                assets(), "_is_development_build", return_value=development
+            ):
+                assets().schedule_asset_reload()
+            registered = bpy.app.timers.is_registered(assets().reload_assets)
+            if registered:
+                bpy.app.timers.unregister(assets().reload_assets)
+            self.assertEqual(registered, development)
+
     def test_development_builds_link_and_reload_a_rebuilt_asset_file(self):
         asset_file = self.work_dir / "assets.blend"
         shutil.copy(assets().ASSET_FILE_PATH, asset_file)
@@ -102,14 +113,17 @@ class AssetsTest(AddonTestCase):
         self.assertEqual(len(reloaded.nodes), 1)
 
     def test_reloading_a_rebuilt_asset_file_updates_the_simulation_bakes(self):
-        asset_file = self.work_dir / "assets.blend"
+        unrelated_file = self.work_dir / "assets.blend"
+        asset_file = self.work_dir / "addon" / "assets.blend"
+        asset_file.parent.mkdir()
+        self.enterContext(mock.patch.object(assets(), "ASSET_FILE_PATH", asset_file))
 
-        def write_zone_group():
+        def write_zone_group(path):
             group = bpy.data.node_groups.new("Zone", "GeometryNodeTree")
             zone_input = group.nodes.new("GeometryNodeSimulationInput")
             zone_output = group.nodes.new("GeometryNodeSimulationOutput")
             zone_input.pair_with_output(zone_output)
-            bpy.data.libraries.write(str(asset_file), {group}, fake_user=True)
+            bpy.data.libraries.write(str(path), {group}, fake_user=True)
             bpy.data.node_groups.remove(group)
 
         def bake_ids(obj: bpy.types.Object) -> list[int]:
@@ -121,15 +135,25 @@ class AssetsTest(AddonTestCase):
             obj.modifiers.new("Zone", "NODES").node_group = group
             return obj
 
-        write_zone_group()
-        with bpy.data.libraries.load(str(asset_file), link=True) as (_src, dst):
-            dst.node_groups = ["Zone"]
-        stale = add_zone_modifier("Stale", dst.node_groups[0])
+        def link_and_rebuild(name, path):
+            write_zone_group(path)
+            with bpy.data.libraries.load(str(path), link=True, relative=True) as (
+                _src,
+                dst,
+            ):
+                dst.node_groups = ["Zone"]
+            obj = add_zone_modifier(name, dst.node_groups[0])
+            write_zone_group(path)
+            return obj
+
+        unrelated = link_and_rebuild("Unrelated", unrelated_file)
+        stale = link_and_rebuild("Stale", asset_file)
+        unrelated_before = bake_ids(unrelated)
         before = bake_ids(stale)
-        write_zone_group()
 
         assets().reload_assets()
 
         fresh = add_zone_modifier("Fresh", stale.modifiers[0].node_group)
+        self.assertEqual(bake_ids(unrelated), unrelated_before)
         self.assertNotEqual(bake_ids(fresh), before)
         self.assertEqual(bake_ids(stale), bake_ids(fresh))
