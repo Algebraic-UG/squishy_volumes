@@ -25,87 +25,129 @@ from typing import NamedTuple
 class InputAttribute(NamedTuple):
     key: str
     name: str
+    blender_data_type: str
+    blender_domain: str
 
 
 PARTICLE_COLLIDER_BITS = InputAttribute(
     key="ColliderBits",
     name="sv_collider_bits",
+    blender_data_type="INT",
+    blender_domain="POINT",
 )
 PARTICLE_TRANSFORM = InputAttribute(
     key="Transform",
     name="sv_transform",
+    blender_data_type="FLOAT4X4",
+    blender_domain="POINT",
 )
 PARTICLE_SIZE = InputAttribute(
     key="Size",
     name="sv_size",
+    blender_data_type="FLOAT",
+    blender_domain="POINT",
 )
 PARTICLE_DENSITY = InputAttribute(
     key="Density",
     name="sv_density",
+    blender_data_type="FLOAT",
+    blender_domain="POINT",
 )
 PARTICLE_YOUNGS_MODULUS = InputAttribute(
     key="YoungsModulus",
     name="sv_youngs_modulus",
+    blender_data_type="FLOAT",
+    blender_domain="POINT",
 )
 PARTICLE_POISSONS_RATIO = InputAttribute(
     key="PoissonsRatio",
     name="sv_poissons_ratio",
+    blender_data_type="FLOAT",
+    blender_domain="POINT",
 )
 PARTICLE_INITIAL_POSITION = InputAttribute(
     key="InitialPosition",
     name="sv_initial_position",
+    blender_data_type="FLOAT_VECTOR",
+    blender_domain="POINT",
 )
 PARTICLE_VELOCITY = InputAttribute(
     key="Velocity",
     name="sv_velocity",
+    blender_data_type="FLOAT_VECTOR",
+    blender_domain="POINT",
 )
 PARTICLE_VISCOSITY_DYNAMIC = InputAttribute(
     key="ViscosityDynamic",
     name="sv_viscosity_dynamic",
+    blender_data_type="FLOAT",
+    blender_domain="POINT",
 )
 PARTICLE_VISCOSITY_BULK = InputAttribute(
     key="ViscosityBulk",
     name="sv_viscosity_bulk",
+    blender_data_type="FLOAT",
+    blender_domain="POINT",
 )
 PARTICLE_EXPONENT = InputAttribute(
     key="Exponent",
     name="sv_exponent",
+    blender_data_type="INT",
+    blender_domain="POINT",
 )
 PARTICLE_BULK_MODULUS = InputAttribute(
     key="BulkModulus",
     name="sv_bulk_modulus",
+    blender_data_type="FLOAT",
+    blender_domain="POINT",
 )
 PARTICLE_SAND_ALPHA = InputAttribute(
     key="SandAlpha",
     name="sv_sand_alpha",
+    blender_data_type="FLOAT",
+    blender_domain="POINT",
 )
 PARTICLE_FAILURE_STRAIN = InputAttribute(
     key="FailureStrain",
     name="sv_failure_strain",
+    blender_data_type="FLOAT",
+    blender_domain="POINT",
 )
 PARTICLE_GOAL_POSITION = InputAttribute(
     key="GoalPosition",
     name="sv_goal_position",
+    blender_data_type="FLOAT_VECTOR",
+    blender_domain="POINT",
 )
 PARTICLE_GOAL_STIFFNESS = InputAttribute(
     key="GoalStiffness",
     name="sv_goal_stiffness",
+    blender_data_type="FLOAT",
+    blender_domain="POINT",
 )
 PARTICLE_MASK = InputAttribute(
     key="Flags",
     name="sv_mask",
+    blender_data_type="INT",
+    blender_domain="POINT",
 )
 PARTICLE_FLAGS = InputAttribute(
     key="Flags",
     name="sv_flags",
+    blender_data_type="INT",
+    blender_domain="POINT",
 )
 COLLIDER_POSITION = InputAttribute(
     key="Position",
     name="sv_position",
+    blender_data_type="FLOAT_VECTOR",
+    blender_domain="POINT",
 )
 COLLIDER_FRICTION = InputAttribute(
     key="Friction",
     name="sv_friction",
+    blender_data_type="FLOAT",
+    blender_domain="FACE",
 )
 
 PARTICLE_ATTRIBUTES = (

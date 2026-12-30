@@ -208,6 +208,29 @@ class RecordErrorTest(RecordTestCase):
 
                 attributes.remove(mask)
 
+    def test_attributes_of_the_wrong_type_or_domain_are_named(self):
+        self.cube.modifiers.clear()
+        attributes = self.cube.data.attributes
+        for data_type, domain in (
+            ("BOOLEAN", "POINT"),
+            ("FLOAT2", "POINT"),
+            ("FLOAT", "FACE"),
+        ):
+            with self.subTest(data_type=data_type, domain=domain):
+                density = attributes.new("sv_density", data_type, domain)
+
+                with self.assertRaises(RuntimeError) as raised:
+                    bpy.ops.scene.squishy_volumes_record_input_to_cache(
+                        uuid=self.sim_obj.squishy_volumes.uuid
+                    )
+                attributes.remove(density)
+
+                self.assertIn(
+                    f"sv_density of Cube is a {data_type} attribute "
+                    f"on the {domain} domain, but has to be FLOAT on POINT.",
+                    str(raised.exception),
+                )
+
     def test_more_than_sixteen_colliders_are_rejected(self):
         for index in range(16):
             collider = add_primitive(
