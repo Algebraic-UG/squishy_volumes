@@ -482,8 +482,8 @@ fn moving_goals(path: &Path) -> (IoState, InputReader) {
     )]);
     header.consts.simulation_scale = SIMULATION_SCALE;
     header.consts.frames_per_second = 32;
-    let goal = ParticleFlags::HAS_GOAL.bits();
-    let solid = (ParticleFlags::IS_SOLID | ParticleFlags::IS_ACTIVE).bits();
+    let goal = ParticleFlags::HAS_GOAL;
+    let solid = ParticleFlags::IS_SOLID | ParticleFlags::IS_ACTIVE;
     let positions = [[4_f32, 0., 0.], [0., 0., 0.], [-4., 0., 0.]];
     let goal_at_step_start = positions[0][0] + GOAL_SPEED * GOAL_TIME_STEP;
     let goal_at_frame_end =
@@ -498,9 +498,9 @@ fn moving_goals(path: &Path) -> (IoState, InputReader) {
             "goals",
             P::Flags,
             ints([
-                [u32::MAX, solid | goal],
-                [u32::MAX, solid | goal],
-                [u32::MAX, solid],
+                [ParticleFlags::all(), solid | goal],
+                [ParticleFlags::all(), solid | goal],
+                [ParticleFlags::all(), solid],
             ]),
         ),
         particle_bulk(
@@ -525,8 +525,8 @@ fn moving_goals(path: &Path) -> (IoState, InputReader) {
             "goals",
             P::Flags,
             ints([
-                [ParticleFlags::USE_VISCOSITY.bits(), 0],
-                [goal, 0],
+                [ParticleFlags::USE_VISCOSITY, ParticleFlags::empty()],
+                [goal, ParticleFlags::empty()],
                 [goal, goal],
             ]),
         ),

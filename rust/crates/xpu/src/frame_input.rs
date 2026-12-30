@@ -344,7 +344,6 @@ fn goal_motions(
     let mut motions = None;
     let stationary = || vec![GoalMotion::default(); header.total_particles];
     let inv_scale = 1. / header.consts.simulation_scale;
-    let goal = ParticleFlags::HAS_GOAL.bits();
     for bulk in bulk {
         let BulkAttribute::Particles(attribute) = bulk.meta.captured_attribute else {
             continue;
@@ -363,11 +362,11 @@ fn goal_motions(
                 }
             }
             FrameBulkParticles::Flags => {
-                let flags = bulk.assume_ints::<[u32; 2]>()?;
+                let flags = bulk.assume_ints::<[ParticleFlags; 2]>()?;
                 for (i, &[mask, values]) in range()?.zip(flags) {
-                    if mask & goal != 0 {
+                    if mask.contains(ParticleFlags::HAS_GOAL) {
                         let motions = motions.get_or_insert_with(stationary);
-                        motions[i].released = u32::from(values & goal == 0);
+                        motions[i].released = u32::from(!values.contains(ParticleFlags::HAS_GOAL));
                     }
                 }
             }
