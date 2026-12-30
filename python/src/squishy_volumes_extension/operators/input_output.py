@@ -23,7 +23,7 @@ from ..properties import (
     INPUT_TYPE_PARTICLES,
     OUTPUT_SEQUENCE,
     OUTPUT_STILL,
-    Squishy_Volumes_Properties_Input,
+    Squishy_Volumes_Properties_Input_Options,
     add_fields_from,
 )
 from ..registration import class_registration
@@ -67,7 +67,7 @@ def named_object(name: str) -> bpy.types.Object:
     return obj
 
 
-@add_fields_from(Squishy_Volumes_Properties_Input)
+@add_fields_from(Squishy_Volumes_Properties_Input_Options)
 class Squishy_Volumes_New_Input(bpy.types.PropertyGroup):
     obj_name: bpy.props.StringProperty()
     problem: bpy.props.StringProperty()

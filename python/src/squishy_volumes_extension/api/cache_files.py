@@ -24,30 +24,33 @@ from ..properties import OUTPUT_SEQUENCE, OUTPUT_STILL, get_output_cache_files
 
 
 def output_cache_files(sim_obj: bpy.types.Object) -> list[bpy.types.CacheFile]:
-    return get_output_cache_files(sim_obj.squishy_volumes.uuid)
+    return get_output_cache_files(sim_obj)
 
 
 def output_cache_file(
     sim_obj: bpy.types.Object, *, still: bool = False, offset: int = 0
 ) -> bpy.types.CacheFile:
-    sim_props = sim_obj.squishy_volumes
     kind = OUTPUT_STILL if still else OUTPUT_SEQUENCE
-    for cache_file in get_output_cache_files(sim_props.uuid):
+    for cache_file in get_output_cache_files(sim_obj):
         props = cache_file.squishy_volumes
         if props.kind == kind and props.offset == offset:
             return cache_file
-    return new_cache_file(
-        sim_props.directory,
-        sim_props.uuid,
+    cache_file = new_cache_file(
+        sim_obj.squishy_volumes.directory,
         capture_start(sim_obj),
         kind=kind,
         offset=offset,
     )
+    register_cache_file(sim_obj, cache_file)
+    return cache_file
+
+
+def register_cache_file(sim_obj: bpy.types.Object, cache_file: bpy.types.CacheFile):
+    sim_obj.squishy_volumes.output_cache_files.add().cache_file = cache_file
 
 
 def new_cache_file(
     directory: str,
-    uuid: str,
     capture_start_frame: int,
     *,
     kind: str = OUTPUT_SEQUENCE,
@@ -65,7 +68,6 @@ def new_cache_file(
     cache_file.is_sequence = True
     cache_file.override_frame = True
     props = cache_file.squishy_volumes
-    props.uuid = uuid
     props.kind = kind
     props.offset = offset
     if kind == OUTPUT_SEQUENCE:
@@ -75,7 +77,7 @@ def new_cache_file(
 
 
 def update_frame_driver(sim_props, capture_start_frame: int):
-    for cache_file in get_output_cache_files(sim_props.uuid):
+    for cache_file in get_output_cache_files(sim_props.id_data):
         _show_frames(cache_file, capture_start_frame)
 
 
@@ -100,7 +102,7 @@ def release_cache_files(sim_props):
     # A changed filepath closes the frame on the next evaluation and the restored
     # one only reopens on the evaluation after that. Reloading a cache file through
     # its layers closes it right away, but reopens the frames of the other ones.
-    cache_files = get_output_cache_files(sim_props.uuid)
+    cache_files = get_output_cache_files(sim_props.id_data)
     filepaths = [cache_file.filepath for cache_file in cache_files]
     for cache_file in cache_files:
         cache_file.filepath = "//squishy_volumes_release_handle.abc"
@@ -111,7 +113,7 @@ def release_cache_files(sim_props):
 
 def capture_start(sim_obj: bpy.types.Object) -> int:
     sim_props = sim_obj.squishy_volumes
-    sim_handle = SimulationHandle.get(uuid=sim_props.uuid)
+    sim_handle = SimulationHandle.get(session_uid=sim_obj.session_uid)
     if sim_handle is None:
         return sim_props.capture_start_frame
     return sim_handle.capture_start_frame()

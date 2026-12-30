@@ -157,21 +157,21 @@ by the chosen value instead. The physics are the same either way.""",
             )
         except RuntimeError as error:
             return self.finish_with_warning(
-                "", f"The example setup is incomplete:\n{error}"
+                0, f"The example setup is incomplete:\n{error}"
             )
         select_simulation(context, sim_obj)
         try:
             api.record_input(sim_obj, scene=context.scene)
         except RuntimeError as error:
             return self.finish_with_warning(
-                sim_obj.squishy_volumes.uuid,
+                sim_obj.session_uid,
                 f"{sim_obj.name} is set up but not recorded:\n{error}",
             )
         try:
             api.bake(sim_obj)
         except RuntimeError as error:
             return self.finish_with_warning(
-                sim_obj.squishy_volumes.uuid,
+                sim_obj.session_uid,
                 f"{sim_obj.name} is set up but not baking:\n{error}",
                 error,
             )
@@ -207,7 +207,11 @@ It just creates the Blender object to track the simulation."""
 class SCENE_OT_Squishy_Volumes_Clone_Simulation(SimulationOperator, bpy.types.Operator):
     bl_idname = "scene.squishy_volumes_clone_simulation"
     bl_label = "Clone"
-    bl_description = "Clone this Simulation."
+    bl_description = """Copy this simulation together with its inputs and outputs.
+The copy gets its own cache directory.
+
+Always use this to copy a simulation. Blender's own Duplicate and Copy & Paste
+don't separate the copy from the original."""
     bl_options = {"REGISTER", "UNDO"}  # noqa: RUF012
 
     def run(self, context):
@@ -249,7 +253,7 @@ This is useful when reloading a Blender file with multiple simulations."""
                 if not reloaded:
                     raise
                 return self.finish_with_warning(
-                    sim_obj.squishy_volumes.uuid,
+                    sim_obj.session_uid,
                     f"Reloaded {len(reloaded)} simulation(s), "
                     f"but not {sim_obj.name}:\n{error}",
                 )
@@ -286,12 +290,12 @@ class SCENE_OT_Squishy_Volumes_Show_Message(bpy.types.Operator):
     bl_idname = "scene.squishy_volumes_show_message"
     bl_label = "Show"
 
-    uuid: bpy.props.StringProperty()
+    session_uid: bpy.props.IntProperty()
 
     def execute(self, context):
-        sim = SimulationHandle.get(uuid=self.uuid)
+        sim = SimulationHandle.get(session_uid=self.session_uid)
         assert sim is not None
-        popup(self.uuid, sim.last_error)
+        popup(self.session_uid, sim.last_error)
 
         return {"FINISHED"}
 

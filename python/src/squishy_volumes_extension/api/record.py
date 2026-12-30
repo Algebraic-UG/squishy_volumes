@@ -73,7 +73,7 @@ def iter_record_input(
     start, end = capture_range(sim_obj, scene=scene)
     store_capture_range(sim_props, start, end)
 
-    sim_handle = SimulationHandle.get(uuid=sim_props.uuid)
+    sim_handle = SimulationHandle.get(session_uid=sim_obj.session_uid)
     if sim_handle is not None:
         sim_handle.drop()
 
@@ -83,7 +83,7 @@ def iter_record_input(
         try:
             scene.frame_set(start)
             input_handle = SimulationInputHandle.new(
-                uuid=sim_props.uuid,
+                session_uid=sim_obj.session_uid,
                 directory=sim_props.directory,
                 input_header=create_input_header(sim_props),
                 max_bytes_on_disk=giga_f32_to_u64(sim_props.max_giga_bytes_on_disk),

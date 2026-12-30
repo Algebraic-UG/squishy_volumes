@@ -47,8 +47,6 @@ def new_input(obj_name: str, **overrides) -> dict:
         "add_default_generation": True,
         "add_output_object": True,
         "add_default_visualization": True,
-        "alembic_attributes": [],
-        "selected_alembic_attribute": 0,
         **overrides,
     }
 
@@ -222,7 +220,7 @@ class InputOperatorTest(InputTestCase):
         self.ball.select_set(True)
 
         bpy.ops.scene.squishy_volumes_add_input_objects(
-            uuid=self.sim_obj.squishy_volumes.uuid,
+            session_uid=self.sim_obj.session_uid,
             inputs=[new_input("Ball", input_type="Collider"), new_input("Empty")],
         )
 

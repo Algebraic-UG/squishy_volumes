@@ -29,28 +29,28 @@ from .util import force_ui_redraw
 
 PROGRESS_INTERVAL = 0.25
 
-_last_seen_capture_markers: dict[str, tuple[int, ...]] = {}
-_shown_bake_errors: dict[str, tuple[list[RuntimeError], int]] = {}
+_last_seen_capture_markers: dict[int, tuple[int, ...]] = {}
+_shown_bake_errors: dict[int, tuple[list[RuntimeError], int]] = {}
 
 
 def capture_markers_changed(sim_obj: bpy.types.Object) -> bool:
     if not get_enable_timeline_markers() or bpy.context.scene is None:
         return False
-    uuid = sim_obj.squishy_volumes.uuid
+    session_uid = sim_obj.session_uid
     frames = capture_marker_frames(bpy.context.scene, sim_obj)
-    changed = _last_seen_capture_markers.get(uuid) != frames
-    _last_seen_capture_markers[uuid] = frames
+    changed = _last_seen_capture_markers.get(session_uid) != frames
+    _last_seen_capture_markers[session_uid] = frames
     return changed
 
 
 def simulation_progressed(sim_obj: bpy.types.Object) -> bool:
-    uuid = sim_obj.squishy_volumes.uuid
-    sim_handle = SimulationHandle.get(uuid=uuid)
+    session_uid = sim_obj.session_uid
+    sim_handle = SimulationHandle.get(session_uid=session_uid)
     if sim_handle is None:
-        _shown_bake_errors.pop(uuid, None)
+        _shown_bake_errors.pop(session_uid, None)
         return False
     progressed = sim_handle.poll()
-    show_new_bake_errors(uuid, sim_handle)
+    show_new_bake_errors(session_uid, sim_handle)
     return progressed
 
 
@@ -62,12 +62,14 @@ def unseen_bake_errors(
     return errors[shown[1] :]
 
 
-def show_new_bake_errors(uuid: str, sim_handle: SimulationHandle):
+def show_new_bake_errors(session_uid: int, sim_handle: SimulationHandle):
     errors = sim_handle.bake_errors
-    unseen = unseen_bake_errors(errors, _shown_bake_errors.get(uuid))
-    _shown_bake_errors[uuid] = (errors, len(errors))
+    unseen = unseen_bake_errors(errors, _shown_bake_errors.get(session_uid))
+    _shown_bake_errors[session_uid] = (errors, len(errors))
     if unseen:
-        show_message(uuid, "\n\n".join(map(str, unseen)), fixing_preference(unseen))
+        show_message(
+            session_uid, "\n\n".join(map(str, unseen)), fixing_preference(unseen)
+        )
 
 
 def update_progress():

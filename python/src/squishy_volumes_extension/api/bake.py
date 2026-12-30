@@ -33,12 +33,12 @@ from .cache_files import release_cache_files
 
 
 def is_baking(sim_obj: bpy.types.Object) -> bool:
-    sim_handle = SimulationHandle.get(uuid=sim_obj.squishy_volumes.uuid)
+    sim_handle = SimulationHandle.get(session_uid=sim_obj.session_uid)
     return sim_handle is not None and sim_handle.baking()
 
 
 def baked_frames(sim_obj: bpy.types.Object) -> int:
-    sim_handle = SimulationHandle.get(uuid=sim_obj.squishy_volumes.uuid)
+    sim_handle = SimulationHandle.get(session_uid=sim_obj.session_uid)
     return 0 if sim_handle is None else sim_handle.available_frames()
 
 
@@ -86,7 +86,7 @@ def pause_bake(sim_obj: bpy.types.Object):
 
 
 def bake_errors(sim_obj: bpy.types.Object) -> list[RuntimeError]:
-    sim_handle = SimulationHandle.get(uuid=sim_obj.squishy_volumes.uuid)
+    sim_handle = SimulationHandle.get(session_uid=sim_obj.session_uid)
     if sim_handle is None:
         return []
     sim_handle.poll()
@@ -120,7 +120,7 @@ def wait_until_baked(
 
 
 def _loaded_handle(sim_obj: bpy.types.Object) -> SimulationHandle:
-    sim_handle = SimulationHandle.get(uuid=sim_obj.squishy_volumes.uuid)
+    sim_handle = SimulationHandle.get(session_uid=sim_obj.session_uid)
     if sim_handle is None:
         raise SimulationNotLoaded(
             f"{sim_obj.name} has no loaded cache, record its input or reload it first"

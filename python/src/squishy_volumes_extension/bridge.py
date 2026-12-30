@@ -82,14 +82,14 @@ class SimulationInputHandle:
     @staticmethod
     def new(
         *,
-        uuid: str,
+        session_uid: int,
         directory: str,
         input_header: dict[str, Any],
         max_bytes_on_disk: int,
     ) -> "SimulationInputHandle":
         return SimulationInputHandle(
             handle=squishy_volumes_wrap.SimulationInput.new(
-                uuid=uuid,
+                uuid=str(session_uid),
                 directory=str(absolute_cache_directory(directory)),
                 input_header=json.dumps(input_header),
                 max_bytes_on_disk=max_bytes_on_disk,
@@ -113,12 +113,12 @@ class SimulationInputHandle:
         self.handle.drop()
 
 
-_simulations: dict[str, "SimulationHandle"] = {}
+_simulations: dict[int, "SimulationHandle"] = {}
 
 
 class SimulationHandle:
     def __init__(self, *, handle: squishy_volumes_wrap.Simulation, directory: str):
-        _simulations[handle.uuid()] = self
+        _simulations[int(handle.uuid())] = self
         self.handle = handle
         self.absolute_directory = absolute_cache_directory(directory)
         self.last_error = None
@@ -126,12 +126,12 @@ class SimulationHandle:
         self.bake_errors: list[RuntimeError] = []
 
     @staticmethod
-    def exists(*, uuid: str) -> bool:
-        return uuid in _simulations
+    def exists(*, session_uid: int) -> bool:
+        return session_uid in _simulations
 
     @staticmethod
-    def get(*, uuid: str) -> "SimulationHandle | None":
-        return _simulations.get(uuid)
+    def get(*, session_uid: int) -> "SimulationHandle | None":
+        return _simulations.get(session_uid)
 
     @hint_at_info
     @staticmethod
@@ -142,10 +142,10 @@ class SimulationHandle:
 
     @hint_at_info
     @staticmethod
-    def load(*, uuid: str, directory: str) -> "SimulationHandle":
+    def load(*, session_uid: int, directory: str) -> "SimulationHandle":
         return SimulationHandle(
             handle=squishy_volumes_wrap.Simulation.load(
-                uuid=uuid,
+                uuid=str(session_uid),
                 directory=str(absolute_cache_directory(directory)),
             ),
             directory=directory,
@@ -202,7 +202,7 @@ class SimulationHandle:
 
     @hint_at_info
     def drop(self):
-        _simulations.pop(self.handle.uuid())
+        _simulations.pop(int(self.handle.uuid()))
         self.handle.drop()
 
     @hint_at_info
@@ -213,17 +213,27 @@ class SimulationHandle:
         _simulations.clear()
 
 
+def is_usable_simulation(obj: bpy.types.Object) -> bool:
+    return obj.squishy_volumes.is_simulation and is_local(obj) and bool(obj.users_scene)
+
+
+def is_local(obj: bpy.types.Object) -> bool:
+    return obj.library is None and obj.override_library is None
+
+
 # simulation objects can be deleted through uncontrolled means, for example, undo
 @persistent
 def prune_simulation_handles(scene):
-    live_uuids = [
-        obj.squishy_volumes.uuid
-        for obj in bpy.data.objects
-        if obj.squishy_volumes.is_simulation
+    live_session_uids = [
+        obj.session_uid for obj in bpy.data.objects if is_usable_simulation(obj)
     ]
-    to_drop = [uuid for uuid in _simulations if uuid not in live_uuids]
-    for uuid in to_drop:
-        _simulations[uuid].drop()
+    to_drop = [
+        session_uid
+        for session_uid in _simulations
+        if session_uid not in live_session_uids
+    ]
+    for session_uid in to_drop:
+        _simulations[session_uid].drop()
 
 
 def register_prune_simulation_handles():

@@ -19,13 +19,14 @@
 import bpy
 from bpy.app.handlers import persistent
 
+from ..bridge import is_usable_simulation
 from ..registration import add_handler, remove_handler
 from ..util import index_by_object, obj_by_index
 from .object import get_simulation_objects
 
 
 def _poll_simulation(_, obj: bpy.types.Object) -> bool:
-    return obj.squishy_volumes.is_simulation
+    return is_usable_simulation(obj)
 
 
 def get_selected_simulation_object(scene: bpy.types.Scene) -> bpy.types.Object | None:
@@ -34,23 +35,16 @@ def get_selected_simulation_object(scene: bpy.types.Scene) -> bpy.types.Object |
         return sim_objs[0]
 
     selected = scene.squishy_volumes.selected_simulation
-    if selected is None or not selected.squishy_volumes.is_simulation:
+    if selected is None or not is_usable_simulation(selected):
         return None
     return selected
-
-
-def get_selected_simulation_uuid(scene: bpy.types.Scene) -> str | None:
-    sim_obj = get_selected_simulation_object(scene)
-    if sim_obj is None:
-        return None
-    return sim_obj.squishy_volumes.uuid
 
 
 def _verify_selected_object(
     obj: bpy.types.Object, scene: bpy.types.Scene
 ) -> bpy.types.Object | None:
-    uuid = get_selected_simulation_uuid(scene)
-    if uuid is None or obj.squishy_volumes.uuid != uuid:
+    sim_obj = get_selected_simulation_object(scene)
+    if sim_obj is None or obj.squishy_volumes.simulation != sim_obj:
         return None
     return obj
 

@@ -26,7 +26,7 @@ from ..assets import (
     create_geometry_nodes_restrict_view,
 )
 from ..errors import InvalidInput
-from ..properties import get_simulation_objects
+from ..properties import get_simulation_of_input
 
 DRIVEN_SOCKETS = {
     "Grid Node Size": ("grid_node_size", "squishy_volumes.grid_node_size"),
@@ -197,11 +197,10 @@ def _require_mesh(obj: bpy.types.Object):
 
 
 def simulation_of(obj: bpy.types.Object) -> bpy.types.Object:
-    uuid = obj.squishy_volumes.uuid
-    for sim_obj in get_simulation_objects():
-        if uuid and sim_obj.squishy_volumes.uuid == uuid and sim_obj != obj:
-            return sim_obj
-    raise InvalidInput(f"{obj.name} is not an input of a simulation")
+    sim_obj = get_simulation_of_input(obj)
+    if sim_obj is None:
+        raise InvalidInput(f"{obj.name} is not an input of a simulation")
+    return sim_obj
 
 
 def _add_choose_object(

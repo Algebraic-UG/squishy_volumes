@@ -70,7 +70,7 @@ def add_mesh_object(name: str) -> bpy.types.Object:
 
 
 def make_input(obj: bpy.types.Object, sim_obj: bpy.types.Object):
-    obj.squishy_volumes.uuid = sim_obj.squishy_volumes.uuid
+    obj.squishy_volumes.simulation = sim_obj
 
 
 def marker_frames(sim_obj: bpy.types.Object) -> list[int]:
@@ -86,11 +86,8 @@ def simulation_objects() -> list[bpy.types.Object]:
 
 
 def input_objects(sim_obj: bpy.types.Object) -> list[bpy.types.Object]:
-    uuid = sim_obj.squishy_volumes.uuid
     return [
-        obj
-        for obj in bpy.data.objects
-        if obj.squishy_volumes.uuid == uuid and not obj.squishy_volumes.is_simulation
+        obj for obj in bpy.data.objects if obj.squishy_volumes.simulation == sim_obj
     ]
 
 
@@ -99,7 +96,7 @@ def cache_directory(sim_obj: bpy.types.Object) -> Path:
 
 
 def simulation_handle(sim_obj: bpy.types.Object):
-    return addon().bridge.SimulationHandle.get(uuid=sim_obj.squishy_volumes.uuid)
+    return addon().bridge.SimulationHandle.get(session_uid=sim_obj.session_uid)
 
 
 class AddonTestCase(unittest.TestCase):

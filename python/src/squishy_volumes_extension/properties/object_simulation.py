@@ -20,40 +20,30 @@ import re
 
 import bpy
 
-from ..bridge import DETECTED_DEVICES, SimulationHandle
+from ..bridge import DETECTED_DEVICES, SimulationHandle, is_usable_simulation
 from ..cache_paths import (
     absolute_cache_directory,
     first_frame_file,
     normalize_directory,
 )
 from ..get_preferences import get_default_cache_location
-from .cache_file import get_output_cache_files
+from .cache_file import Squishy_Volumes_Output_Cache_File, get_output_cache_files
 
 PER_SIMULATION_PROPERTIES = (
-    "uuid",
     "directory",
+    "output_cache_files",
 )
 
 
 def get_simulation_objects() -> list[bpy.types.Object]:
-    return [obj for obj in bpy.data.objects if obj.squishy_volumes.is_simulation]
-
-
-def get_simulation_object_with_uuid(uuid: str) -> bpy.types.Object:
-    candidates = [
-        obj for obj in get_simulation_objects() if obj.squishy_volumes.uuid == uuid
-    ]
-    if len(candidates) != 1:
-        print(f"There are {len(candidates)} simulation objects for {uuid}")
-        raise RuntimeError(f"There are {len(candidates)} simulation objects for {uuid}")
-    return candidates[0]
+    return [obj for obj in bpy.data.objects if is_usable_simulation(obj)]
 
 
 def duplicate_simulation_directory(simulation):
     return any(
         simulation.directory == other.directory
         for other in [obj.squishy_volumes for obj in get_simulation_objects()]
-        if other.uuid != simulation.uuid
+        if other.id_data != simulation.id_data
     )
 
 
@@ -101,7 +91,7 @@ def update_directory(self, context):
         )
         return  # we'll re-enter anyway
 
-    sim = SimulationHandle.get(uuid=self.uuid)
+    sim = SimulationHandle.get(session_uid=self.id_data.session_uid)
     if sim is not None:
         sim.drop()
 
@@ -109,12 +99,12 @@ def update_directory(self, context):
 
 
 def point_outputs_at_directory(sim_props):
-    for cache_file in get_output_cache_files(sim_props.uuid):
+    for cache_file in get_output_cache_files(sim_props.id_data):
         cache_file.filepath = first_frame_file(sim_props.directory)
 
 
 def follow_blend_file(sim_props):
-    sim = SimulationHandle.get(uuid=sim_props.uuid)
+    sim = SimulationHandle.get(session_uid=sim_props.id_data.session_uid)
     if sim is not None and sim.absolute_directory != absolute_cache_directory(
         sim_props.directory
     ):
@@ -146,6 +136,10 @@ The latter is locked while a simulation uses the directory.""",
         subtype="DIR_PATH",
         options={"PATH_SUPPORTS_BLEND_RELATIVE"},
         update=update_directory,
+    )
+
+    output_cache_files: bpy.props.CollectionProperty(
+        type=Squishy_Volumes_Output_Cache_File, options=set()
     )
 
     max_giga_bytes_on_disk: bpy.props.FloatProperty(
