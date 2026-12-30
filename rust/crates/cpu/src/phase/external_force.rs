@@ -27,8 +27,9 @@ impl CpuState {
         let time_step = self.adaptive_time_step_state.allowed_time_step();
         let globals = &self.animated_globals;
 
-        let factor = (self.frame_input.seconds_into_frame() as f32 + time_step)
-            * self.frame_input.header().consts.frames_per_second as f32;
+        // Backward Euler calls for the goal at step end. Sample at step start instead
+        // to avoid extrapolating beyond the last known goal when crossing a frame boundary.
+        let factor = self.frame_input.frame_factor();
         let particles = &mut self.particles;
         (
             &particles.positions,

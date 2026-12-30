@@ -88,7 +88,9 @@ fn main(
     }
 
     let goal = particle_goals[global_index];
-    let factor = (time + time_step) * f32(FRAMES_PER_SECOND);
+    // Backward Euler calls for the goal at step end. Sample at step start instead
+    // to avoid extrapolating beyond the last known goal when crossing a frame boundary.
+    let factor = time * f32(FRAMES_PER_SECOND);
     let to_goal = goal.position - particle_positions_and_collider_bits[global_index].position
         + factor * motion.displacement;
     let goal_stiffness = max(goal.stiffness, 0.);

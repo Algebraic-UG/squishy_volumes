@@ -468,6 +468,9 @@ fn gpu_overwrites_attributes_at_the_frame_boundary() {
     assert_pulled_towards_goal(&next_state(), "gpu");
 }
 
+const GOAL_SPEED: f32 = 1.;
+const GOAL_TIME_STEP: f32 = 3. / 256.;
+
 fn moving_goals(path: &Path) -> (IoState, InputReader) {
     use FrameBulkParticles as P;
     let mut header = InputHeader::test_input([(
@@ -482,6 +485,9 @@ fn moving_goals(path: &Path) -> (IoState, InputReader) {
     let goal = ParticleFlags::HAS_GOAL.bits();
     let solid = (ParticleFlags::IS_SOLID | ParticleFlags::IS_ACTIVE).bits();
     let positions = [[4_f32, 0., 0.], [0., 0., 0.], [-4., 0., 0.]];
+    let goal_at_step_start = positions[0][0] + GOAL_SPEED * GOAL_TIME_STEP;
+    let goal_at_frame_end =
+        goal_at_step_start + GOAL_SPEED / header.consts.frames_per_second as f32;
     let start = vec![
         particle_bulk(
             "goals",
@@ -500,20 +506,20 @@ fn moving_goals(path: &Path) -> (IoState, InputReader) {
         particle_bulk(
             "goals",
             P::GoalPosition,
-            floats([positions[0], [1., 0., 0.], [0.; 3]]),
+            floats([[goal_at_step_start, 0., 0.], [1., 0., 0.], [0.; 3]]),
         ),
         particle_bulk("goals", P::GoalStiffness, floats([16384_f32; 3])),
         particle_bulk(
             "goals",
             P::Velocity,
-            floats([[1_f32, 0., 0.], [0.; 3], [0.; 3]]),
+            floats([[GOAL_SPEED, 0., 0.], [0.; 3], [0.; 3]]),
         ),
     ];
     let change = vec![
         particle_bulk(
             "goals",
             P::GoalPosition,
-            floats([[4_f32 + 1. / 32., 0., 0.], [0.; 3], [-3., 0., 0.]]),
+            floats([[goal_at_frame_end, 0., 0.], [0.; 3], [-3., 0., 0.]]),
         ),
         particle_bulk(
             "goals",
@@ -538,12 +544,12 @@ fn check_moving_goals(mut next: impl FnMut() -> IoState) {
     let state = next();
     assert_close(
         &view::<attribute::Velocity>(&state, "goals"),
-        &[[1., 0., 0.], [0.; 3], [0.; 3]],
-        "co-moving, released and newly assigned particles",
+        &[[GOAL_SPEED, 0., 0.], [0.; 3], [0.; 3]],
+        "goal one step ahead, released and newly assigned particles",
     );
     let held = next();
     let velocities = view::<attribute::Velocity>(&held, "goals");
-    assert!(velocities[0][0] < 1.);
+    assert!(velocities[0][0] < GOAL_SPEED);
     assert_eq!(velocities[1], [0.; 3]);
     assert!(view::<attribute::Position>(&held, "goals")[2][0] > -4.);
 }
@@ -558,7 +564,7 @@ fn cpu_interpolates_continuous_goals() {
             .produce_next_state(
                 &harness(),
                 CpuRunParameters {
-                    max_time_step: 1. / 256.,
+                    max_time_step: GOAL_TIME_STEP,
                     adaptive_time_steps: false,
                     store_bvh: false,
                     store_grid: false,
@@ -575,7 +581,8 @@ fn gpu_interpolates_continuous_goals() {
     let directory = TempDir::new().unwrap();
     let (state, reader) = moving_goals(&directory.path().join("input.bin"));
     let device = GpuContext::available_gpus().into_iter().next().unwrap();
-    let mut gpu = GpuState::new(0, state, reader, device, &harness(), 1. / 256., None).unwrap();
+    let mut gpu =
+        GpuState::new(0, state, reader, device, &harness(), GOAL_TIME_STEP, None).unwrap();
     check_moving_goals(|| {
         let (state, result) = gpu
             .produce_next_state(
