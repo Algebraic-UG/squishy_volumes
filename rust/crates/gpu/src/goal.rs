@@ -18,7 +18,9 @@
 
 use nalgebra::Vector3;
 
-use crate::AllowedInBinding;
+use squishy_volumes_xpu::GoalMotion;
+
+use crate::{Allocation, AllocatorError, AllowedInBinding};
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable, Debug)]
@@ -28,3 +30,15 @@ pub struct Goal {
 }
 
 impl AllowedInBinding for Goal {}
+impl AllowedInBinding for GoalMotion {}
+
+pub(crate) fn allocate_goal_motions(
+    device: &wgpu::Device,
+    motions: &[GoalMotion],
+) -> Result<Allocation, AllocatorError> {
+    if motions.is_empty() {
+        Allocation::new(device, "goal_motions", &[GoalMotion::default()])
+    } else {
+        Allocation::new(device, "goal_motions", motions)
+    }
+}

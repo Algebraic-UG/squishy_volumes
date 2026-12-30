@@ -20,3 +20,8 @@ struct Goal {
     position: vec3f,
     stiffness: f32,
 }
+
+struct GoalMotion {
+    displacement: vec3f,
+    released: u32,
+}

@@ -467,3 +467,127 @@ fn gpu_overwrites_attributes_at_the_frame_boundary() {
     assert_overwritten(&next_state(), "gpu");
     assert_pulled_towards_goal(&next_state(), "gpu");
 }
+
+fn moving_goals(path: &Path) -> (IoState, InputReader) {
+    use FrameBulkParticles as P;
+    let mut header = InputHeader::test_input([(
+        "goals".to_string(),
+        InputObject::Particles(InputObjectParticles {
+            num_particles: 3,
+            alembic_attributes: Default::default(),
+        }),
+    )]);
+    header.consts.simulation_scale = SIMULATION_SCALE;
+    header.consts.frames_per_second = 32;
+    let goal = ParticleFlags::HAS_GOAL.bits();
+    let solid = (ParticleFlags::IS_SOLID | ParticleFlags::IS_ACTIVE).bits();
+    let positions = [[4_f32, 0., 0.], [0., 0., 0.], [-4., 0., 0.]];
+    let start = vec![
+        particle_bulk(
+            "goals",
+            P::Transform,
+            floats(positions.map(|p| transform(p, Matrix3::identity().into()))),
+        ),
+        particle_bulk(
+            "goals",
+            P::Flags,
+            ints([
+                [u32::MAX, solid | goal],
+                [u32::MAX, solid | goal],
+                [u32::MAX, solid],
+            ]),
+        ),
+        particle_bulk(
+            "goals",
+            P::GoalPosition,
+            floats([positions[0], [1., 0., 0.], [0.; 3]]),
+        ),
+        particle_bulk("goals", P::GoalStiffness, floats([16384_f32; 3])),
+        particle_bulk(
+            "goals",
+            P::Velocity,
+            floats([[1_f32, 0., 0.], [0.; 3], [0.; 3]]),
+        ),
+    ];
+    let change = vec![
+        particle_bulk(
+            "goals",
+            P::GoalPosition,
+            floats([[4_f32 + 1. / 32., 0., 0.], [0.; 3], [-3., 0., 0.]]),
+        ),
+        particle_bulk(
+            "goals",
+            P::Flags,
+            ints([
+                [ParticleFlags::USE_VISCOSITY.bits(), 0],
+                [goal, 0],
+                [goal, goal],
+            ]),
+        ),
+    ];
+    let globals = AnimatedGlobals {
+        gravity_z: 0.,
+        ..Default::default()
+    };
+    let mut reader = write_test_input_frames(path, header, [(globals, start), (globals, change)]);
+    let state = initialize_io_state(&harness(), &mut reader).unwrap();
+    (state, reader)
+}
+
+fn check_moving_goals(mut next: impl FnMut() -> IoState) {
+    let state = next();
+    assert_close(
+        &view::<attribute::Velocity>(&state, "goals"),
+        &[[1., 0., 0.], [0.; 3], [0.; 3]],
+        "co-moving, released and newly assigned particles",
+    );
+    let held = next();
+    let velocities = view::<attribute::Velocity>(&held, "goals");
+    assert!(velocities[0][0] < 1.);
+    assert_eq!(velocities[1], [0.; 3]);
+    assert!(view::<attribute::Position>(&held, "goals")[2][0] > -4.);
+}
+
+#[test]
+fn cpu_interpolates_continuous_goals() {
+    let directory = TempDir::new().unwrap();
+    let (state, reader) = moving_goals(&directory.path().join("input.bin"));
+    let mut cpu = CpuState::new(0, state, reader).unwrap();
+    check_moving_goals(|| {
+        let (state, result) = cpu
+            .produce_next_state(
+                &harness(),
+                CpuRunParameters {
+                    max_time_step: 1. / 256.,
+                    adaptive_time_steps: false,
+                    store_bvh: false,
+                    store_grid: false,
+                },
+            )
+            .unwrap();
+        result.unwrap();
+        state
+    });
+}
+
+#[test]
+fn gpu_interpolates_continuous_goals() {
+    let directory = TempDir::new().unwrap();
+    let (state, reader) = moving_goals(&directory.path().join("input.bin"));
+    let device = GpuContext::available_gpus().into_iter().next().unwrap();
+    let mut gpu = GpuState::new(0, state, reader, device, &harness(), 1. / 256., None).unwrap();
+    check_moving_goals(|| {
+        let (state, result) = gpu
+            .produce_next_state(
+                &harness(),
+                GpuRunParameters {
+                    adaptive_time_steps: false,
+                    store_bvh: false,
+                    store_grid: false,
+                },
+            )
+            .unwrap();
+        result.unwrap();
+        state
+    });
+}

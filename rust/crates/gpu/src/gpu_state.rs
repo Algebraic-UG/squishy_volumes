@@ -373,6 +373,7 @@ impl GpuState {
                 indirect_grid_nodes,
 
                 particle_goals,
+                goal_motions: goal_motions(device, &frame_input, &goal_positions)?,
 
                 variable_particle_input,
 
@@ -411,6 +412,15 @@ impl GpuState {
             profile_data_csv_writer,
         })
     }
+}
+
+fn goal_motions(
+    device: &wgpu::Device,
+    frame_input: &FrameInput,
+    positions: &[[f32; 3]],
+) -> Result<Allocation, Error> {
+    let motions = frame_input.goal_motions(|i| positions[i].into())?;
+    Ok(allocate_goal_motions(device, &motions)?)
 }
 
 fn get_collider_input(
@@ -721,6 +731,11 @@ impl GpuState {
                 }
             }
         }
+        self.step_input.goal_motions = goal_motions(
+            self.gpu_context.device(),
+            &self.frame_input,
+            &self.goal_positions,
+        )?;
         self.animated_globals = pending_input.animated_globals;
         self.step_input.globals = pending_input.globals;
         self.step_input.collider_input = pending_input.next_collider_input;

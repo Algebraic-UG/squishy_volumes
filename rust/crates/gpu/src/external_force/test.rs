@@ -106,6 +106,7 @@ fn simple() {
 
     check(
         Settings {
+            frames_per_second: 24,
             workgroup_size,
             dispatch_limit,
         },
@@ -163,6 +164,7 @@ fn stiff_and_damped() {
     for damping in [0., 50., -100.] {
         check(
             Settings {
+                frames_per_second: 24,
                 workgroup_size: 64.try_into().unwrap(),
                 dispatch_limit: (u16::MAX as u32).try_into().unwrap(),
             },

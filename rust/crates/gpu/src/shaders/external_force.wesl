@@ -19,7 +19,7 @@
 import package::util::dispatch::get_global_index;
 import package::util::particle_flags::{HAS_GOAL, IS_ACTIVE};
 import package::util::animated_globals::AnimatedGlobals;
-import package::util::goal::Goal;
+import package::util::goal::{Goal, GoalMotion};
 import package::util::grid::PositionAndColliderBits;
 
 @group(0) @binding(0)
@@ -41,6 +41,12 @@ var<storage, read_write> particle_velocities: array<vec3f>;
 var<storage, read_write> particle_goals: array<Goal>;
 
 @group(0) @binding(6)
+var<storage, read_write> time: f32;
+
+@group(0) @binding(7)
+var<storage, read_write> goal_motions: array<GoalMotion>;
+
+@group(0) @binding(8)
 var<storage, read_write> status: atomic<u32>;
 
 override FRAMES_PER_SECOND: u32;
@@ -72,13 +78,19 @@ fn main(
     let pushed = velocity + time_step * vec3f(globals.gravity_x, globals.gravity_y, globals.gravity_z);
     let damping_factor = 1. + time_step * max(globals.damping, 0.);
 
-    if (flags & HAS_GOAL) == 0 {
+    var motion: GoalMotion;
+    if (flags & HAS_GOAL) != 0 && global_index < arrayLength(&goal_motions) {
+        motion = goal_motions[global_index];
+    }
+    if (flags & HAS_GOAL) == 0 || motion.released != 0 {
         particle_velocities[global_index] = pushed / damping_factor;
         return;
     }
 
     let goal = particle_goals[global_index];
-    let to_goal = goal.position - particle_positions_and_collider_bits[global_index].position;
+    let factor = (time + time_step) * f32(FRAMES_PER_SECOND);
+    let to_goal = goal.position - particle_positions_and_collider_bits[global_index].position
+        + factor * motion.displacement;
     let goal_stiffness = max(goal.stiffness, 0.);
     let pulled = pushed + to_goal * (time_step * goal_stiffness);
     let spring_factor = damping_factor + time_step * time_step * goal_stiffness;

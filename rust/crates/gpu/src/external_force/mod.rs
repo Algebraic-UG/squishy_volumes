@@ -21,6 +21,7 @@ mod test;
 
 use nalgebra::Vector4;
 use squishy_volumes_util::{AnimatedGlobals, ParticleFlags};
+use squishy_volumes_xpu::GoalMotion;
 use std::num::NonZeroU32;
 
 use super::*;
@@ -34,6 +35,7 @@ pub struct ExternalForce {
 
 #[derive(Clone, Copy)]
 pub struct Settings {
+    pub frames_per_second: u32,
     pub workgroup_size: NonZeroU32,
     pub dispatch_limit: NonZeroU32,
 }
@@ -41,6 +43,8 @@ pub struct Settings {
 pub struct Parameters;
 
 pub struct Input {
+    pub time: Allocation,
+    pub goal_motions: Allocation,
     pub time_step: Allocation,
     pub globals: Allocation,
     pub particle_flags: Allocation,
@@ -83,6 +87,8 @@ impl Input {
         let particle_goals = Allocation::new(device, "particle_goals", particle_goals)?;
 
         Ok(Self {
+            time: Allocation::new(device, "time", &[0_f32])?,
+            goal_motions: allocate_goal_motions(device, &[])?,
             time_step,
             globals,
             particle_flags,
@@ -104,6 +110,7 @@ impl PipelinePart for ExternalForce {
     fn new(
         context: &mut GpuContext,
         Settings {
+            frames_per_second,
             workgroup_size,
             dispatch_limit,
         }: Settings,
@@ -120,9 +127,11 @@ impl PipelinePart for ExternalForce {
                     (PositionAndColliderBits::MIN_BINDING_SIZE, false), // particle_positions_and_collider_bits
                     (Vector4::<f32>::MIN_BINDING_SIZE, false),          // particle_velocities
                     (Goal::MIN_BINDING_SIZE, false),                    // particle_goals
+                    (f32::MIN_BINDING_SIZE, false),
+                    (GoalMotion::MIN_BINDING_SIZE, false),
                 ],
                 immediate_size: 0,
-                constants: []
+                constants: [("FRAMES_PER_SECOND", frames_per_second as f64)]
             }
         );
 
@@ -138,6 +147,8 @@ impl PipelinePart for ExternalForce {
         context: &mut GpuContext,
         encoder: &mut CommandEncoder,
         Input {
+            time,
+            goal_motions,
             time_step,
             globals,
             particle_flags,
@@ -165,6 +176,8 @@ impl PipelinePart for ExternalForce {
                     particle_positions_and_collider_bits.binding(),
                     particle_velocities.binding(),
                     particle_goals.binding(),
+                    time.binding(),
+                    goal_motions.binding(),
                 ],
             )
             .dispatch_workgroups(x, y, z);
