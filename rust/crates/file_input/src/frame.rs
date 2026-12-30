@@ -41,14 +41,14 @@ pub enum BulkAttribute {
 }
 
 impl BulkAttribute {
-    fn elem_count(&self) -> usize {
+    pub fn elem_count(&self) -> usize {
         match self {
             Self::Particles(inner) => inner.elem_count(),
             Self::Collider(inner) => inner.elem_count(),
         }
     }
 
-    fn data_type(&self) -> &'static str {
+    pub fn data_type(&self) -> &'static str {
         match self {
             Self::Particles(
                 FrameBulkParticles::Flags

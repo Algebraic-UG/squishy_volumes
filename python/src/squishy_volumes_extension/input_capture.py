@@ -170,6 +170,19 @@ def _record_bulk(*, sim_input_handle: SimulationInputHandle, meta: dict, bulk):
         raise RuntimeError(f"{bulk.dtype} input bulk not handled yet")
 
 
+def _check_attribute_type(obj, expected: input_attributes.InputAttribute):
+    found = obj.data.attributes[expected.name]
+    if (found.data_type, found.domain) != (
+        expected.blender_data_type,
+        expected.blender_domain,
+    ):
+        raise InvalidInput(
+            f"{expected.name} of {obj.name} is a {found.data_type} attribute "
+            f"on the {found.domain} domain, "
+            f"but has to be {expected.blender_data_type} on {expected.blender_domain}."
+        )
+
+
 def _record_attributes(
     *,
     sim_input_handle: SimulationInputHandle,
@@ -181,6 +194,7 @@ def _record_attributes(
     for attribute in attributes:
         if attribute.name not in mesh.attributes:
             continue
+        _check_attribute_type(obj, attribute)
         _record_bulk(
             sim_input_handle=sim_input_handle,
             meta=_bulk_meta(obj, input_type, attribute.key),
@@ -201,13 +215,8 @@ def _record_flags(*, sim_input_handle: SimulationInputHandle, obj, input_type: s
             f"{obj.name} has the attribute {found[0]}, "
             f"but needs both {' and '.join(names)}."
         )
-    for name in names:
-        attribute = attributes[name]
-        if attribute.data_type != "INT" or attribute.domain != "POINT":
-            raise InvalidInput(
-                f"{name} of {obj.name} is a {attribute.data_type} attribute "
-                f"on the {attribute.domain} domain, but has to be INT on POINT."
-            )
+    for attribute in input_attributes.FLAG_ATTRIBUTES:
+        _check_attribute_type(obj, attribute)
 
     _record_bulk(
         sim_input_handle=sim_input_handle,

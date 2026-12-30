@@ -27,7 +27,7 @@ use squishy_volumes_util::{
     attribute::{Key, Trait, Visitor},
 };
 
-use squishy_volumes_file_input::{FrameBulkCollider, FrameBulkParticles};
+use squishy_volumes_file_input::{BulkAttribute, FrameBulkCollider, FrameBulkParticles};
 
 const UPDATE_ENV_VAR: &str = "SQUISHY_VOLUMES_UPDATE_GOLDEN";
 
@@ -105,10 +105,27 @@ struct InputAttribute {
     constant: String,
     key: String,
     name: String,
+    blender_data_type: &'static str,
+    blender_domain: &'static str,
+}
+
+fn blender_data_type(attribute: BulkAttribute) -> &'static str {
+    match (attribute.data_type(), attribute.elem_count()) {
+        ("int", 1) => "INT",
+        ("float", 1) => "FLOAT",
+        ("float", 3) => "FLOAT_VECTOR",
+        ("float", 16) => "FLOAT4X4",
+        unsupported => panic!("no Blender data type for {unsupported:?}"),
+    }
 }
 
 impl InputAttribute {
-    fn new(prefix: &str, key: String) -> Self {
+    fn new(
+        prefix: &str,
+        key: String,
+        attribute: BulkAttribute,
+        blender_domain: &'static str,
+    ) -> Self {
         let snake_case = screaming_snake_case(&key);
         let name = format!("sv_{}", snake_case.to_ascii_lowercase());
         let constant = format!("{prefix}{snake_case}");
@@ -116,13 +133,15 @@ impl InputAttribute {
             constant,
             key,
             name,
+            blender_data_type: blender_data_type(attribute),
+            blender_domain,
         }
     }
 
     fn render(&self) -> String {
         format!(
-            "{} = InputAttribute(\n    key=\"{}\",\n    name=\"{}\",\n)\n",
-            self.constant, self.key, self.name
+            "{} = InputAttribute(\n    key=\"{}\",\n    name=\"{}\",\n    blender_data_type=\"{}\",\n    blender_domain=\"{}\",\n)\n",
+            self.constant, self.key, self.name, self.blender_data_type, self.blender_domain
         )
     }
 }
@@ -130,7 +149,14 @@ impl InputAttribute {
 fn particle_attributes() -> Vec<InputAttribute> {
     FrameBulkParticles::iter()
         .filter(|variant| *variant != FrameBulkParticles::Flags)
-        .map(|variant| InputAttribute::new("PARTICLE_", format!("{variant:?}")))
+        .map(|variant| {
+            InputAttribute::new(
+                "PARTICLE_",
+                format!("{variant:?}"),
+                BulkAttribute::Particles(variant),
+                "POINT",
+            )
+        })
         .collect()
 }
 
@@ -139,6 +165,8 @@ fn particle_flag_attributes() -> [InputAttribute; 2] {
         constant: constant.to_string(),
         key: format!("{:?}", FrameBulkParticles::Flags),
         name: name.to_string(),
+        blender_data_type: "INT",
+        blender_domain: "POINT",
     };
     [
         flag_attribute("PARTICLE_MASK", "sv_mask"),
@@ -149,7 +177,18 @@ fn particle_flag_attributes() -> [InputAttribute; 2] {
 fn collider_attributes() -> Vec<InputAttribute> {
     FrameBulkCollider::iter()
         .filter(|variant| *variant != FrameBulkCollider::Triangles)
-        .map(|variant| InputAttribute::new("COLLIDER_", format!("{variant:?}")))
+        .map(|variant| {
+            let blender_domain = match variant {
+                FrameBulkCollider::Position => "POINT",
+                FrameBulkCollider::Triangles | FrameBulkCollider::Friction => "FACE",
+            };
+            InputAttribute::new(
+                "COLLIDER_",
+                format!("{variant:?}"),
+                BulkAttribute::Collider(variant),
+                blender_domain,
+            )
+        })
         .collect()
 }
 
@@ -163,7 +202,15 @@ fn render_tuple(name: &str, attributes: &[InputAttribute]) -> String {
 }
 
 fn render_input_attributes() -> String {
-    let mut body = named_tuple_class("InputAttribute", &[("key", "str"), ("name", "str")]);
+    let mut body = named_tuple_class(
+        "InputAttribute",
+        &[
+            ("key", "str"),
+            ("name", "str"),
+            ("blender_data_type", "str"),
+            ("blender_domain", "str"),
+        ],
+    );
     let particles = particle_attributes();
     let particle_flags = particle_flag_attributes();
     let colliders = collider_attributes();
