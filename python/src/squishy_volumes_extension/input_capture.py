@@ -28,7 +28,7 @@ from .properties import (
     INPUT_TYPE_COLLIDER,
     INPUT_TYPE_PARTICLES,
     PARTICLE_ATTRIBUTE_MAPPING,
-    get_input_objects_with_uuid,
+    get_input_objects,
 )
 
 REMOVE_DEGENERATE_TRIANGLES = "Remove Degenerate Triangles"
@@ -61,7 +61,7 @@ def create_input_header(sim_props):
     objects = {}
 
     collider_inputs = 0
-    for input_obj in get_input_objects_with_uuid(sim_props.uuid):
+    for input_obj in get_input_objects(sim_props.id_data):
         evaluated_obj = input_obj.evaluated_get(depsgraph)
 
         mesh = evaluated_obj.evaluated_get(depsgraph).data
@@ -248,7 +248,7 @@ def capture_input_frame(
     depsgraph = bpy.context.evaluated_depsgraph_get()
     depsgraph.update()
 
-    for input_obj in get_input_objects_with_uuid(sim_props.uuid):
+    for input_obj in get_input_objects(sim_props.id_data):
         evaluated_obj = input_obj.evaluated_get(depsgraph)
         mesh = evaluated_obj.data
         input_type = input_obj.squishy_volumes.input_type

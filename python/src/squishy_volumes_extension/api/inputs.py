@@ -32,7 +32,7 @@ from ..properties import (
     INPUT_TYPE_PARTICLES,
     PARTICLE_ATTRIBUTE_MAPPING,
     get_output_cache_files,
-    get_simulation_objects,
+    get_simulation_of_input,
 )
 from ..util import copy_simple_property_group
 from .cache_files import output_cache_file
@@ -71,12 +71,7 @@ def input_problem(obj: bpy.types.Object) -> str | None:
 
 
 def is_input(obj: bpy.types.Object) -> bool:
-    uuid = obj.squishy_volumes.uuid
-    return any(
-        sim_obj.squishy_volumes.uuid == uuid
-        for sim_obj in get_simulation_objects()
-        if uuid and sim_obj != obj
-    )
+    return get_simulation_of_input(obj) is not None
 
 
 def add_input(
@@ -95,7 +90,7 @@ def add_input(
     input_props = obj.squishy_volumes
     input_props.input_type = input_type
     input_props.add_default_generation = default_generation
-    input_props.uuid = sim_obj.squishy_volumes.uuid
+    input_props.simulation = sim_obj
 
     if default_generation:
         _add_default_generation(sim_obj, obj)
@@ -143,7 +138,7 @@ def add_skin(obj: bpy.types.Object, input_obj: bpy.types.Object) -> bpy.types.Mo
 
 
 def remove_input(obj: bpy.types.Object):
-    obj.squishy_volumes.uuid = ""
+    obj.squishy_volumes.simulation = None
 
 
 def output_objects(
@@ -161,7 +156,7 @@ def output_modifiers(
         modifier
         for modifier in obj.modifiers
         if modifier.type == "MESH_SEQUENCE_CACHE"
-        and modifier.cache_file in get_output_cache_files(sim_obj.squishy_volumes.uuid)
+        and modifier.cache_file in get_output_cache_files(sim_obj)
         and modifier.object_path == _output_path(input_obj)
     ]
 

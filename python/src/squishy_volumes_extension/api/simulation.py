@@ -16,12 +16,11 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import uuid
 from contextlib import suppress
 
 import bpy
 
-from ..bridge import SimulationHandle
+from ..bridge import SimulationHandle, is_usable_simulation
 from ..cache_paths import normalize_directory, simulation_input_exists
 from ..capture_markers import (
     range_to_record,
@@ -33,13 +32,18 @@ from ..get_preferences import get_default_cache_location, get_default_compute_de
 from ..properties import (
     OUTPUT_STILL,
     PER_SIMULATION_PROPERTIES,
-    get_input_objects_with_uuid,
+    get_input_objects,
     get_simulation_objects,
     make_unique,
     stored_range,
 )
 from ..util import copy_simple_property_group
-from .cache_files import new_cache_file, output_cache_file, update_frame_driver
+from .cache_files import (
+    new_cache_file,
+    output_cache_file,
+    register_cache_file,
+    update_frame_driver,
+)
 from .inputs import load_output, output_modifiers, output_objects
 from .tools import require_editable
 
@@ -48,23 +52,16 @@ def simulations() -> list[bpy.types.Object]:
     return get_simulation_objects()
 
 
-def find_simulation(simulation_uuid: str) -> bpy.types.Object:
-    candidates = [
-        sim_obj
-        for sim_obj in simulations()
-        if sim_obj.squishy_volumes.uuid == simulation_uuid
-    ]
-    if len(candidates) != 1:
-        raise SimulationNotFound(
-            f"Expected one simulation with UUID '{simulation_uuid}', "
-            f"found {len(candidates)}"
-        )
-    return candidates[0]
+def find_simulation(session_uid: int) -> bpy.types.Object:
+    for sim_obj in simulations():
+        if sim_obj.session_uid == session_uid:
+            return sim_obj
+    raise SimulationNotFound(f"There is no simulation with session UID {session_uid}")
 
 
 def find_simulation_by_name(name: str) -> bpy.types.Object:
     sim_obj = bpy.data.objects.get(name)
-    if sim_obj is None or not sim_obj.squishy_volumes.is_simulation:
+    if sim_obj is None or not is_usable_simulation(sim_obj):
         raise SimulationNotFound(f"There is no simulation named '{name}'")
     return sim_obj
 
@@ -79,15 +76,14 @@ def add_simulation(
     directory = _unused_directory(
         get_default_cache_location() if directory is None else directory
     )
-    simulation_uuid = str(uuid.uuid4())
-    new_cache_file(directory, simulation_uuid, scene.frame_start)
+    cache_file = new_cache_file(directory, scene.frame_start)
 
     sim_obj = _new_simulation_object(name)
     _collection_for_new_objects(scene).objects.link(sim_obj)
     _hide_in_view_layers(scene, sim_obj)
     sim_props = sim_obj.squishy_volumes
     sim_props.is_simulation = True
-    sim_props.uuid = simulation_uuid
+    register_cache_file(sim_obj, cache_file)
     sim_props.compute_device = get_default_compute_device()
     sim_props.directory = directory
     set_capture_range(scene, sim_obj, scene.frame_start, scene.frame_start)
@@ -124,19 +120,19 @@ def remove_simulation(
     for input_obj in inputs:
         require_editable(input_obj)
     for input_obj in inputs:
-        input_obj.squishy_volumes.uuid = ""
+        input_obj.squishy_volumes.simulation = None
     remove_capture_markers_if_enabled(scene, sim_obj)
     bpy.data.objects.remove(sim_obj)
 
 
 def input_objects(sim_obj: bpy.types.Object) -> list[bpy.types.Object]:
-    return get_input_objects_with_uuid(sim_obj.squishy_volumes.uuid)
+    return get_input_objects(sim_obj)
 
 
 def reload(sim_obj: bpy.types.Object):
     sim_props = sim_obj.squishy_volumes
     sim_handle = SimulationHandle.load(
-        uuid=sim_props.uuid, directory=sim_props.directory
+        session_uid=sim_obj.session_uid, directory=sim_props.directory
     )
     update_frame_driver(sim_props, sim_handle.capture_start_frame())
 
@@ -145,7 +141,7 @@ def reload_all() -> list[bpy.types.Object]:
     unloaded = [
         sim_obj
         for sim_obj in simulations()
-        if not SimulationHandle.exists(uuid=sim_obj.squishy_volumes.uuid)
+        if not SimulationHandle.exists(session_uid=sim_obj.session_uid)
         and simulation_input_exists(sim_obj.squishy_volumes.directory)
     ]
     for sim_obj in unloaded:
@@ -200,7 +196,7 @@ def _require_editable_collections(input_obj: bpy.types.Object):
 
 def _copy_input_object(input_obj: bpy.types.Object, clone: bpy.types.Object):
     copy = _copy_object(input_obj)
-    copy.squishy_volumes.uuid = clone.squishy_volumes.uuid
+    copy.squishy_volumes.simulation = clone
     return copy
 
 

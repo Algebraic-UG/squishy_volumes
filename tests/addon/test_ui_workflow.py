@@ -41,10 +41,6 @@ def add_camera() -> bpy.types.Object:
     return camera
 
 
-def uuid_of(sim_obj: bpy.types.Object) -> str:
-    return sim_obj.squishy_volumes.uuid
-
-
 def add_simulation(name: str) -> bpy.types.Object:
     bpy.ops.scene.squishy_volumes_add_simulation(sim_name=name)
     sim_obj = bpy.context.scene.squishy_volumes.selected_simulation
@@ -63,7 +59,7 @@ def add_inputs(sim_obj: bpy.types.Object, *objects_and_types):
         obj.select_set(True)
         inputs.append({**new_input_item(obj.name), "input_type": input_type})
     result = bpy.ops.scene.squishy_volumes_add_input_objects(
-        uuid=uuid_of(sim_obj), inputs=inputs
+        session_uid=sim_obj.session_uid, inputs=inputs
     )
     assert result == {"FINISHED"}, result
 
@@ -71,20 +67,24 @@ def add_inputs(sim_obj: bpy.types.Object, *objects_and_types):
 def record_and_bake(sim_obj: bpy.types.Object, frames: int) -> int:
     sim_obj.squishy_volumes.bake_frames = frames
     bpy.ops.scene.squishy_volumes_record_input_to_cache(
-        uuid=uuid_of(sim_obj), start_baking=True
+        session_uid=sim_obj.session_uid, start_baking=True
     )
     return api().wait_until_baked(sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
 
 
 def bake_from_latest(sim_obj: bpy.types.Object, frames: int) -> int:
     sim_obj.squishy_volumes.bake_frames = frames
-    bpy.ops.scene.squishy_volumes_bake_start_from_latest(uuid=uuid_of(sim_obj))
+    bpy.ops.scene.squishy_volumes_bake_start_from_latest(
+        session_uid=sim_obj.session_uid
+    )
     return api().wait_until_baked(sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
 
 
 def rebake_from(sim_obj: bpy.types.Object, scene_frame: int) -> int:
     bpy.context.scene.frame_set(scene_frame)
-    bpy.ops.scene.squishy_volumes_bake_start_from_loaded(uuid=uuid_of(sim_obj))
+    bpy.ops.scene.squishy_volumes_bake_start_from_loaded(
+        session_uid=sim_obj.session_uid
+    )
     return api().wait_until_baked(sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
 
 
@@ -220,11 +220,13 @@ class RemoveAlongTheWayTest(UiWorkflowTestCase):
         ball = add_primitive(bpy.ops.mesh.primitive_ico_sphere_add, "Ball")
         add_inputs(kept, (ball, api().PARTICLES))
 
-        result = bpy.ops.scene.squishy_volumes_remove_simulation(uuid=uuid_of(doomed))
+        result = bpy.ops.scene.squishy_volumes_remove_simulation(
+            session_uid=doomed.session_uid
+        )
 
         self.assertEqual(result, {"FINISHED"})
         self.assertEqual(simulation_objects(), [kept])
-        self.assertEqual(self.cube.squishy_volumes.uuid, "")
+        self.assertIsNone(self.cube.squishy_volumes.simulation)
         self.assertEqual(
             {marker.name for marker in bpy.context.scene.timeline_markers}, {"Kept"}
         )

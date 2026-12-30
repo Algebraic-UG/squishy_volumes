@@ -126,7 +126,7 @@ class RecordInputTest(RecordTestCase):
         sim_props.bake_frames = 2
         sim_props.compute_device = device()
         bpy.ops.scene.squishy_volumes_record_input_to_cache(
-            uuid=sim_props.uuid, start_baking=True
+            session_uid=sim_props.id_data.session_uid, start_baking=True
         )
         api().wait_until_baked(self.sim_obj, timeout_sec=300)
         self.assertEqual(simulation_handle(self.sim_obj).available_frames(), 2)
@@ -221,7 +221,7 @@ class RecordErrorTest(RecordTestCase):
 
                 with self.assertRaises(RuntimeError) as raised:
                     bpy.ops.scene.squishy_volumes_record_input_to_cache(
-                        uuid=self.sim_obj.squishy_volumes.uuid
+                        session_uid=self.sim_obj.session_uid
                     )
                 attributes.remove(density)
 
@@ -335,7 +335,7 @@ class UnsavedFileRecordTest(AddonTestCase):
 class RecordOperatorTest(RecordTestCase):
     def test_records_without_a_window(self):
         bpy.ops.scene.squishy_volumes_record_input_to_cache(
-            uuid=self.sim_obj.squishy_volumes.uuid
+            session_uid=self.sim_obj.session_uid
         )
 
         self.assertIsNotNone(simulation_handle(self.sim_obj))
@@ -346,5 +346,5 @@ class RecordOperatorTest(RecordTestCase):
 
         with self.assertRaisesRegex(RuntimeError, self.cube.name):
             bpy.ops.scene.squishy_volumes_record_input_to_cache(
-                uuid=self.sim_obj.squishy_volumes.uuid
+                session_uid=self.sim_obj.session_uid
             )

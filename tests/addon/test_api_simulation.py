@@ -37,7 +37,6 @@ class AddSimulationTest(AddonTestCase):
 
         self.assertEqual(sim_obj.name, "Jelly")
         self.assertTrue(sim_obj.squishy_volumes.is_simulation)
-        self.assertNotEqual(sim_obj.squishy_volumes.uuid, "")
         self.assertEqual(api().simulations(), [sim_obj])
 
     def test_is_hidden_in_every_view_layer_that_contains_it(self):
@@ -98,27 +97,26 @@ class AddSimulationTest(AddonTestCase):
 
         self.assertFalse(cache_directory(sim_obj).exists())
 
-    def test_two_simulations_get_different_uuids_and_directories(self):
+    def test_two_simulations_get_different_directories(self):
         first = api().add_simulation()
         second = api().add_simulation()
 
-        self.assertNotEqual(first.squishy_volumes.uuid, second.squishy_volumes.uuid)
         self.assertNotEqual(
             first.squishy_volumes.directory, second.squishy_volumes.directory
         )
 
 
 class FindSimulationTest(AddonTestCase):
-    def test_finds_by_uuid(self):
+    def test_finds_by_session_uid(self):
         sim_obj = api().add_simulation()
 
-        self.assertEqual(api().find_simulation(sim_obj.squishy_volumes.uuid), sim_obj)
+        self.assertEqual(api().find_simulation(sim_obj.session_uid), sim_obj)
 
-    def test_unknown_uuid_raises(self):
+    def test_unknown_session_uid_raises(self):
         api().add_simulation()
 
         with self.assertRaises(api().SimulationNotFound):
-            api().find_simulation("not a simulation")
+            api().find_simulation(0)
 
 
 class ApiErrorsTest(AddonTestCase):
@@ -168,9 +166,6 @@ class CloneSimulationTest(AddonTestCase):
     def test_gets_its_own_identity_and_cache(self):
         clone = api().clone_simulation(self.source)
 
-        self.assertNotEqual(
-            clone.squishy_volumes.uuid, self.source.squishy_volumes.uuid
-        )
         self.assertNotEqual(
             clone.squishy_volumes.directory, self.source.squishy_volumes.directory
         )
@@ -232,7 +227,7 @@ class RemoveSimulationTest(AddonTestCase):
         api().remove_simulation(sim_obj)
 
         self.assertEqual(api().simulations(), [])
-        self.assertEqual(input_obj.squishy_volumes.uuid, "")
+        self.assertIsNone(input_obj.squishy_volumes.simulation)
         self.assertEqual(len(bpy.context.scene.timeline_markers), 0)
 
 
@@ -275,17 +270,17 @@ class SimulationOperatorTest(AddonTestCase):
     def test_clone_selects_the_clone(self):
         source = api().add_simulation("Source")
 
-        bpy.ops.scene.squishy_volumes_clone_simulation(uuid=source.squishy_volumes.uuid)
+        bpy.ops.scene.squishy_volumes_clone_simulation(session_uid=source.session_uid)
 
         [clone] = [sim_obj for sim_obj in api().simulations() if sim_obj != source]
         self.assertEqual(bpy.context.scene.squishy_volumes.selected_simulation, clone)
 
     def test_errors_raise_in_scripts(self):
-        with self.assertRaisesRegex(RuntimeError, "not a simulation"):
-            bpy.ops.scene.squishy_volumes_remove_simulation(uuid="not a simulation")
+        with self.assertRaisesRegex(RuntimeError, "no simulation"):
+            bpy.ops.scene.squishy_volumes_remove_simulation(session_uid=0)
 
     def test_reload_error_raises_in_scripts(self):
         sim_obj = api().add_simulation()
 
         with self.assertRaises(RuntimeError):
-            bpy.ops.scene.squishy_volumes_reload(uuid=sim_obj.squishy_volumes.uuid)
+            bpy.ops.scene.squishy_volumes_reload(session_uid=sim_obj.session_uid)

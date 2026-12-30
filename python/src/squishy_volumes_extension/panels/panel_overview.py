@@ -109,17 +109,17 @@ class SCENE_PT_Squishy_Volumes_Overview(bpy.types.Panel):
         for sim_obj in get_simulation_objects():
             sim_props = sim_obj.squishy_volumes
             (header, body) = layout.panel(
-                sim_props.uuid,
+                sim_obj.name,
                 default_closed=not simulation_input_exists(sim_props.directory),
             )
-            sim_handle = SimulationHandle.get(uuid=sim_props.uuid)
+            sim_handle = SimulationHandle.get(session_uid=sim_obj.session_uid)
             if sim_handle is not None and sim_handle.last_error is not None:
                 col = header.column()
                 col.alert = True
                 col.label(text=f"{sim_obj.name}: Message")
                 header.operator(
                     SCENE_OT_Squishy_Volumes_Show_Message.bl_idname
-                ).uuid = sim_props.uuid
+                ).session_uid = sim_obj.session_uid
             else:
                 progress_text = f"{sim_obj.name}: "
                 factor = 0.0
@@ -153,10 +153,6 @@ class SCENE_PT_Squishy_Volumes_Overview(bpy.types.Panel):
                 body.prop(sim_obj, "name")
                 body.prop(sim_props, "directory")
 
-                col = body.column()
-                col.enabled = False
-                col.prop(sim_props, "uuid")
-
                 if sim_handle is not None and sim_handle.poll_info is not None:
                     current = u64_to_giga_f32(
                         sim_handle.poll_info["current_bytes_on_disk"]
@@ -174,15 +170,15 @@ class SCENE_PT_Squishy_Volumes_Overview(bpy.types.Panel):
                     row.operator(
                         SCENE_OT_Squishy_Volumes_Reload.bl_idname,
                         icon="FILE_CACHE",
-                    ).uuid = sim_props.uuid
+                    ).session_uid = sim_obj.session_uid
                 row.operator(
                     SCENE_OT_Squishy_Volumes_Clone_Simulation.bl_idname,
                     icon="DUPLICATE",
-                ).uuid = sim_props.uuid
+                ).session_uid = sim_obj.session_uid
                 row.operator(
                     SCENE_OT_Squishy_Volumes_Remove_Simulation.bl_idname,
                     icon="TRASH",
-                ).uuid = sim_props.uuid
+                ).session_uid = sim_obj.session_uid
 
                 if sim_handle is None:
                     continue

@@ -67,28 +67,24 @@ def draw_degenerate_triangle_fix(layout: bpy.types.UILayout, collider_name: str)
         layout.prop(toggle, "value", text=REMOVE_DEGENERATE_TRIANGLES)
 
 
-def popup_title(uuid: str) -> str:
-    sim_objs = [
-        obj
-        for obj in get_simulation_objects()
-        if uuid and obj.squishy_volumes.uuid == uuid
-    ]
-    if len(sim_objs) != 1:
-        return "Squishy Volumes"
-    return f"Squishy Volumes: {sim_objs[0].name}"
+def popup_title(session_uid: int) -> str:
+    for sim_obj in get_simulation_objects():
+        if sim_obj.session_uid == session_uid:
+            return f"Squishy Volumes: {sim_obj.name}"
+    return "Squishy Volumes"
 
 
 class SCENE_OT_Squishy_Volumes_Popup(bpy.types.Operator):
     bl_idname = "scene.squishy_volumes_popup"
     bl_label = "Squishy Volumes Message"
 
-    uuid: bpy.props.StringProperty()
+    session_uid: bpy.props.IntProperty()
     message: bpy.props.StringProperty()
     fixing_preference: bpy.props.StringProperty(options={"SKIP_SAVE"})
     degenerate_triangle_collider: bpy.props.StringProperty(options={"SKIP_SAVE"})
 
     def execute(self, context):
-        sim = SimulationHandle.get(uuid=self.uuid)
+        sim = SimulationHandle.get(session_uid=self.session_uid)
         if sim is None:
             return {"FINISHED"}
 
@@ -101,8 +97,8 @@ class SCENE_OT_Squishy_Volumes_Popup(bpy.types.Operator):
         return {"FINISHED"}
 
     def invoke(self, context, event):
-        title = popup_title(self.uuid)
-        if SimulationHandle.exists(uuid=self.uuid):
+        title = popup_title(self.session_uid)
+        if SimulationHandle.exists(session_uid=self.session_uid):
             return context.window_manager.invoke_props_dialog(
                 self,
                 title=title,
@@ -140,7 +136,7 @@ register_popup, unregister_popup = class_registration(classes)
 
 
 def popup(
-    uuid: str,
+    session_uid: int,
     message: str,
     fixing_preference: str = "",
     degenerate_triangle_collider: str = "",
@@ -149,19 +145,19 @@ def popup(
         return
     bpy.ops.scene.squishy_volumes_popup(
         "INVOKE_DEFAULT",
-        uuid=uuid,
+        session_uid=session_uid,
         message=message,
         fixing_preference=fixing_preference,
         degenerate_triangle_collider=degenerate_triangle_collider,
     )
 
 
-def show_message(uuid: str, message: str, fixing_preference: str = ""):
-    sim = SimulationHandle.get(uuid=uuid)
+def show_message(session_uid: int, message: str, fixing_preference: str = ""):
+    sim = SimulationHandle.get(session_uid=session_uid)
     if sim is not None:
         message = f"""{message}
 (Please 'Clear Message' to print to 'Info')"""
         if sim.last_error == message:
             return
         sim.last_error = message
-    popup(uuid, message, fixing_preference)
+    popup(session_uid, message, fixing_preference)

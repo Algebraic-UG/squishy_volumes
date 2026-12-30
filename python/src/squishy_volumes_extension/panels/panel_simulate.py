@@ -36,9 +36,8 @@ from ..operators.simulate import (
 from ..properties import (
     Squishy_Volumes_Properties_Simulation,
     capture_frame_count,
-    get_input_objects_with_uuid,
+    get_input_objects,
     get_selected_simulation_object,
-    get_selected_simulation_uuid,
 )
 from ..registration import class_registration
 
@@ -71,7 +70,7 @@ def draw_capture_markers(
         layout.operator(
             SCENE_OT_Squishy_Volumes_Fix_Capture_Markers.bl_idname,
             icon="MARKER_HLT",
-        ).uuid = sim_obj.squishy_volumes.uuid
+        ).session_uid = sim_obj.session_uid
         return
 
     start, end = markers
@@ -95,9 +94,10 @@ class SCENE_PT_Squishy_Volumes_Simulate(bpy.types.Panel):
     def poll(cls, context):
         if context.mode != "OBJECT" or first_run_setup_pending(get_preferences()):
             return False
-        uuid = get_selected_simulation_uuid(context.scene)
-        return uuid is not None and (
-            SimulationHandle.exists(uuid=uuid) or get_input_objects_with_uuid(uuid)
+        sim_obj = get_selected_simulation_object(context.scene)
+        return sim_obj is not None and (
+            SimulationHandle.exists(session_uid=sim_obj.session_uid)
+            or bool(get_input_objects(sim_obj))
         )
 
     def draw(self, context):
@@ -114,7 +114,7 @@ class SCENE_PT_Squishy_Volumes_Simulate(bpy.types.Panel):
             icon="FILE_CACHE",
             text=SCENE_OT_Squishy_Volumes_Record_Input_To_Cache.bl_label + " & Pause",
         )
-        record_op.uuid = sim_props.uuid
+        record_op.session_uid = sim_obj.session_uid
         record_op.start_baking = False
 
         self.layout.separator()
@@ -125,12 +125,12 @@ class SCENE_PT_Squishy_Volumes_Simulate(bpy.types.Panel):
             text=SCENE_OT_Squishy_Volumes_Record_Input_To_Cache.bl_label
             + " & Bake Simulation",
         )
-        record_and_bake_op.uuid = sim_props.uuid
+        record_and_bake_op.session_uid = sim_obj.session_uid
         record_and_bake_op.start_baking = True
 
         self.layout.separator()
 
-        sim_handle = SimulationHandle.get(uuid=sim_props.uuid)
+        sim_handle = SimulationHandle.get(session_uid=sim_obj.session_uid)
         if sim_handle is None:
             return
 
@@ -147,19 +147,19 @@ class SCENE_PT_Squishy_Volumes_Simulate(bpy.types.Panel):
         row.operator(
             SCENE_OT_Squishy_Volumes_Bake_Start_From_Latest.bl_idname,
             icon="PHYSICS",
-        ).uuid = sim_props.uuid
+        ).session_uid = sim_obj.session_uid
         loaded_frame = rebake_frame(sim_handle, sim_props, context.scene)
         if loaded_frame is not None:
             row.operator(
                 SCENE_OT_Squishy_Volumes_Bake_Start_From_Loaded.bl_idname,
                 text=f"Rebake from #{loaded_frame}",
                 icon="PHYSICS",
-            ).uuid = sim_props.uuid
+            ).session_uid = sim_obj.session_uid
 
         bake_box.operator(
             SCENE_OT_Squishy_Volumes_Bake_Pause.bl_idname,
             icon="CANCEL",
-        ).uuid = sim_props.uuid
+        ).session_uid = sim_obj.session_uid
 
         if sim_handle.poll_info is not None:
             for info in sim_handle.poll_info["progress"]:

@@ -19,7 +19,7 @@
 
 import bpy
 
-from ..bridge import SimulationHandle
+from ..bridge import SimulationHandle, is_local
 from ..cache_paths import simulation_input_exists
 from .object_input import *
 from .object_simulation import *
@@ -49,14 +49,8 @@ def add_fields_from(source_cls, prefix=""):
 # only one set of the fields is valid for use, depending on the is_simulation
 @add_fields_from(Squishy_Volumes_Properties_Simulation)
 @add_fields_from(Squishy_Volumes_Properties_Input)
+@add_fields_from(Squishy_Volumes_Properties_Input_Options)
 class Squishy_Volumes_Properties(bpy.types.PropertyGroup):
-    uuid: bpy.props.StringProperty(
-        name="UUID",
-        description="Reference to the Simulation.",
-        default="",
-        options=set(),
-    )
-
     is_simulation: bpy.props.BoolProperty(
         name="Is Simulation",
         description="Whether this object is a Squishy Volumes simulation object.",
@@ -65,22 +59,34 @@ class Squishy_Volumes_Properties(bpy.types.PropertyGroup):
     )
 
 
-def get_input_objects() -> list[bpy.types.Object]:
+def get_input_objects(sim_obj: bpy.types.Object) -> list[bpy.types.Object]:
     return [
-        obj
-        for obj in bpy.data.objects
-        if obj.squishy_volumes.uuid != "" and not obj.squishy_volumes.is_simulation
+        obj for obj in bpy.data.objects if obj.squishy_volumes.simulation == sim_obj
     ]
 
 
-def get_input_objects_with_uuid(uuid: str) -> list[bpy.types.Object]:
-    return [obj for obj in get_input_objects() if obj.squishy_volumes.uuid == uuid]
+def get_simulation_of_input(obj: bpy.types.Object) -> bpy.types.Object | None:
+    sim_obj = obj.squishy_volumes.simulation
+    if sim_obj is None or not is_usable_simulation(sim_obj):
+        return None
+    return sim_obj
+
+
+def clear_references_to_deleted_simulations():
+    for obj in bpy.data.objects:
+        sim_obj = obj.squishy_volumes.simulation
+        if sim_obj is not None and is_local(obj) and _is_deleted(sim_obj):
+            obj.squishy_volumes.simulation = None
+
+
+def _is_deleted(obj: bpy.types.Object) -> bool:
+    return is_local(obj) and not obj.users_scene and not obj.users_collection
 
 
 def unloaded_simulations(context):
     return [
         obj
         for obj in get_simulation_objects()
-        if not SimulationHandle.exists(uuid=obj.squishy_volumes.uuid)
+        if not SimulationHandle.exists(session_uid=obj.session_uid)
         and simulation_input_exists(obj.squishy_volumes.directory)
     ]

@@ -238,7 +238,7 @@ class RebakeFromShownFrameTest(BakeTestCase):
     def rebake_from_scene_frame(self, sim_obj: bpy.types.Object, scene_frame: int):
         bpy.context.scene.frame_set(scene_frame)
         bpy.ops.scene.squishy_volumes_bake_start_from_loaded(
-            uuid=sim_obj.squishy_volumes.uuid
+            session_uid=sim_obj.session_uid
         )
         api().wait_until_baked(sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
 
@@ -338,7 +338,9 @@ class BakeErrorTest(BakeTestCase):
         with mock.patch.object(progress_update, "show_message") as show_message:
             progress_update.update_progress()
 
-        [(_uuid, _message, preference)] = [c.args for c in show_message.call_args_list]
+        [(_session_uid, _message, preference)] = [
+            c.args for c in show_message.call_args_list
+        ]
         self.assertEqual(preference, "sanity_check_allowed_disk_space")
 
     def test_bakes_beyond_the_free_space_with_the_check_disabled(self):
@@ -542,12 +544,12 @@ class UnseenBakeErrorsTest(AddonTestCase):
 
 class BakeOperatorTest(BakeTestCase):
     def test_bake_and_pause(self):
-        uuid = self.sim_obj.squishy_volumes.uuid
+        session_uid = self.sim_obj.session_uid
         self.sim_obj.squishy_volumes.bake_frames = 10_000
 
-        bpy.ops.scene.squishy_volumes_bake_start_from_latest(uuid=uuid)
+        bpy.ops.scene.squishy_volumes_bake_start_from_latest(session_uid=session_uid)
         self.assertTrue(api().is_baking(self.sim_obj))
-        bpy.ops.scene.squishy_volumes_bake_pause(uuid=uuid)
+        bpy.ops.scene.squishy_volumes_bake_pause(session_uid=session_uid)
 
         baked = api().wait_until_baked(self.sim_obj, timeout_sec=BAKE_TIMEOUT_SEC)
         self.assertLess(baked, 10_000)
@@ -562,9 +564,11 @@ class BakeOperatorTest(BakeTestCase):
             mock.patch.object(operator_base, "popup") as popup,
             self.assertRaises(RuntimeError),
         ):
-            bpy.ops.scene.squishy_volumes_bake_start_from_latest(uuid=sim_props.uuid)
+            bpy.ops.scene.squishy_volumes_bake_start_from_latest(
+                session_uid=sim_props.id_data.session_uid
+            )
 
-        [(_uuid, _message, preference, _collider)] = [
+        [(_session_uid, _message, preference, _collider)] = [
             c.args for c in popup.call_args_list
         ]
         self.assertEqual(preference, "sanity_check_allowed_disk_space")

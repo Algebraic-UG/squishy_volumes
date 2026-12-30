@@ -30,21 +30,20 @@ from ..properties import (
     INPUT_TYPE_COLLIDER,
     INPUT_TYPE_PARTICLES,
     Squishy_Volumes_Alembic_Attribute,
-    get_input_objects_with_uuid,
+    get_input_objects,
     get_selected_input_object,
     get_selected_simulation_object,
-    get_selected_simulation_uuid,
 )
 from ..registration import class_registration
 
 
 class SCENE_UL_Squishy_Volumes_Input_Object_List(bpy.types.UIList):
     def filter_items(self, context, data, property):
-        uuid = get_selected_simulation_uuid(context.scene)
-        if uuid is None:
+        sim_obj = get_selected_simulation_object(context.scene)
+        if sim_obj is None:
             return [0] * len(bpy.data.objects), []
 
-        input_objects = get_input_objects_with_uuid(uuid)
+        input_objects = get_input_objects(sim_obj)
         return [
             self.bitflag_filter_item if obj in input_objects else 0
             for obj in bpy.data.objects
@@ -102,7 +101,7 @@ class SCENE_PT_Squishy_Volumes_Input_Output(bpy.types.Panel):
         return (
             context.mode == "OBJECT"
             and not first_run_setup_pending(get_preferences())
-            and get_selected_simulation_uuid(context.scene) is not None
+            and get_selected_simulation_object(context.scene) is not None
         )
 
     def draw(self, context):
@@ -138,12 +137,12 @@ class SCENE_PT_Squishy_Volumes_Input_Output(bpy.types.Panel):
         )
         list_controls = input_objects_list.column(align=True)
         add_input_col = list_controls.column()
-        add_input_col.alert = not get_input_objects_with_uuid(sim_props.uuid)
+        add_input_col.alert = not get_input_objects(sim_obj)
         add_input_col.operator(
             SCENE_OT_Squishy_Volumes_Add_Input_Objects.bl_idname,
             text="",
             icon="ADD",
-        ).uuid = sim_props.uuid
+        ).session_uid = sim_obj.session_uid
 
         remove = list_controls.column()
         selected_input_obj = get_selected_input_object(context.scene)
@@ -178,7 +177,7 @@ class SCENE_PT_Squishy_Volumes_Input_Output(bpy.types.Panel):
                 text="",
                 icon="ADD",
             )
-            add_output.uuid = sim_props.uuid
+            add_output.session_uid = sim_obj.session_uid
             add_output.name = selected_input_obj.name
         attribute_list.template_list(
             listtype_name="SCENE_UL_Squishy_Volumes_Alembic_Attribute_List",

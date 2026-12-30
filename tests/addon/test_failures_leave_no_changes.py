@@ -39,7 +39,7 @@ def data_state() -> dict:
     return {
         "objects": {
             obj.name: (
-                obj.squishy_volumes.uuid,
+                obj.squishy_volumes.simulation,
                 tuple(modifier.name for modifier in obj.modifiers),
                 tuple(collection.name for collection in obj.users_collection),
                 obj.animation_data is not None and len(obj.animation_data.drivers),
@@ -68,11 +68,12 @@ def add_driven_modifier(obj: bpy.types.Object):
     obj.modifiers.new("Squishy Volumes Input", type="NODES").node_group = group
 
 
-def link_from_library(work_dir, name: str, uuid: str = "") -> bpy.types.Object:
+def link_from_library(
+    work_dir, name: str, sim_obj: bpy.types.Object | None = None
+) -> bpy.types.Object:
     collection = bpy.data.collections.new(f"{name} Library")
     obj = bpy.data.objects.new(name, bpy.data.meshes.new(name))
     collection.objects.link(obj)
-    obj.squishy_volumes.uuid = uuid
     add_driven_modifier(obj)
     library_path = str(work_dir / f"{name}.blend")
     bpy.data.libraries.write(library_path, {collection})
@@ -88,6 +89,7 @@ def link_from_library(work_dir, name: str, uuid: str = "") -> bpy.types.Object:
     [linked_collection] = linked.collections
     bpy.context.scene.collection.children.link(linked_collection)
     [linked_obj] = linked_collection.objects
+    linked_obj.squishy_volumes.simulation = sim_obj
     return linked_obj
 
 
@@ -101,7 +103,7 @@ def shown_warnings():
 
 
 def warning_messages(show_message) -> list[str]:
-    return [message for (_uuid, message), _ in show_message.call_args_list]
+    return [message for (_session_uid, message), _ in show_message.call_args_list]
 
 
 def new_input_item(name: str) -> dict:
@@ -113,8 +115,6 @@ def new_input_item(name: str) -> dict:
         "add_default_generation": True,
         "add_default_visualization": True,
         "add_output_object": True,
-        "alembic_attributes": [],
-        "selected_alembic_attribute": 0,
     }
 
 
@@ -146,7 +146,7 @@ class CloneSimulationWithLinkedInputTest(AddonTestCase):
         super().setUp()
         self.source = api().add_simulation("Source")
         make_input(add_mesh_object("Ball"), self.source)
-        link_from_library(self.work_dir, "Rock", self.source.squishy_volumes.uuid)
+        link_from_library(self.work_dir, "Rock", self.source)
 
     def test_api_raises_before_changing_anything(self):
         before = data_state()
@@ -161,7 +161,7 @@ class CloneSimulationWithLinkedInputTest(AddonTestCase):
 
         with self.assertRaisesRegex(RuntimeError, "Rock"):
             bpy.ops.scene.squishy_volumes_clone_simulation(
-                uuid=self.source.squishy_volumes.uuid
+                session_uid=self.source.session_uid
             )
 
         self.assertEqual(data_state(), before)
@@ -171,12 +171,12 @@ class RemoveSimulationWithLinkedInputTest(AddonTestCase):
     def test_refuses_before_changing_anything(self):
         sim_obj = api().add_simulation("Doomed")
         make_input(add_mesh_object("Ball"), sim_obj)
-        link_from_library(self.work_dir, "Rock", sim_obj.squishy_volumes.uuid)
+        link_from_library(self.work_dir, "Rock", sim_obj)
         before = data_state()
 
         with self.assertRaisesRegex(RuntimeError, "Rock"):
             bpy.ops.scene.squishy_volumes_remove_simulation(
-                uuid=sim_obj.squishy_volumes.uuid
+                session_uid=sim_obj.session_uid
             )
 
         self.assertEqual(data_state(), before)
@@ -191,7 +191,7 @@ class AddInputTest(AddonTestCase):
 
     def add_input_objects(self, *names: str) -> set[str]:
         return bpy.ops.scene.squishy_volumes_add_input_objects(
-            uuid=self.sim_obj.squishy_volumes.uuid,
+            session_uid=self.sim_obj.session_uid,
             inputs=[new_input_item(name) for name in names],
         )
 
@@ -219,7 +219,7 @@ class AddInputTest(AddonTestCase):
 
         self.assertEqual(result, {"FINISHED"})
         self.assertEqual(api().input_objects(self.sim_obj), [self.ball])
-        self.assertEqual(rock.squishy_volumes.uuid, "")
+        self.assertIsNone(rock.squishy_volumes.simulation)
 
 
 class ToolsOnLinkedObjectTest(AddonTestCase):
@@ -228,9 +228,7 @@ class ToolsOnLinkedObjectTest(AddonTestCase):
         self.sim_obj = api().add_simulation("Jelly")
         self.ball = add_mesh_object("Ball")
         api().add_input(self.sim_obj, self.ball)
-        self.rock = link_from_library(
-            self.work_dir, "Rock", self.sim_obj.squishy_volumes.uuid
-        )
+        self.rock = link_from_library(self.work_dir, "Rock", self.sim_obj)
 
     def test_tools_refuse_before_changing_anything(self):
         tools = {
@@ -341,7 +339,7 @@ class RecordAndBakeWithoutDiskSpaceTest(AddonTestCase):
 
         with shown_warnings() as show_message:
             result = bpy.ops.scene.squishy_volumes_record_input_to_cache(
-                uuid=sim_obj.squishy_volumes.uuid, start_baking=True
+                session_uid=sim_obj.session_uid, start_baking=True
             )
 
         self.assertEqual(result, {"FINISHED"})

@@ -182,11 +182,12 @@ class OutputCacheFilesTest(OutputTestCase):
         )
         self.assertEqual(loaded_cache_file(still), source_cache_file)
 
-    def test_unused_cache_files_can_be_purged(self):
+    def test_unused_cache_files_can_be_purged_after_saving(self):
         still = api().add_output(self.cube, still=True, offset=3)
         still_name = loaded_cache_file(still).name
 
         bpy.data.objects.remove(still)
+        bpy.ops.wm.save_mainfile()
         bpy.data.orphans_purge(do_recursive=True)
 
         remaining = [cache_file.name for cache_file in bpy.data.cache_files]
@@ -308,7 +309,7 @@ class WithoutTheAddonTest(OutputTestCase):
 class AddOutputOperatorTest(OutputTestCase):
     def test_adds_a_still_output(self):
         bpy.ops.object.squishy_volumes_add_output(
-            uuid=self.sim_obj.squishy_volumes.uuid,
+            session_uid=self.sim_obj.session_uid,
             name=self.cube.name,
             kind="STILL",
             offset=3,

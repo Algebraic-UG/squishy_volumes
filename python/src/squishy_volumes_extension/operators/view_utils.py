@@ -23,7 +23,7 @@ from .. import api
 from ..api.inputs import GEOMETRY_NODES_TYPES
 from ..properties import (
     INPUT_TYPE_PARTICLES,
-    get_input_objects_with_uuid,
+    get_input_objects,
     get_simulation_objects,
 )
 from ..registration import class_registration
@@ -130,7 +130,7 @@ def particle_inputs() -> list[tuple[bpy.types.Object, bpy.types.Object]]:
     return [
         (sim_obj, input_obj)
         for sim_obj in get_simulation_objects()
-        for input_obj in get_input_objects_with_uuid(sim_obj.squishy_volumes.uuid)
+        for input_obj in get_input_objects(sim_obj)
         if input_obj.squishy_volumes.input_type == INPUT_TYPE_PARTICLES
     ]
 

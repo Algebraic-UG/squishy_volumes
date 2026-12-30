@@ -36,8 +36,6 @@ from ..properties import (
     Squishy_Volumes_Properties_Simulation,
     frame_to_load,
     get_selected_simulation_object,
-    get_selected_simulation_uuid,
-    get_simulation_object_with_uuid,
     stored_range,
 )
 from ..registration import class_registration
@@ -70,14 +68,14 @@ With fewer, both are restored at the previously recorded range.
 With more, only the earliest and the latest are kept."""
     bl_options = {"REGISTER", "UNDO"}  # noqa: RUF012
 
-    uuid: bpy.props.StringProperty()
+    session_uid: bpy.props.IntProperty()
 
     @classmethod
     def poll(cls, context):
         return get_enable_timeline_markers()
 
     def execute(self, context):
-        sim_obj = get_simulation_object_with_uuid(self.uuid)
+        sim_obj = api.find_simulation(self.session_uid)
         if len(capture_markers(context.scene, sim_obj)) < 2:
             start, end = stored_range(sim_obj.squishy_volumes)
             place_capture_markers(context.scene, sim_obj, start, end)
@@ -87,7 +85,7 @@ With more, only the earliest and the latest are kept."""
         return {"FINISHED"}
 
     def invoke(self, context, event):
-        sim_obj = get_simulation_object_with_uuid(self.uuid)
+        sim_obj = api.find_simulation(self.session_uid)
         restoring = len(capture_markers(context.scene, sim_obj)) < 2
         return context.window_manager.invoke_props_dialog(
             self,
@@ -98,7 +96,7 @@ With more, only the earliest and the latest are kept."""
 
     def draw(self, context):
         assert self.layout is not None
-        sim_obj = get_simulation_object_with_uuid(self.uuid)
+        sim_obj = api.find_simulation(self.session_uid)
         markers = capture_markers(context.scene, sim_obj)
         self.layout.label(text=capture_markers_error(context.scene, sim_obj) + ".")
         if len(markers) < 2:
@@ -137,7 +135,9 @@ Note that this also discards all computed frames in the cache."""
         api.capture_range(sim_obj, scene=context.scene)
         if not bpy.app.background:
             bpy.ops.scene.squishy_volumes_record_input_to_cache_modal(
-                "INVOKE_DEFAULT", uuid=self.uuid, start_baking=self.start_baking
+                "INVOKE_DEFAULT",
+                session_uid=self.session_uid,
+                start_baking=self.start_baking,
             )
             return {"FINISHED"}
         recorded_frames = api.record_input(sim_obj, scene=context.scene)
@@ -147,7 +147,7 @@ Note that this also discards all computed frames in the cache."""
                 start_baking(self, sim_obj)
             except RuntimeError as error:
                 return self.finish_with_warning(
-                    self.uuid,
+                    self.session_uid,
                     f"{sim_obj.name} is recorded but not baking:\n{error}",
                     error,
                 )
@@ -159,7 +159,7 @@ Note that this also discards all computed frames in the cache."""
             return {"CANCELLED"}
         if range_to_record(context.scene, sim_obj) is None:
             bpy.ops.scene.squishy_volumes_fix_capture_markers(
-                "INVOKE_DEFAULT", uuid=self.uuid
+                "INVOKE_DEFAULT", session_uid=self.session_uid
             )
             return {"CANCELLED"}
         if (
@@ -171,7 +171,7 @@ Note that this also discards all computed frames in the cache."""
 
     def draw(self, context):
         assert isinstance(self.layout, bpy.types.UILayout)
-        sim_handle = SimulationHandle.get(uuid=self.uuid)
+        sim_handle = SimulationHandle.get(session_uid=self.session_uid)
         if sim_handle is None:
             prior_frames = 0
         else:
@@ -187,7 +187,7 @@ class SCENE_OT_Squishy_Volumes_Record_Input_To_Cache_Modal(bpy.types.Operator):
     bl_label = "Record Input Modal"
     bl_options = set()  # noqa: RUF012
 
-    uuid: bpy.props.StringProperty()
+    session_uid: bpy.props.IntProperty()
     start_baking: bpy.props.BoolProperty(default=False)
 
     _timer = None
@@ -195,7 +195,7 @@ class SCENE_OT_Squishy_Volumes_Record_Input_To_Cache_Modal(bpy.types.Operator):
     _animation_was_playing = False
 
     def invoke(self, context, event):
-        sim_obj = api.find_simulation(self.uuid)
+        sim_obj = api.find_simulation(self.session_uid)
         start, end = api.capture_range(sim_obj, scene=context.scene)
         self._animation_was_playing = bool(
             context.screen and context.screen.is_animation_playing
@@ -229,7 +229,7 @@ class SCENE_OT_Squishy_Volumes_Record_Input_To_Cache_Modal(bpy.types.Operator):
                 finished = False
                 return {"RUNNING_MODAL"}
         except RuntimeError as error:
-            report_error(self, self.uuid, error)
+            report_error(self, self.session_uid, error)
             return {"CANCELLED"}
         finally:
             if finished:
@@ -248,13 +248,13 @@ class SCENE_OT_Squishy_Volumes_Record_Input_To_Cache_Modal(bpy.types.Operator):
             bpy.ops.screen.animation_play()
 
     def _report_finished(self):
-        sim_obj = api.find_simulation(self.uuid)
+        sim_obj = api.find_simulation(self.session_uid)
         self.report({"INFO"}, f"Finished recording {sim_obj.name}.")
         if self.start_baking:
             try:
                 start_baking(self, sim_obj)
             except RuntimeError as error:
-                report_error(self, self.uuid, error)
+                report_error(self, self.session_uid, error)
 
 
 def start_baking(operator, sim_obj: bpy.types.Object):
@@ -263,8 +263,10 @@ def start_baking(operator, sim_obj: bpy.types.Object):
 
 
 def selected_simulation_handle(context) -> SimulationHandle | None:
-    uuid = get_selected_simulation_uuid(context.scene)
-    return None if uuid is None else SimulationHandle.get(uuid=uuid)
+    sim_obj = get_selected_simulation_object(context.scene)
+    if sim_obj is None:
+        return None
+    return SimulationHandle.get(session_uid=sim_obj.session_uid)
 
 
 class SCENE_OT_Squishy_Volumes_Bake_Start_From_Latest(
@@ -328,7 +330,7 @@ come after the rebaked one."""
 
     def run(self, context):
         sim_obj = self.sim_obj
-        sim_handle = SimulationHandle.get(uuid=self.uuid)
+        sim_handle = SimulationHandle.get(session_uid=self.session_uid)
         loaded_frame = (
             None
             if sim_handle is None

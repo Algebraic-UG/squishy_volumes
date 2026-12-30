@@ -21,7 +21,12 @@ import bpy
 from bpy.app.handlers import persistent
 
 from .get_preferences import debug_log
-from .properties import follow_blend_file, get_simulation_objects
+from .properties import (
+    clear_references_to_deleted_simulations,
+    follow_blend_file,
+    get_simulation_objects,
+    release_unused_cache_files,
+)
 from .registration import add_handler, remove_handler
 
 
@@ -34,7 +39,15 @@ def follow_blend_file_location(*_):
         follow_blend_file(sim_obj.squishy_volumes)
 
 
+@persistent
+def drop_unused_references_before_saving(*_):
+    clear_references_to_deleted_simulations()
+    for sim_obj in get_simulation_objects():
+        release_unused_cache_files(sim_obj)
+
+
 def register_blend_file_handler():
+    add_handler(bpy.app.handlers.save_pre, drop_unused_references_before_saving)
     add_handler(bpy.app.handlers.save_post, follow_blend_file_location)
     add_handler(bpy.app.handlers.load_post, follow_blend_file_location)
     debug_log("blend file handler registered.")
@@ -43,4 +56,5 @@ def register_blend_file_handler():
 def unregister_blend_file_handler():
     remove_handler(bpy.app.handlers.load_post, follow_blend_file_location)
     remove_handler(bpy.app.handlers.save_post, follow_blend_file_location)
+    remove_handler(bpy.app.handlers.save_pre, drop_unused_references_before_saving)
     debug_log("blend file handler unregistered.")

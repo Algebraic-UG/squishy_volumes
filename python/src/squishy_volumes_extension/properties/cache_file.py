@@ -23,12 +23,6 @@ OUTPUT_STILL = "STILL"
 
 
 class Squishy_Volumes_Properties_Cache_File(bpy.types.PropertyGroup):
-    uuid: bpy.props.StringProperty(
-        name="UUID",
-        description="The simulation whose frames this cache file loads.",
-        default="",
-        options=set(),
-    )
     kind: bpy.props.EnumProperty(
         items=[
             (OUTPUT_SEQUENCE, "Sequence", "Follows the scene frame"),
@@ -46,9 +40,21 @@ class Squishy_Volumes_Properties_Cache_File(bpy.types.PropertyGroup):
     )
 
 
-def get_output_cache_files(uuid: str) -> list[bpy.types.CacheFile]:
+class Squishy_Volumes_Output_Cache_File(bpy.types.PropertyGroup):
+    cache_file: bpy.props.PointerProperty(type=bpy.types.CacheFile, options=set())
+
+
+def get_output_cache_files(sim_obj: bpy.types.Object) -> list[bpy.types.CacheFile]:
     return [
-        cache_file
-        for cache_file in bpy.data.cache_files
-        if uuid and cache_file.squishy_volumes.uuid == uuid
+        output.cache_file
+        for output in sim_obj.squishy_volumes.output_cache_files
+        if output.cache_file is not None
     ]
+
+
+def release_unused_cache_files(sim_obj: bpy.types.Object):
+    users = bpy.data.user_map(subset=get_output_cache_files(sim_obj))
+    outputs = sim_obj.squishy_volumes.output_cache_files
+    for index, output in reversed(list(enumerate(outputs))):
+        if not users.get(output.cache_file, set()) - {sim_obj}:
+            outputs.remove(index)

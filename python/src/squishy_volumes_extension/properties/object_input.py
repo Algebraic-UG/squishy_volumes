@@ -59,7 +59,7 @@ class Squishy_Volumes_Alembic_Attribute(bpy.types.PropertyGroup):
     enabled: bpy.props.BoolProperty()
 
 
-class Squishy_Volumes_Properties_Input(bpy.types.PropertyGroup):
+class Squishy_Volumes_Properties_Input_Options(bpy.types.PropertyGroup):
     input_type: bpy.props.EnumProperty(
         items=[
             (INPUT_TYPE_PARTICLES,) * 3,
@@ -107,6 +107,15 @@ via a Mesh Sequence Modifier.
 This is just for convenience!
 Squishy Volumes does not track that new object afterwards.""",
         default=True,
+    )
+
+
+class Squishy_Volumes_Properties_Input(bpy.types.PropertyGroup):
+    simulation: bpy.props.PointerProperty(
+        type=bpy.types.Object,
+        name="Simulation",
+        description="The simulation this object is an input of.",
+        options=set(),
     )
 
     alembic_attributes: bpy.props.CollectionProperty(

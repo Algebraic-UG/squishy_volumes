@@ -27,7 +27,7 @@ from .scene import *
 
 
 def frame_to_load(props: Squishy_Volumes_Properties, frame: int) -> int | None:
-    sim = SimulationHandle.get(uuid=props.uuid)
+    sim = SimulationHandle.get(session_uid=props.id_data.session_uid)
     if sim is None:
         return None
 
@@ -46,9 +46,11 @@ def frame_to_load(props: Squishy_Volumes_Properties, frame: int) -> int | None:
 
 classes = [
     Squishy_Volumes_Properties_Cache_File,
+    Squishy_Volumes_Output_Cache_File,
     Squishy_Volumes_Properties_Simulation,
     Squishy_Volumes_Properties_Scene,
     Squishy_Volumes_Alembic_Attribute,
+    Squishy_Volumes_Properties_Input_Options,
     Squishy_Volumes_Properties_Input,
     Squishy_Volumes_Properties,
 ]

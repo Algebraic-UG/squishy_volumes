@@ -28,9 +28,9 @@ from .popup import (
 )
 
 
-def report_error(operator, uuid: str, error: RuntimeError):
+def report_error(operator, session_uid: int, error: RuntimeError):
     popup(
-        uuid,
+        session_uid,
         str(error),
         fixing_preference([error]),
         degenerate_triangle_collider(error),
@@ -51,35 +51,37 @@ def prompt_saving_for_relative_cache(operator, directory: str) -> bool:
 
 
 class ReportingOperator:
-    popup_uuid = ""
+    popup_session_uid = 0
 
     def execute(self, context):
         try:
             return self.run(context)
         except RuntimeError as error:
-            report_error(self, self.popup_uuid, error)
+            report_error(self, self.popup_session_uid, error)
             return {"CANCELLED"}
 
     def run(self, context) -> set[str]:
         raise NotImplementedError
 
     def finish_with_warning(
-        self, uuid: str, message: str, cause: RuntimeError | None = None
+        self, session_uid: int, message: str, cause: RuntimeError | None = None
     ) -> set[str]:
         show_message(
-            uuid, message, fixing_preference=fixing_preference([cause] if cause else [])
+            session_uid,
+            message,
+            fixing_preference=fixing_preference([cause] if cause else []),
         )
         self.report({"WARNING"}, message.splitlines()[0])
         return {"FINISHED"}
 
 
 class SimulationOperator(ReportingOperator):
-    uuid: bpy.props.StringProperty()
+    session_uid: bpy.props.IntProperty()
 
     @property
-    def popup_uuid(self) -> str:
-        return self.uuid
+    def popup_session_uid(self) -> int:
+        return self.session_uid
 
     @property
     def sim_obj(self) -> bpy.types.Object:
-        return find_simulation(self.uuid)
+        return find_simulation(self.session_uid)
