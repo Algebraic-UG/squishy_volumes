@@ -108,6 +108,7 @@ pub struct Input {
     pub variable_particle_input: VariableParticleInput,
 
     pub particle_goals: Allocation,
+    pub goal_motions: Allocation,
 
     pub collider_input: Option<ColliderInput>,
 
@@ -370,6 +371,7 @@ impl Input {
             indirect_grid_nodes,
 
             particle_goals,
+            goal_motions: allocate_goal_motions(device, &[])?,
 
             variable_particle_input,
 
@@ -436,6 +438,7 @@ impl PipelinePart for Step {
         let external_force = ExternalForce::new(
             context,
             external_force::Settings {
+                frames_per_second,
                 workgroup_size,
                 dispatch_limit,
             },
@@ -545,6 +548,7 @@ impl PipelinePart for Step {
             indirect_particles,
             indirect_grid_nodes,
             particle_goals,
+            goal_motions,
             variable_particle_input:
                 VariableParticleInput {
                     particle_flags,
@@ -592,6 +596,8 @@ impl PipelinePart for Step {
             context,
             encoder,
             external_force::Input {
+                time: time.clone(),
+                goal_motions,
                 time_step: time_step.clone(),
                 globals,
                 particle_flags: particle_flags.clone(),

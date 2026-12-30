@@ -205,13 +205,14 @@ fn second_frame() -> Vec<FrameBulk<'static>> {
     ]
 }
 
-fn record(path: &Path) -> InputReader {
-    let particles = |num_particles| {
-        InputObject::Particles(InputObjectParticles {
-            num_particles,
-            alembic_attributes: Default::default(),
-        })
-    };
+fn particles(num_particles: u32) -> InputObject {
+    InputObject::Particles(InputObjectParticles {
+        num_particles,
+        alembic_attributes: Default::default(),
+    })
+}
+
+fn attribute_overwrites(path: &Path) -> (IoState, InputReader) {
     let mut header = InputHeader::test_input([
         ("a".to_string(), particles(2)),
         ("b".to_string(), particles(3)),
@@ -225,11 +226,12 @@ fn record(path: &Path) -> InputReader {
         &[[2., 0., 0.], [1.5, 0., 0.], [1., 0., 0.]],
     ));
     frame_0.extend(stretched_sand());
-    write_test_input_frames(
+    let mut reader = write_test_input_frames(
         path,
         header,
         [(globals(), frame_0), (globals(), second_frame())],
-    )
+    );
+    (initial_state(&mut reader), reader)
 }
 
 fn harness() -> Harness {
@@ -413,57 +415,138 @@ fn assert_pulled_towards_goal(io_state: &IoState, backend: &str) {
     );
 }
 
+fn cpu_frames(
+    state: IoState,
+    reader: InputReader,
+    max_time_step: f32,
+    adaptive_time_steps: bool,
+) -> [IoState; 2] {
+    let mut cpu = CpuState::new(0, state, reader).unwrap();
+    let harness = harness();
+    std::array::from_fn(|_| {
+        let parameters = CpuRunParameters {
+            max_time_step,
+            adaptive_time_steps,
+            store_bvh: false,
+            store_grid: false,
+        };
+        let (state, result) = cpu.produce_next_state(&harness, parameters).unwrap();
+        result.unwrap();
+        state
+    })
+}
+
+fn gpu_frames(
+    state: IoState,
+    reader: InputReader,
+    max_time_step: f32,
+    adaptive_time_steps: bool,
+) -> [IoState; 2] {
+    let harness = harness();
+    let device = GpuContext::available_gpus().into_iter().next().unwrap();
+    let mut gpu = GpuState::new(0, state, reader, device, &harness, max_time_step, None).unwrap();
+    std::array::from_fn(|_| {
+        let parameters = GpuRunParameters {
+            adaptive_time_steps,
+            store_bvh: false,
+            store_grid: false,
+        };
+        let (state, result) = gpu.produce_next_state(&harness, parameters).unwrap();
+        result.unwrap();
+        state
+    })
+}
+
 #[test]
 fn cpu_overwrites_attributes_at_the_frame_boundary() {
     let directory = TempDir::new().unwrap();
-    let mut input_reader = record(&directory.path().join("input.bin"));
-    let io_state = initial_state(&mut input_reader);
-    let mut cpu_state = CpuState::new(0, io_state, input_reader).unwrap();
-
-    let mut next_state = || {
-        let (io_state, result) = cpu_state
-            .produce_next_state(
-                &harness(),
-                CpuRunParameters {
-                    max_time_step: 1.,
-                    adaptive_time_steps: true,
-                    store_bvh: false,
-                    store_grid: false,
-                },
-            )
-            .unwrap();
-        result.unwrap();
-        io_state
-    };
-
-    assert_overwritten(&next_state(), "cpu");
-    assert_pulled_towards_goal(&next_state(), "cpu");
+    let (state, reader) = attribute_overwrites(&directory.path().join("input.bin"));
+    let [first, second] = cpu_frames(state, reader, 1., true);
+    assert_overwritten(&first, "cpu");
+    assert_pulled_towards_goal(&second, "cpu");
 }
 
 #[test]
 fn gpu_overwrites_attributes_at_the_frame_boundary() {
     let directory = TempDir::new().unwrap();
-    let mut input_reader = record(&directory.path().join("input.bin"));
-    let io_state = initial_state(&mut input_reader);
-    let harness = harness();
-    let gpu = GpuContext::available_gpus().into_iter().next().unwrap();
-    let mut gpu_state = GpuState::new(0, io_state, input_reader, gpu, &harness, 1., None).unwrap();
+    let (state, reader) = attribute_overwrites(&directory.path().join("input.bin"));
+    let [first, second] = gpu_frames(state, reader, 1., true);
+    assert_overwritten(&first, "gpu");
+    assert_pulled_towards_goal(&second, "gpu");
+}
 
-    let mut next_state = || {
-        let (io_state, result) = gpu_state
-            .produce_next_state(
-                &harness,
-                GpuRunParameters {
-                    adaptive_time_steps: true,
-                    store_bvh: false,
-                    store_grid: false,
-                },
-            )
-            .unwrap();
-        result.unwrap();
-        io_state
+const GOAL_SPEED: f32 = 1.;
+const GOAL_TIME_STEP: f32 = 3. / 256.;
+
+fn moving_goals(path: &Path) -> (IoState, InputReader) {
+    use FrameBulkParticles as P;
+    let mut header = InputHeader::test_input([("goals".to_string(), particles(3))]);
+    header.consts.simulation_scale = SIMULATION_SCALE;
+    header.consts.frames_per_second = 32;
+
+    let goal = ParticleFlags::HAS_GOAL;
+    let solid = ParticleFlags::IS_SOLID | ParticleFlags::IS_ACTIVE;
+    let all = ParticleFlags::all();
+    let empty = ParticleFlags::empty();
+    let positions = [4., 0., -4.];
+    let transforms = positions.map(|x| transform([x, 0., 0.], Matrix3::identity().into()));
+    let goal_start = positions[0] + GOAL_SPEED * GOAL_TIME_STEP;
+    let goal_end = goal_start + GOAL_SPEED / header.consts.frames_per_second as f32;
+
+    let input = |attribute, data| particle_bulk("goals", attribute, data);
+    let along_x = |xs: [f32; 3]| floats(xs.map(|x| [x, 0., 0.]));
+    let start = vec![
+        input(P::Transform, floats(transforms)),
+        input(
+            P::Flags,
+            ints([[all, solid | goal], [all, solid | goal], [all, solid]]),
+        ),
+        input(P::GoalPosition, along_x([goal_start, 1., 0.])),
+        input(P::GoalStiffness, floats([16384_f32; 3])),
+        input(P::Velocity, along_x([GOAL_SPEED, 0., 0.])),
+    ];
+    let change = vec![
+        input(P::GoalPosition, along_x([goal_end, 0., -3.])),
+        input(
+            P::Flags,
+            ints([
+                [ParticleFlags::USE_VISCOSITY, empty],
+                [goal, empty],
+                [goal, goal],
+            ]),
+        ),
+    ];
+    let globals = AnimatedGlobals {
+        gravity_z: 0.,
+        ..Default::default()
     };
+    let mut reader = write_test_input_frames(path, header, [(globals, start), (globals, change)]);
+    let state = initialize_io_state(&harness(), &mut reader).unwrap();
+    (state, reader)
+}
 
-    assert_overwritten(&next_state(), "gpu");
-    assert_pulled_towards_goal(&next_state(), "gpu");
+fn check_moving_goals([state, held]: [IoState; 2]) {
+    assert_close(
+        &view::<attribute::Velocity>(&state, "goals"),
+        &[[GOAL_SPEED, 0., 0.], [0.; 3], [0.; 3]],
+        "goal one step ahead, released and newly assigned particles",
+    );
+    let velocities = view::<attribute::Velocity>(&held, "goals");
+    assert!(velocities[0][0] < GOAL_SPEED);
+    assert_eq!(velocities[1], [0.; 3]);
+    assert!(view::<attribute::Position>(&held, "goals")[2][0] > -4.);
+}
+
+#[test]
+fn cpu_interpolates_continuous_goals() {
+    let directory = TempDir::new().unwrap();
+    let (state, reader) = moving_goals(&directory.path().join("input.bin"));
+    check_moving_goals(cpu_frames(state, reader, GOAL_TIME_STEP, false));
+}
+
+#[test]
+fn gpu_interpolates_continuous_goals() {
+    let directory = TempDir::new().unwrap();
+    let (state, reader) = moving_goals(&directory.path().join("input.bin"));
+    check_moving_goals(gpu_frames(state, reader, GOAL_TIME_STEP, false));
 }

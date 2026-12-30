@@ -16,11 +16,13 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+use nalgebra::Vector3;
 use squishy_volumes_file_input::{
-    BulkAttribute, FrameBulkCollider, FrameVerificationError, Header, InputConsts, InputFrame,
-    InputReader, ObjectCollider, OwnedFrameBulk,
+    BulkAttribute, FrameBulkCollider, FrameBulkParticles, FrameVerificationError, Header,
+    InputConsts, InputFrame, InputReader, ObjectCollider, OwnedFrameBulk,
 };
 use squishy_volumes_mesh_util::{Topology, TopologyInput};
+use squishy_volumes_util::ParticleFlags;
 
 use crate::{Collider, SolverError};
 
@@ -37,6 +39,13 @@ pub enum FrameInputError {
 }
 
 const TOLERATED_FRAMES_BEFORE_FRAME_START: f64 = 1e-4;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct GoalMotion {
+    pub displacement: Vector3<f32>,
+    pub released: u32,
+}
 
 pub struct FrameInput {
     frame: usize,
@@ -119,6 +128,16 @@ impl FrameInput {
 
     pub fn frame(&self) -> usize {
         self.frame
+    }
+
+    pub fn goal_motions(
+        &self,
+        start: impl Fn(usize) -> Vector3<f32>,
+    ) -> Result<Vec<GoalMotion>, SolverError> {
+        let Some(next) = &self.next_input_frame else {
+            return Ok(Vec::new());
+        };
+        goal_motions(self.header(), &next.bulk, start).map_err(|error| self.next_frame_error(error))
     }
 
     pub fn next_input_frame(&mut self) -> Option<InputFrame> {
@@ -315,6 +334,46 @@ fn create_topology(input_reader: &mut InputReader) -> Result<Topology, FrameInpu
     })()
     .map_err(|error| error.attach_frame(0))?;
     Ok(Topology::new(topology_inputs.into_iter())?)
+}
+
+fn goal_motions(
+    header: &Header,
+    bulk: &[OwnedFrameBulk],
+    start: impl Fn(usize) -> Vector3<f32>,
+) -> Result<Vec<GoalMotion>, FrameVerificationError> {
+    let mut motions = None;
+    let stationary = || vec![GoalMotion::default(); header.total_particles];
+    let inv_scale = 1. / header.consts.simulation_scale;
+    for bulk in bulk {
+        let BulkAttribute::Particles(attribute) = bulk.meta.captured_attribute else {
+            continue;
+        };
+        let range = || {
+            header
+                .get_particle_object(&bulk.meta.object_name)
+                .map(|object| object.particle_range.clone())
+        };
+        match attribute {
+            FrameBulkParticles::GoalPosition => {
+                let positions = bulk.assume_floats::<Vector3<f32>>()?;
+                let motions = motions.get_or_insert_with(stationary);
+                for (i, end) in range()?.zip(positions) {
+                    motions[i].displacement = end * inv_scale - start(i);
+                }
+            }
+            FrameBulkParticles::Flags => {
+                let flags = bulk.assume_ints::<[ParticleFlags; 2]>()?;
+                for (i, &[mask, values]) in range()?.zip(flags) {
+                    if mask.contains(ParticleFlags::HAS_GOAL) {
+                        let motions = motions.get_or_insert_with(stationary);
+                        motions[i].released = u32::from(!values.contains(ParticleFlags::HAS_GOAL));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(motions.unwrap_or_default())
 }
 
 fn update_collider(

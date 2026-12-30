@@ -31,7 +31,7 @@ use squishy_volumes_util::{
     AnimatedGlobals, ParticleFlags, ParticleParameters, SplitParameters, attribute,
     cap_max_time_step,
 };
-use squishy_volumes_xpu::{FrameInput, SolverError};
+use squishy_volumes_xpu::{FrameInput, GoalMotion, SolverError};
 
 use super::*;
 
@@ -43,6 +43,7 @@ pub struct CpuState {
     pub(crate) particles: Particles,
 
     pub(crate) frame_input: FrameInput,
+    pub(crate) goal_motions: Vec<GoalMotion>,
 
     pub(crate) grid_nodes: GridNodes,
 
@@ -76,6 +77,7 @@ impl CpuState {
             particles,
 
             frame_input,
+            goal_motions: Vec::new(),
 
             phase: Default::default(),
             adaptive_time_step_state,
@@ -368,6 +370,9 @@ impl CpuState {
             .then(|| self.limit_time_step_by_collider())
             .flatten();
         self.last_frame_substeps = 0;
+        self.goal_motions = self.frame_input.goal_motions(|i| {
+            self.particles.goal_positions[self.particles.reverse_sort_map[i] as usize]
+        })?;
 
         while !self.frame_input.is_frame_finished() {
             harness.check()?;
