@@ -29,9 +29,10 @@ ADDON_TESTS_DIR = TESTS_DIR / "addon"
 def parse_arguments():
     parser = argparse.ArgumentParser(prog="in_blender.py")
     parser.add_argument("--zip", required=True)
-    parser.add_argument("--device", required=True)
+    parser.add_argument("--squishy-volumes-device", required=True)
     parser.add_argument("--video-dir", type=Path)
     parser.add_argument("--video-preset", choices=["preview", "showcase"])
+    parser.add_argument("--write-devices", type=Path)
     parser.add_argument("patterns", nargs="*")
     return parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
 
@@ -43,13 +44,25 @@ def discover_tests(patterns: list[str]) -> unittest.TestSuite:
     return loader.discover(str(ADDON_TESTS_DIR), top_level_dir=str(TESTS_DIR))
 
 
+def write_devices(devices_file: Path):
+    from addon.bootstrap import ensure_extension_installed
+    from addon.support import addon
+
+    ensure_extension_installed()
+    identifiers = [device[0] for device in addon().bridge.DETECTED_DEVICES]
+    devices_file.write_text("\n".join(identifiers), encoding="utf-8")
+
+
 def main():
     arguments = parse_arguments()
     os.environ["SQUISHY_VOLUMES_ZIP"] = arguments.zip
     sys.path.insert(0, str(TESTS_DIR))
+    if arguments.write_devices:
+        write_devices(arguments.write_devices)
+        return
     from addon.support import RUN_OPTIONS
 
-    RUN_OPTIONS.device = arguments.device
+    RUN_OPTIONS.device = arguments.squishy_volumes_device
     RUN_OPTIONS.video_dir = arguments.video_dir
     if arguments.video_preset:
         RUN_OPTIONS.video_preset = arguments.video_preset.upper()
