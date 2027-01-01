@@ -19,7 +19,7 @@
 
 import bpy
 
-from ..bridge import SimulationHandle, is_local
+from ..bridge import ADDON_VERSION, SimulationHandle, is_local
 from ..cache_paths import simulation_input_exists
 from .object_input import *
 from .object_simulation import *
@@ -51,12 +51,22 @@ def add_fields_from(source_cls, prefix=""):
 @add_fields_from(Squishy_Volumes_Properties_Input)
 @add_fields_from(Squishy_Volumes_Properties_Input_Options)
 class Squishy_Volumes_Properties(bpy.types.PropertyGroup):
+    version: bpy.props.StringProperty(
+        name="Version",
+        description="""The Squishy Volumes version this object was set up with.
+Empty if it isn't used by Squishy Volumes.""",
+        options=set(),
+    )
     is_simulation: bpy.props.BoolProperty(
         name="Is Simulation",
         description="Whether this object is a Squishy Volumes simulation object.",
         default=False,
         options=set(),
     )
+
+
+def store_version(obj: bpy.types.Object):
+    obj.squishy_volumes.version = ADDON_VERSION
 
 
 def get_input_objects(sim_obj: bpy.types.Object) -> list[bpy.types.Object]:

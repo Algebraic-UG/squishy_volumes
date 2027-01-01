@@ -31,11 +31,15 @@ from .get_preferences import debug_log
 from .hint_at_info import *
 from .registration import add_handler, remove_handler
 from .shim import *
+from .version import is_compatible_version
 
 
 @hint_at_info
 def build_info() -> dict[str, Any]:
     return json.loads(squishy_volumes_wrap.build_info_as_json())
+
+
+ADDON_VERSION = build_info()["wrapper"]["crate_info"]["version"]
 
 
 def short_commit_id(crate_build_info: dict[str, Any]) -> str:
@@ -214,7 +218,15 @@ class SimulationHandle:
 
 
 def is_usable_simulation(obj: bpy.types.Object) -> bool:
+    return is_simulation_in_scene(obj) and has_compatible_version(obj)
+
+
+def is_simulation_in_scene(obj: bpy.types.Object) -> bool:
     return obj.squishy_volumes.is_simulation and is_local(obj) and bool(obj.users_scene)
+
+
+def has_compatible_version(obj: bpy.types.Object) -> bool:
+    return is_compatible_version(obj.squishy_volumes.version, ADDON_VERSION)
 
 
 def is_local(obj: bpy.types.Object) -> bool:

@@ -20,7 +20,13 @@ import re
 
 import bpy
 
-from ..bridge import DETECTED_DEVICES, SimulationHandle, is_usable_simulation
+from ..bridge import (
+    DETECTED_DEVICES,
+    SimulationHandle,
+    has_compatible_version,
+    is_simulation_in_scene,
+    is_usable_simulation,
+)
 from ..cache_paths import (
     absolute_cache_directory,
     first_frame_file,
@@ -42,15 +48,24 @@ def get_simulation_objects() -> list[bpy.types.Object]:
     return [obj for obj in bpy.data.objects if is_usable_simulation(obj)]
 
 
-def get_unsupported_simulation_objects() -> list[bpy.types.Object]:
+def get_incompatible_simulation_objects() -> list[bpy.types.Object]:
     return [
         obj
         for obj in bpy.data.objects
-        if not obj.squishy_volumes.is_simulation and _was_simulation_before_0_4(obj)
+        if _was_simulation_before_0_4(obj)
+        or (is_simulation_in_scene(obj) and not has_compatible_version(obj))
     ]
 
 
+def simulation_version_label(sim_obj: bpy.types.Object) -> str:
+    if _was_simulation_before_0_4(sim_obj):
+        return "0.3.x"
+    return sim_obj.squishy_volumes.version or "unknown version"
+
+
 def _was_simulation_before_0_4(obj: bpy.types.Object) -> bool:
+    if obj.squishy_volumes.is_simulation:
+        return False
     stored = (obj.bl_system_properties_get() or {}).get("squishy_volumes") or {}
     return stored.get(STORED_TYPE_BEFORE_0_4) == STORED_TYPE_SIMULATION_BEFORE_0_4
 

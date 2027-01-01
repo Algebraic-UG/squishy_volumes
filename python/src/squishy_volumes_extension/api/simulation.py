@@ -35,6 +35,7 @@ from ..properties import (
     get_input_objects,
     get_simulation_objects,
     make_unique,
+    store_version,
     stored_range,
 )
 from ..util import copy_simple_property_group
@@ -81,6 +82,7 @@ def add_simulation(
     sim_obj = _new_simulation_object(name)
     _collection_for_new_objects(scene).objects.link(sim_obj)
     _hide_in_view_layers(scene, sim_obj)
+    store_version(sim_obj)
     sim_props = sim_obj.squishy_volumes
     sim_props.is_simulation = True
     register_cache_file(sim_obj, cache_file)
