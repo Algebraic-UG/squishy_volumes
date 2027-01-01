@@ -168,9 +168,14 @@ These run Blender headless against a built extension ZIP
 (see [Extension](#extension) or [rebuild_zip.sh](./scripts/rebuild_zip.sh)).
 The ZIP is installed into a throwaway Blender user directory, so your own Blender setup stays untouched.
 ```
-uv run tests/addon/run.py
+scripts/test_addon.sh
 ```
-See `uv run tests/addon/run.py --help` for selecting tests, rendering videos and updating the user guide's videos.
+See `scripts/test_addon.sh --help` for selecting tests and devices, rendering videos and updating the user guide's videos.
+
+To complete its options and devices with Tab, add this to your `~/.bashrc`:
+```
+eval "$(uvx --from argcomplete register-python-argcomplete test_addon.sh)"
+```
 
 VS Code's Testing view runs the same tests with the `bpy` module from `python/.venv` instead of a Blender binary.
 They install the newest `squishy_volumes_extension-*.zip` from `python/src/squishy_volumes_extension/`,
