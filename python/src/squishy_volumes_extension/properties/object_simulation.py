@@ -34,9 +34,25 @@ PER_SIMULATION_PROPERTIES = (
     "output_cache_files",
 )
 
+STORED_TYPE_BEFORE_0_4 = "type"
+STORED_TYPE_SIMULATION_BEFORE_0_4 = 1
+
 
 def get_simulation_objects() -> list[bpy.types.Object]:
     return [obj for obj in bpy.data.objects if is_usable_simulation(obj)]
+
+
+def get_unsupported_simulation_objects() -> list[bpy.types.Object]:
+    return [
+        obj
+        for obj in bpy.data.objects
+        if not obj.squishy_volumes.is_simulation and _was_simulation_before_0_4(obj)
+    ]
+
+
+def _was_simulation_before_0_4(obj: bpy.types.Object) -> bool:
+    stored = (obj.bl_system_properties_get() or {}).get("squishy_volumes") or {}
+    return stored.get(STORED_TYPE_BEFORE_0_4) == STORED_TYPE_SIMULATION_BEFORE_0_4
 
 
 def duplicate_simulation_directory(simulation):

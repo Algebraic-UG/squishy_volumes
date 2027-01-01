@@ -16,7 +16,9 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from .support import AddonTestCase, addon
+import bpy
+
+from .support import AddonTestCase, addon, api
 
 
 class SavedFileCompatTest(AddonTestCase):
@@ -46,3 +48,17 @@ class SavedFileCompatTest(AddonTestCase):
         material_input = tree.interface.items_tree["Material"]
         self.assertEqual(material_input.socket_type, "NodeSocketMaterial")
         self.assertIsNone(material_input.default_value)
+
+    def test_finds_only_simulations_made_before_0_4(self):
+        api().add_simulation("Current")
+        stored_types = {"Old Simulation": 1, "Old Input": 2, "Old Output": 3}
+        for name, stored_type in stored_types.items():
+            obj = bpy.data.objects.new(name, None)
+            obj.bl_system_properties_get(do_create=True)["squishy_volumes"] = {
+                "type": stored_type,
+                "uuid": "0ea7125b-ce4a-4b27-b538-df0f468753ec",
+            }
+
+        unsupported = addon().properties.get_unsupported_simulation_objects()
+
+        self.assertEqual([obj.name for obj in unsupported], ["Old Simulation"])
