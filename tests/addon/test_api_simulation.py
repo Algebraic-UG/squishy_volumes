@@ -23,6 +23,7 @@ import bpy
 from .support import (
     AddonTestCase,
     add_mesh_object,
+    addon,
     api,
     cache_directory,
     make_input,
@@ -67,6 +68,27 @@ class AddSimulationTest(AddonTestCase):
         for frame, gravity in ((1, -10.0), (2, 10.0)):
             bpy.context.scene.frame_set(frame)
             self.assertAlmostEqual(sim_props.gravity[2], gravity)
+
+    def test_objects_store_the_version_across_reopening(self):
+        sim_obj = api().add_simulation("Jelly")
+        cube = add_mesh_object("Cube")
+        add_mesh_object("Unused")
+        api().add_input(sim_obj, cube)
+        api().add_output(cube)
+        bpy.ops.wm.save_mainfile()
+        bpy.ops.wm.open_mainfile(filepath=bpy.data.filepath)
+
+        version = addon().bridge.build_info()["wrapper"]["crate_info"]["version"]
+        stored = {obj.name: obj.squishy_volumes.version for obj in bpy.data.objects}
+        self.assertEqual(
+            stored,
+            {
+                "Jelly": version,
+                "Cube": version,
+                "Cube - Output": version,
+                "Unused": "",
+            },
+        )
 
     def test_survives_saving_and_reopening(self):
         api().add_simulation("Jelly")

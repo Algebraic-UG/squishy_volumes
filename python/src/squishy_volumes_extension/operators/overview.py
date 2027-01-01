@@ -36,7 +36,11 @@ from ..get_preferences import (
     get_default_cache_location,
     get_preferences,
 )
-from ..properties import Squishy_Volumes_Properties_Simulation, unloaded_simulations
+from ..properties import (
+    Squishy_Volumes_Properties_Simulation,
+    get_incompatible_simulation_objects,
+    unloaded_simulations,
+)
 from ..registration import class_registration
 from ..util import force_ui_redraw
 from .operator_base import (
@@ -281,6 +285,28 @@ please use your OS's file browser."""
         return {"FINISHED"}
 
 
+class SCENE_OT_Squishy_Volumes_Remove_Incompatible_Simulations(
+    ReportingOperator, bpy.types.Operator
+):
+    bl_idname = "scene.squishy_volumes_remove_incompatible_simulations"
+    bl_label = "Remove Them"
+    bl_description = """Remove all simulations listed here from the .blend file.
+
+Their input and output objects are kept, and the caches are not cleared."""
+    bl_options = {"REGISTER", "UNDO"}  # noqa: RUF012
+
+    def run(self, context):
+        sim_objs = get_incompatible_simulation_objects()
+        for sim_obj in sim_objs:
+            api.remove_simulation(sim_obj, scene=context.scene)
+        self.report(
+            {"INFO"},
+            f"Removed {len(sim_objs)} incompatible simulation(s). Before reusing "
+            "a mesh, remove its old Squishy Volumes modifiers.",
+        )
+        return {"FINISHED"}
+
+
 def select_simulation(context, sim_obj: bpy.types.Object):
     context.scene.squishy_volumes.selected_simulation = sim_obj
     force_ui_redraw()
@@ -346,6 +372,7 @@ classes = [
     SCENE_OT_Squishy_Volumes_Reload,
     SCENE_OT_Squishy_Volumes_Reload_All,
     SCENE_OT_Squishy_Volumes_Remove_Simulation,
+    SCENE_OT_Squishy_Volumes_Remove_Incompatible_Simulations,
     SCENE_OT_Squishy_Volumes_Show_Message,
     SCENE_OT_Squishy_Volumes_Finish_First_Run_Setup,
     SCENE_OT_Squishy_Volumes_Copy_Build_Info,

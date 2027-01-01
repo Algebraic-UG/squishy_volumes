@@ -31,10 +31,17 @@ from ..operators.overview import (
     SCENE_OT_Squishy_Volumes_Finish_First_Run_Setup,
     SCENE_OT_Squishy_Volumes_Reload,
     SCENE_OT_Squishy_Volumes_Reload_All,
+    SCENE_OT_Squishy_Volumes_Remove_Incompatible_Simulations,
     SCENE_OT_Squishy_Volumes_Remove_Simulation,
     SCENE_OT_Squishy_Volumes_Show_Message,
 )
-from ..properties import frame_to_load, get_simulation_objects, unloaded_simulations
+from ..properties import (
+    frame_to_load,
+    get_incompatible_simulation_objects,
+    get_simulation_objects,
+    simulation_version_label,
+    unloaded_simulations,
+)
 from ..registration import class_registration
 from ..util import read_stats, u64_to_giga_f32
 
@@ -59,6 +66,27 @@ def draw_first_run_setup(layout: bpy.types.UILayout, context):
             SCENE_OT_Squishy_Volumes_Finish_First_Run_Setup.bl_idname,
             text="Save Preferences & Done",
         )
+
+
+def draw_incompatible_simulations(
+    layout: bpy.types.UILayout, sim_objs: list[bpy.types.Object]
+):
+    box = layout.box()
+    column = box.column(align=True)
+    column.alert = True
+    column.label(text="Incompatible simulations", icon="ERROR")
+    for sim_obj in sim_objs:
+        column.label(
+            text=f"{sim_obj.name} ({simulation_version_label(sim_obj)})", icon="BLANK1"
+        )
+    hint = box.column(align=True)
+    hint.label(text="Use their version or rebuild them.")
+    hint.label(text="Before reusing a mesh, remove")
+    hint.label(text="its old Squishy Volumes modifiers.")
+    box.operator(
+        SCENE_OT_Squishy_Volumes_Remove_Incompatible_Simulations.bl_idname,
+        icon="TRASH",
+    )
 
 
 class SCENE_PT_Squishy_Volumes_Overview(bpy.types.Panel):
@@ -92,6 +120,10 @@ class SCENE_PT_Squishy_Volumes_Overview(bpy.types.Panel):
                 "object.mode_set", text="Switch to Object Mode", icon="OBJECT_DATAMODE"
             ).mode = "OBJECT"
             return
+
+        incompatible_sim_objs = get_incompatible_simulation_objects()
+        if incompatible_sim_objs:
+            draw_incompatible_simulations(layout, incompatible_sim_objs)
 
         if unloaded_simulations(context):
             layout.operator(SCENE_OT_Squishy_Volumes_Reload_All.bl_idname)

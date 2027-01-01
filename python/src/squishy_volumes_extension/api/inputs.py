@@ -33,6 +33,7 @@ from ..properties import (
     PARTICLE_ATTRIBUTE_MAPPING,
     get_output_cache_files,
     get_simulation_of_input,
+    store_version,
 )
 from ..util import copy_simple_property_group
 from .cache_files import output_cache_file
@@ -87,6 +88,7 @@ def add_input(
     if problem is not None:
         raise InvalidInput(problem)
 
+    store_version(obj)
     input_props = obj.squishy_volumes
     input_props.input_type = input_type
     input_props.add_default_generation = default_generation
@@ -209,6 +211,7 @@ def _add_output_object(
     output_obj = bpy.data.objects.new(
         name=output_name, object_data=bpy.data.pointclouds.new(output_name)
     )
+    store_version(output_obj)
     output_obj.rotation_euler.x = math.radians(-90)
     for collection in obj.users_collection:
         collection.objects.link(output_obj)
